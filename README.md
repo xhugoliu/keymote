@@ -15,6 +15,7 @@
 - [硬件与协议探底档案](docs/hardware-dossier.md) — 设备指纹、主控芯片证据链、外设盘点、86 字节 HID Report Descriptor 拆解、9 个 GATT 服务全景、ATVV 限制与实测清单。
 - [架构路线与交互构想](docs/architecture-and-ideas.md) — 路线取舍、真实使用画像、13 键 1KRO 状态机与 HUD/虚拟键盘/内置指针架构。
 - [脑暴灵感池](docs/brainstorm-ideas.md) — 跨项目借鉴（`Touckey` / `Clickey` / `FilmWM` / `P31n` / `KeyPulse`）与口袋盲操发散点子汇总。
+- [社区项目巡礼与创意拆解](docs/community-references.md) — 除 `SayAll` 外 10+ 款 `RC003` 开源项目（含冷门创意项目）的独特交互与工程思路摘录。
 - [讨论记录（2026-12-21）](docs/notes/2026-12-21-hardware-recon.md) — 初始硬件摸底、1KRO 实测、方向收敛与脑暴纪要；后续有价值的讨论按日期记录在 `docs/notes/` 下。
 
 ## 工具：可视化 HID 并发与鬼影探针
