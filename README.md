@@ -16,9 +16,22 @@
 - [架构路线与交互构想](docs/architecture-and-ideas.md) — 路线取舍、相对 `remote-mic-app` 的扩展空间、13 键类 ZMK 状态机构想，以及与 `Clickey` 结合的指针方案分析。
 - [讨论记录（2026-12-21）](docs/notes/2026-12-21-hardware-recon.md) — 初始硬件摸底、方向收敛与项目定名纪要；后续有价值的讨论按日期记录在 `docs/notes/` 下。
 
+## 工具：可视化 HID 并发与鬼影探针
+
+在动手写键位引擎之前，先用原生 SwiftUI 探针验证 `RC003` 的 13 键边沿、2KRO/3KRO 并发能力与鬼影边界：
+
+```sh
+./Tools/HIDProbe/build.sh
+open "dist/Keymote HID Probe.app"
+```
+
+- 左侧为按真实面板比例绘制的 `RC003` 交互示意图，实时点亮当前按下的键与 HID 槽位（`Slot 0 / 1 / 2`）；
+- 右侧分 4 阶段引导：单键体检 → 精选双键 2KRO + 13×13 实时矩阵热力图（自动跳过原厂蓝牙配对键 `Home + Menu`）→ 三键并发与 L 形鬼影探测 → 一键导出脱敏报告到 `docs/experiments/`；
+- 默认开启「防误触屏蔽原生键」（通过 `hidutil` 仅对 `RC003` 临时屏蔽 Power/音量/回车/TV/F5，退出自动恢复）。
+
 ## 下一步
 
-1. 编写极简 macOS `IOHIDManager` 原始报告探针，实测 13 键的真实 2KRO / 3KRO 无冲与鬼影矩阵（决定能否做自由 Combo 并击）。
+1. 运行 `Keymote HID Probe.app` 实测 13 键的真实 2KRO / 3KRO 无冲与鬼影矩阵，并导出报告至 `docs/experiments/`。
 2. 完成非破坏性外设核验（Type-C 是否纯供电、`2BED` 插拔充电字节变化、红外发射管行为、NFC 标签可写性）。
 3. 拍板指针控制集成方式（联动扩展 `Clickey` vs 在 `Keymote` 内原生移植 Clickey 纯逻辑引擎 + Swift Overlay）。
 
