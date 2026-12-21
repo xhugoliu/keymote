@@ -32,9 +32,9 @@
 ## 3. 核心模块构想（macOS 路线 A）
 
 ### 3.1 输入采集层（Zero-Driver Raw HID + BLE）
-- **HID 通道 (`IOHIDManager`)**：
-  - 匹配 `VID=0x2717, PID=0x32B8`，直接读取 Report ID `0x01` 的 3×16-bit 原始槽位，得到精确物理边沿（press/release + mach timestamp）。
-  - 优先采用独占打开（seize）或精准事件抑制，避免 `Power`/`Voice(F5)`/`TV`/`Vol±`/`OK` 泄漏给系统原生响应。
+- **HID 通道 (`IOHIDManager` / `IOHIDDevice`)**：
+  - 匹配 `VID=0x2717, PID=0x32B8`，直接读取 Report ID `0x01` 原始报文，得到精确物理边沿（press/release + mach timestamp）。
+  - macOS 27 上普通用户态无法独占（seize）键盘类 HID 设备；已实机验证采用 **`hidutil UserKeyMapping` 仅对 `RC003` 屏蔽原生系统键 + `IOHIDDeviceRegisterInputReportWithTimeStampCallback` 设备级回调** 可稳定接收全部 13 键且零系统误触（退出自动恢复）。
 - **BLE 通道 (`CoreBluetooth`)**：
   - 管理 `AB5E0001` ATVV 语音流（独立解码管线，后续专门排查 4%–16% 丢包根因）；
   - 订阅 `180F` 的 `2A19` 电量与 `2BED` 充电/外接电源状态。

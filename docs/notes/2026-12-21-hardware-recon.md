@@ -16,7 +16,7 @@
 - **收敛范围**：
   - 路线 B（硬件中间人 Dongle）和路线 C（拆机给 OM6623 刷自制固件，且无现成 Zephyr/ZMK 移植）**暂不考虑**；
   - 聚焦 **路线 A（零拆机宿主端引擎）**，**前期仅适配 macOS**。
-- **补齐鼠标指针短板**：遥控器作为真正的电脑输入设备，指针移动是刚需；引入自有项目 [xhugoliu/clickey](https://github.com/xhugoliu/clickey) 的分层区域裁剪思路来破局（详见 [架构路线与交互构想](../architecture-and-ideas.md#33-指针控制与-clickey-结合的深度分析)）。
+- **补齐鼠标指针短板**：遥控器作为真正的电脑输入设备，指针移动是刚需；引入自有项目 [xhugoliu/clickey](https://github.com/xhugoliu/clickey) 的分层区域裁剪思路来破局（详见 [架构路线与交互构想](../architecture-and-ideas.md#35-指针控制内置网格指针工具已拍板--低优先级)）。
 
 ## 实机测试补充：1KRO 一锤定音（同日下午）
 
