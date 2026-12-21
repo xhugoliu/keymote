@@ -37,6 +37,10 @@
    - 必要时一键唤出**屏幕虚拟键盘（D-Pad 选字符）**，修饰键（`⌘/⌃/⌥/⇧`）采用**粘滞/锁定/释放**模式解决 1KRO 组合快捷键输入。
 4. **网格指针决策**：**不联动外部 `Clickey.app`**，改为在 `Keymote` 内置一套纯 Swift 网格指针工具；因对该方案高度自信，**优先级置后**，优先打磨键位引擎、HUD、窗口切换、平滑滚动与虚拟键盘。
 
+## 跨项目脑暴归档（同日下午）
+
+翻阅并串联了已有个人项目生态（尤其是 [touckey](https://github.com/xhugoliu/touckey) 的 `LabInteraction`、`BehaviorReducer` 与 `ModifierMode`，以及 `filmwm` / `clickey` / `p31n` / `keypulse`），将双 5×5 中心归位虚拟键盘、Preset/Locked 修饰键、状态差分防卡键、对称层轨、时间槽长按 HUD、变速像素滚屏、口袋防误触锁、AX 语义跳转等 15 条灵感统一归档至 [docs/brainstorm-ideas.md](../brainstorm-ideas.md)，暂不急于定死最终范围，留待后续随时翻阅与收敛。
+
 ## 下一步讨论 / 实验入口
 
 1. 设计 **第一版 13 键“揣口袋盲操”默认键位与层草图**（包括 App-Aware 默认层、窗口切换、`&osl`/Leader 布局、一键安全复位键，以及 D-Pad 虚拟键盘交互细节）。
