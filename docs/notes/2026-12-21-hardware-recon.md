@@ -18,8 +18,15 @@
   - 聚焦 **路线 A（零拆机宿主端引擎）**，**前期仅适配 macOS**。
 - **补齐鼠标指针短板**：遥控器作为真正的电脑输入设备，指针移动是刚需；引入自有项目 [xhugoliu/clickey](https://github.com/xhugoliu/clickey) 的分层区域裁剪思路来破局（详见 [架构路线与交互构想](../architecture-and-ideas.md#33-指针控制与-clickey-结合的深度分析)）。
 
+## 实机测试补充：1KRO 一锤定音（同日下午）
+
+使用自研的 `Keymote HID Probe.app` 完成真机探测（完整脱敏数据见 [2026-12-21-hid-matrix-report.md](../experiments/2026-12-21-hid-matrix-report.md)）：
+
+- **13 颗单键全部通过 Down/Up 边沿验证**（macOS `IOHIDDevice` 回调 + `hidutil` 原生键屏蔽在 macOS 27.3 上工作稳定，共捕获 132 帧，无未知 Usage，Report ID `6/7/8` 为 0 次）。
+- **22 组代表性双键全部无法同帧并发（Max Rollover = `1KRO`）**：尽管 HID 描述符声明了 3 个 16-bit 槽位，原厂 `FW 2671` 仅支持单键上报（三键与鬼影测试随即取消）。
+- **对架构的正向意义**：尽早排除了物理 `&combo` 与按住切层 `&mo`/`&lt`，交互模型直接收敛为更贴合单拇指手感的 **模态锁层 (`&to`) + 一次性层 (`&osl`) / Leader 时序前缀 + 单键多态 + App-Aware 自动切层 + 纯 1KRO Clickey 指针控制**。
+
 ## 下一步讨论 / 实验入口
 
-1. 先写一个极简 Swift `IOHIDManager` 探针，把手里这只 `RC003` 的 **13 键并发/鬼影矩阵** 实测出来（决定键位引擎能不能放开做 Combo 并击）。
-2. 顺手核验 Type-C USB 枚举、`2BED` 充电字节、红外发波与 NFC 标签可写性。
-3. 细化「遥控器版 Clickey 指针交互」采用 **`3×2` 物理映射 / `6×6` combo / 拇指轴向二分** 中的哪一种，以及原生移植 vs 给 Clickey 加 IPC 的取舍。
+1. （可选）补完剩余零拆机外设核验：Type-C USB 枚举、`2BED` 充电字节、红外发波与 NFC 标签可写性。
+2. 细化 **1KRO 单手交互模型** 与 **遥控器版 Clickey 指针拓扑**（`3×2` 物理网格 / `6×6` combo / 纯拇指轴向二分），以及原生移植 vs 给 `Clickey` 加 IPC 的工程取舍。

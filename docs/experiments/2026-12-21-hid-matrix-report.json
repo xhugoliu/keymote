@@ -1,0 +1,204 @@
+{
+  "firmwareRevision" : "2671",
+  "generatedAtISO8601" : "2026-12-21T08:02:53Z",
+  "ghostSuspectEvents" : [
+
+  ],
+  "hardwareRevision" : "V2.0",
+  "maxObservedRollover" : 1,
+  "model" : "RC003",
+  "nonKeyboardReportIDCounts" : {
+
+  },
+  "pairResults" : {
+    "back+home" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "back+tv" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "back+volUp" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "home+menu" : {
+      "kind" : "reserved",
+      "note" : "原厂蓝牙配对保留组合（长按会触发重新配对，请勿长按）"
+    },
+    "home+volDown" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "left+down" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "left+ok" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "left+right" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "menu+tv" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "ok+back" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "ok+home" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "ok+tv" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "power+ok" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "right+down" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "up+back" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "up+down" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "up+left" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "up+menu" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "up+ok" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "up+right" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "voice+ok" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "volDown+tv" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    },
+    "volUp+volDown" : {
+      "kind" : "blocked",
+      "note" : "按住 A 叠加按 B 未出现并发帧",
+      "sampleHex" : "01 00 00 00 00 00 00"
+    }
+  },
+  "reportIntervalMicros" : 8000,
+  "singleKeyStats" : {
+    "back" : {
+      "downCount" : 7,
+      "lastPressMs" : 1050,
+      "upCount" : 7
+    },
+    "down" : {
+      "downCount" : 1,
+      "lastPressMs" : 136,
+      "upCount" : 1
+    },
+    "home" : {
+      "downCount" : 3,
+      "lastPressMs" : 960,
+      "upCount" : 3
+    },
+    "left" : {
+      "downCount" : 4,
+      "lastPressMs" : 646,
+      "upCount" : 4
+    },
+    "menu" : {
+      "downCount" : 2,
+      "lastPressMs" : 675,
+      "upCount" : 2
+    },
+    "ok" : {
+      "downCount" : 5,
+      "lastPressMs" : 916,
+      "upCount" : 5
+    },
+    "power" : {
+      "downCount" : 2,
+      "lastPressMs" : 780,
+      "upCount" : 2
+    },
+    "right" : {
+      "downCount" : 7,
+      "lastPressMs" : 1019,
+      "upCount" : 7
+    },
+    "tv" : {
+      "downCount" : 1,
+      "lastPressMs" : 180,
+      "upCount" : 1
+    },
+    "up" : {
+      "downCount" : 18,
+      "lastPressMs" : 1007,
+      "upCount" : 18
+    },
+    "voice" : {
+      "downCount" : 4,
+      "lastPressMs" : 1215,
+      "upCount" : 4
+    },
+    "volDown" : {
+      "downCount" : 3,
+      "lastPressMs" : 675,
+      "upCount" : 3
+    },
+    "volUp" : {
+      "downCount" : 4,
+      "lastPressMs" : 675,
+      "upCount" : 4
+    }
+  },
+  "totalReportsObserved" : 132,
+  "tripletResults" : [
+
+  ],
+  "unknownUsagesObserved" : [
+
+  ]
+}

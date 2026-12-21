@@ -135,8 +135,11 @@ Collection (Application)
 End Collection
 ```
 
-**关键观察**：
-- Report ID `0x01` 协议层明确提供 **3 个并发键槽（3KRO）**，但是否具备真实硬件全矩阵 2KRO/3KRO（有无防鬼影二极管、原厂固件拦截了哪些组合）必须靠实机探针逐对测试。
+**关键观察与实测结论（2026-12-21 实机已验证）**：
+- 虽然 Report ID `0x01` 在描述符层面声明了 **3 个并发键槽（3KRO）**，但通过 `Keymote HID Probe` 实测（详见 [2026-12-21 实测报告](experiments/2026-12-21-hid-matrix-report.md)，累计 132 帧原始报文）：
+  - **13 颗单键全部稳定通过 Down / Up 成对边沿体检**（含 `Back 0x00F1`、`Vol+ 0x0080`、`Vol- 0x0081`、`Power 0x0066`、`Voice 0x003E`、`TV 0x0035`），无未知 Usage，无黏连；
+  - **实测最高并发键数 = `1KRO`**：22 组跨区/同区代表性双键（十字盘内、下排 3×2、跨区组合、顶部键组合）**0 对出现同帧并发**，说明 `FW 2671` 在硬件扫描或固件上报层为严格 1KRO（仅原厂内部拦截 `Home + Menu` 作蓝牙配对）；因此三键与矩阵鬼影无继续测试必要；
+  - **Report ID `0x06` / `0x07` / `0x08`**：全程 0 次触发。
 - `MaxInputReportSize = 121`（1 字节 Report ID + 120 字节 payload），`MaxOutputReportSize = 1`，`MaxFeatureReportSize = 1`。
 
 ---
@@ -177,9 +180,9 @@ End Collection
 
 ---
 
-## 7. 待完成的零拆机实测清单
+## 7. 零拆机实测清单
 
-- [ ] **13 键并发 / 鬼影矩阵实测**：用 Swift `IOHIDManager` 原始报告监听器逐对测试 13 颗键的 2 键/3 键并发上报情况、松手顺序、以及原厂固件拦截组合（如 `Home+Menu`），顺便观察 Report ID `6/7/8` 是否在任意操作下产生数据。
+- [x] **13 键并发 / 鬼影矩阵实测**（2026-12-21 完成，见 [实测报告](experiments/2026-12-21-hid-matrix-report.md)）：13/13 单键边沿正常；**实测严格 `1KRO`（22/22 双键无并发帧）**，三键测试取消；Report ID `6/7/8` 为 0 次。
 - [ ] **Type-C 接口验证**：插线连 Mac 检查 `ioreg -p IOUSB` 确认无 USB 枚举。
 - [ ] **`2BED` 充电状态实测**：本机 CoreBluetooth 读取并订阅 `180F / 2BED`，插拔 Type-C 充电线记录真实字节变化。
 - [ ] **红外管实测**：手机摄像头对准顶部按电源/各键，记录蓝牙已连接 vs 未连接状态下红外是否发波。
