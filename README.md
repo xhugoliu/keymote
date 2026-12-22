@@ -1,4 +1,8 @@
+<a id="zh"></a>
+
 # Keymote
+
+**简体中文** · [English](#en)
 
 把 **小米蓝牙遥控器 2 Pro (`RC003`)** 改造成面向 macOS 的单手无线输入设备（支持冬天揣口袋盲操）：围绕 **13 键 1KRO 分层状态机**、**屏幕实时视觉提示（无焦点 HUD / 虚拟键盘 / 微工具）**、**App-Aware 自动切层** 与 **第三方语音输入法唤醒**，并预留内置网格指针工具。
 
@@ -36,6 +40,55 @@ open "dist/Keymote HID Probe.app"
 1. 继续补充与筛选 [脑暴灵感池](docs/brainstorm-ideas.md)，不急于定死方案，先把有价值的交互思路沉淀下来。
 2. 敲定 **Phase 1 口袋盲操 MVP** 的 13 键默认层草图、声明式配置格式（如 TOML）与无焦点 HUD 形态。
 3. （可选，非阻塞）后续写 BLE 模块时顺手补测 `2BED` 插拔充电字节，以及红外/NFC 彩蛋核验。
+
+## 许可证
+
+[MIT](./LICENSE)
+
+---
+
+<a id="en"></a>
+
+# Keymote
+
+[简体中文](#zh) · **English**
+
+Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-handed wireless input device for macOS (designed for eyes-free pocket operation in winter): built around a **13-key 1KRO layered state machine**, **live on-screen visual cues (non-activating HUD / virtual keyboard / micro-tools)**, **app-aware automatic layer switching**, and **third-party voice input triggering**, with a built-in grid pointer planned as a companion tool.
+
+> Current phase: **Hardware reconnaissance is complete; currently in interaction brainstorming and architecture crystallization (before formal implementation begins)**.
+
+## Scope & Constraints
+
+- **Technical approach**: **Path A (zero disassembly / zero reflashing, native macOS host engine)**, targeting macOS first; hardware dongles (Path B) and firmware reflashing (Path C) are out of scope for now.
+- **Verified hardware limits**: All 13 keys are natively readable, but the stock firmware is **strictly `1KRO`** (see [test report](docs/experiments/2026-12-21-hid-matrix-report.md)), and the bottom USB-C port is **charge-only**. Accordingly, the interaction model centers on single-thumb, 1KRO-friendly modal layers, `&osl`/Leader prefixes, app-aware layer switching, and on-screen visual cues.
+- **Input division**: Text entry primarily triggers a third-party voice input method, falling back to an on-screen virtual keyboard when needed (with sticky/locked/released modifiers); pointer control uses a **built-in pure Swift grid pointer** (decoupled from Clickey, lower priority).
+
+## Documentation Index
+
+- [Hardware & Protocol Dossier](docs/hardware-dossier.md) — Device fingerprint, SoC evidence chain, peripheral inventory, 86-byte HID Report Descriptor breakdown, full overview of 9 GATT services, ATVV limits, and test checklist.
+- [Architecture & Interaction Ideas](docs/architecture-and-ideas.md) — Path trade-offs, real-world usage profiles, 13-key 1KRO state machine, and HUD / virtual keyboard / built-in pointer architecture.
+- [Brainstorm Vault](docs/brainstorm-ideas.md) — Cross-project takeaways (`Touckey` / `Clickey` / `FilmWM` / `P31n` / `KeyPulse`) and pocket eyes-free ideas.
+- [Community References](docs/community-references.md) — Interaction and engineering highlights from 10+ open-source `RC003` projects beyond `SayAll` (including lesser-known creative hacks).
+- [Discussion Notes (2026-12-21)](docs/notes/2026-12-21-hardware-recon.md) — Initial hardware recon, 1KRO testing, direction convergence, and brainstorming notes; future discussions are archived by date under `docs/notes/`.
+
+## Tool: Visual HID Concurrency & Ghosting Probe
+
+Built to test and trace `RC003` 13-key edges, multi-key concurrency, and ghosting limits on real hardware (verification completed and archived in [2026-12-21-hid-matrix-report.md](docs/experiments/2026-12-21-hid-matrix-report.md)):
+
+```sh
+./Tools/HIDProbe/build.sh
+open "dist/Keymote HID Probe.app"
+```
+
+- Left panel renders a true-to-scale interactive `RC003` diagram, highlighting pressed keys and HID slots (`Slot 0 / 1 / 2`) in real time;
+- Right panel walks through 4 stages: single-key health check → curated 2KRO pair tests + live 13×13 matrix heatmap (automatically skipping the stock Bluetooth pairing combo `Home + Menu`) → 3-key concurrency and L-shaped ghosting detection → one-click redacted report export to `docs/experiments/`;
+- Enables native key suppression by default (temporarily remaps Power / Volume / Enter / TV / F5 on `RC003` only via `hidutil`, restoring automatically on exit).
+
+## Next Steps
+
+1. Keep expanding and pruning the [Brainstorm Vault](docs/brainstorm-ideas.md) to capture strong interaction ideas before locking down the design.
+2. Finalize the **Phase 1 Pocket MVP** 13-key default layer sketch, declarative config format (e.g., TOML), and non-activating HUD form factor.
+3. (Optional, non-blocking) When building the BLE module, verify `2BED` plug/unplug charging byte behavior and check IR/NFC details.
 
 ## License
 
