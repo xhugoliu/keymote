@@ -2,7 +2,7 @@
 
 # Keymote
 
-**简体中文** · [English](#en)
+<p align="center"><a href="#en">English</a></p>
 
 把 **小米蓝牙遥控器 2 Pro (`RC003`)** 改造成面向 macOS 的单手无线输入设备（支持冬天揣口袋盲操）：围绕 **13 键 1KRO 分层状态机**、**屏幕实时视觉提示（无焦点 HUD / 虚拟键盘 / 微工具）**、**App-Aware 自动切层** 与 **第三方语音输入法唤醒**，并预留内置网格指针工具。
 
@@ -51,7 +51,7 @@ open "dist/Keymote HID Probe.app"
 
 # Keymote
 
-[简体中文](#zh) · **English**
+<p align="center"><a href="#zh">简体中文</a></p>
 
 Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-handed wireless input device for macOS (designed for eyes-free pocket operation in winter): built around a **13-key 1KRO layered state machine**, **live on-screen visual cues (non-activating HUD / virtual keyboard / micro-tools)**, **app-aware automatic layer switching**, and **third-party voice input triggering**, with a built-in grid pointer planned as a companion tool.
 
