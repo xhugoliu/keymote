@@ -21,6 +21,7 @@
 - [脑暴灵感池](docs/brainstorm-ideas.md) — 跨项目借鉴（`Touckey` / `Clickey` / `FilmWM` / `P31n` / `KeyPulse`）与口袋盲操发散点子汇总。
 - [社区项目巡礼与创意拆解](docs/community-references.md) — 除 `SayAll` 外 10+ 款 `RC003` 开源项目（含冷门创意项目）的独特交互与工程思路摘录。
 - [讨论记录（2026-12-21）](docs/notes/2026-12-21-hardware-recon.md) — 初始硬件摸底、1KRO 实测、方向收敛与脑暴纪要；后续有价值的讨论按日期记录在 `docs/notes/` 下。
+- [智能体与开发指南](AGENTS.md) — 当前阶段边界、文档事实层级、不可妥协的硬件/系统约束与探针构建命令。
 
 ## 工具：可视化 HID 并发与鬼影探针
 
@@ -70,6 +71,7 @@ Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-hande
 - [Brainstorm Vault](docs/brainstorm-ideas.md) — Cross-project takeaways (`Touckey` / `Clickey` / `FilmWM` / `P31n` / `KeyPulse`) and pocket eyes-free ideas.
 - [Community References](docs/community-references.md) — Interaction and engineering highlights from 10+ open-source `RC003` projects beyond `SayAll` (including lesser-known creative hacks).
 - [Discussion Notes (2026-12-21)](docs/notes/2026-12-21-hardware-recon.md) — Initial hardware recon, 1KRO testing, direction convergence, and brainstorming notes; future discussions are archived by date under `docs/notes/`.
+- [Agent & Contributor Guide](AGENTS.md) — Current phase gate, documentation truth hierarchy, frozen hardware/macOS constraints, and probe build commands.
 
 ## Tool: Visual HID Concurrency & Ghosting Probe
 
