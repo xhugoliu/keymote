@@ -4,14 +4,15 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
 
 ## Current Phase (Gate)
 - **Hardware recon complete**: `Tools/HIDProbe` has validated the physical `RC003` unit on macOS 27.
-- **Current stage**: Design & architecture convergence **before** formal Phase 1 Swift implementation starts.
-- Do **not** scaffold Phase 2/3 features or auto-implement brainstorm ideas without explicit user confirmation of the Phase 1 spec.
+- **Current stage**: **Phase 1 v1 MVP live** (`SwiftPM` package: `KeymoteCore` + `KeymoteMac` + `KeymoteApp` + `KeymoteCoreTests`).
+- Do **not** scaffold Phase 2/3 features (OSK, Tool Palette, Grid Pointer, ATVV audio) without explicit user confirmation.
 
 ## Documentation Truth Hierarchy
 1. **Verified Hardware Ground Truth (DO NOT contradict)**:
    - [docs/hardware-dossier.md](docs/hardware-dossier.md) — `RC003` SoC (`OM6623`/`OM662x`), 13-key Usage Page `0x07` map, 86-byte HID descriptor, 9 GATT services, ATVV limits, charge-only USB-C.
    - [2026-12-21-hid-matrix-report.md](docs/experiments/2026-12-21-hid-matrix-report.md) — Redacted probe report (`13/13` single-key pass, `0/22` 2KRO = strict `1KRO`, Report IDs `6/7/8` = 0 hits).
 2. **Active Design Baseline**:
+   - [docs/v1-architecture-spec.md](docs/v1-architecture-spec.md) — Converged Phase 1 SwiftPM module boundaries, independent-layer model, `KeyBehavior` gestures, `KeyChord` left/right modifiers, and v1 `DefaultKeymap`.
    - [docs/architecture-and-ideas.md](docs/architecture-and-ideas.md) — Path A decision, usage profiles, 1KRO state machine, input division, Phase 1–3 plan.
 3. **Inspiration / Archive ONLY (DO NOT auto-implement as requirements)**:
    - [docs/brainstorm-ideas.md](docs/brainstorm-ideas.md) — Uncommitted idea vault (opt-in only).
@@ -38,12 +39,22 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
 
 ## Code Map & Build
 ```text
-Tools/HIDProbe/
-├── build.sh                     # Compiles Swift 6 app, ad-hoc signs, runs --self-test
-└── Sources/                     # HIDModel, HIDMonitor (IOHID + hidutil), ProbeStore,
-                                 # RemoteSchematicView, ContentView, ProbeApp (.swift)
+Package.swift                    # SwiftPM manifest (Swift 6, macOS 14+, Swift Testing)
+Sources/
+├── KeymoteCore/                 # Pure Foundation: KeyID, Action/KeyChord, Keymap, DefaultKeymap,
+│                                # RC003ReportParser + HIDEdgeTracker, KeymoteEngine (1KRO state machine)
+├── KeymoteMac/                  # macOS drivers: Permissions, NativeKeyShield (hidutil), RC003HIDSource,
+│                                # FrontmostAppMonitor, CGEventKeySynthesizer, ContinuousMotionDriver,
+│                                # ActionExecutor, KeymoteRuntime
+└── KeymoteApp/                  # Menu bar app (LSUIElement) + non-activating HUD & which-key card
+Tests/KeymoteCoreTests/          # Swift Testing virtual-clock unit tests (CLT-compatible, no XCTest)
+scripts/
+├── build-app.sh                 # Tests, builds release KeymoteApp, signs & optionally installs /Applications/Keymote.app
+└── setup-codesign.sh            # Generates persistent local self-signed Code Signing cert ("Keymote Local Dev")
+Tools/HIDProbe/                  # Standalone RC003 1KRO/ghosting hardware probe
 docs/
 ├── hardware-dossier.md          # Verified hardware & protocol ground truth
+├── v1-architecture-spec.md      # Active Phase 1 data model & module spec
 ├── architecture-and-ideas.md    # Active Path A design baseline
 ├── experiments/2026-12-21-hid-matrix-report.{md,json}  # Verified redacted probe report
 ├── brainstorm-ideas.md, community-references.md        # Inspiration only (non-binding)
@@ -51,6 +62,8 @@ docs/
 ```
 
 ```sh
-./Tools/HIDProbe/build.sh            # Build dist/Keymote HID Probe.app + run --self-test
-open "dist/Keymote HID Probe.app"    # Launch interactive probe UI (needs Input Monitoring)
+swift test --enable-swift-testing --disable-xctest   # Run KeymoteCore unit tests (CLT-only safe)
+./scripts/setup-codesign.sh                          # One-time local self-signed cert (keeps TCC permissions)
+./scripts/build-app.sh --install --launch            # Test, build, sign, install /Applications/Keymote.app & launch
+./Tools/HIDProbe/build.sh                            # Build dist/Keymote HID Probe.app + run --self-test
 ```
