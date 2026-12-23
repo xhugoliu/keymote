@@ -63,12 +63,12 @@
 - 3 个独立层通过 `Keymap.layerOrder` 排序，共同绑定 `Power` 键：
   - **单击**：`cycleLayer(step: 1)` 正向循环切层（`默认 → 层 2 → 层 3 → 默认`）
   - **双击**：`cycleLayer(step: -1)` 逆向循环切层
-  - **长按（≥ 260ms）**：`ContinuousAction.peekWhichKeyCard` 显示当前层 13 键键位卡，松手即隐
+  - **长按（≥ 260ms）**：`Action.toggleWhichKeyCard` 开关当前层 13 键键位卡（toggle 常驻，开启后可直接单击/双击电源在键位卡界面切层，再次长按关闭）
 - `层 2`、`层 3` 其余 12 键留空待按场景填充；`Base`（`默认`）层绑定如下：
 
 | 物理键 | 手势 | 动作 |
 | --- | --- | --- |
-| `Power` | `tap` / `doubleTap` / `hold (.continuous)` | 单击下一层 / 双击上一层 / 长按预览 13 键键位卡（松手隐藏） |
+| `Power` | `tap` / `doubleTap` / `hold (.trigger)` | 单击下一层 / 双击上一层 / 长按开关（toggle）13 键键位卡（可在键位卡界面直接切层） |
 | `↑ / ↓ / ← / →` | `tap` / `hold (.continuous)` | 单击：方向键（`↑ / ↓ / ← / →`）；按住（≥ 180ms）：120 Hz 平滑变速移动鼠标光标（加速至 `1200 pt/s`） |
 | `OK` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：鼠标左键；双击：回车（`Return`）；长按（≥ 240ms）：打开内置 **网格指针工具 (`ToolID.gridPointer`)**（6 层四叉树 `1/4096`，`3+2+1` 组合预览矢量箭头，`OK` 短按点击 / **长按对称退出**，`返回` 撤销，`主页`/`音±` 切 5 态点击动作含拖拽，`菜单` 切屏） |
 | `Back` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Ctrl+Tab`；双击：`Ctrl+Shift+Tab`；长按（≥ 320ms）：`Cmd+W` |

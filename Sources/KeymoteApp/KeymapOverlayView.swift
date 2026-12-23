@@ -164,7 +164,7 @@ struct KeymapFullScreenOverlayView: View {
         case .transient:
             "按下目标键执行命令 · 按未绑定键或等待超时自动关闭"
         default:
-            "松开电源键关闭键位遮罩 · 单击电源正向切层 · 双击电源逆向切层"
+            "单击电源下一层 · 双击电源上一层 · 再次长按电源关闭键位遮罩"
         }
 
         return Text(hint)

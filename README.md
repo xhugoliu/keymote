@@ -15,7 +15,7 @@
   - 概念清晰分为 **层 (`Layer`)**、**动作 (`Action` / `HoldAction`)** 与 **交互工具 (`Tool`)**；各层完全独立不穿透，单键支持 `tap` / `doubleTap` / `hold(.trigger | .repeat | .continuous)` 与按需零延迟消歧；
   - 完整支持区分左右的**纯修饰键组合**（原生适配微信输入法 `左⌃左⇧左⌘` 开关语音与 `右⌃右⇧右⌘` 按住说话），蓝牙断连/休眠自动释放防卡键。
 - **Clickey 统一视觉全屏遮罩**：
-  - **全屏键位卡**：长按 `电源键` 呼出当前层 13 键展开三手势图（中置 `RC003` + 左右贝塞尔引线），松手即隐；单击/双击电源键循环切层（预置 `默认 / 层 2 / 层 3`）；
+  - **全屏键位卡**：长按 `电源键` 开关（toggle）当前层 13 键展开三手势图（中置 `RC003` + 左右贝塞尔引线），开启后可直接单击/双击电源键在键位卡界面循环切层（预置 `默认 / 层 2 / 层 3`），再次长按关闭；
   - **内置网格指针工具 (`ToolID.gridPointer`)**：`OK` 长按对称进/退，采用 **6 层 `2×2` 四叉树（`1/4096` 精度）+ `3+2+1` 矢量方向箭头组合预览**（`8×8` 三箭头 → `4×4` 两箭头 → `2×2` 单箭头），内置 5 态点击动作（左/右/双击/仅移动/两段式平滑拖拽）与多屏切换。
 - **120 Hz 平滑运动与网页浏览闭环**：十字盘单击方向键 / 长按平滑移光标，`Vol±` 单击翻页 / 双击回顶到底 / 长按 120 Hz 触控板级连续滚轮（带 `CGScrollPhase` 绕开 Mos 等工具劫持、对齐 `p31n` 速度曲线），`返回 / 主页` 覆盖切标签、`Cmd+W` 与原生调度中心。
 
@@ -87,7 +87,7 @@ Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-hande
   - Clean separation of **Layers (`Layer`)**, **Actions (`Action` / `HoldAction`)**, and **Interactive Tools (`Tool`)**; layers are strictly independent with zero fallthrough, supporting `tap` / `doubleTap` / `hold(.trigger | .repeat | .continuous)` and lazy zero-penalty disambiguation;
   - Explicit left/right **modifier-only chords** (`KeyChord`) via `CGEvent` `flagsChanged` + device masks (supporting WeType's `Left ⌃⇧⌘` toggle & `Right ⌃⇧⌘` push-to-talk), with automatic anti-stuck-key cleanup on disconnect or sleep.
 - **Unified Clickey-style full-screen overlays**:
-  - **Full-screen keymap reference**: Hold `Power` to peek a SayAll-inspired 13-key expanded 3-gesture diagram with Bézier leader lines (release to hide); tap/double-tap `Power` to cycle layers (`Base / Layer 2 / Layer 3`);
+  - **Full-screen keymap reference**: Hold `Power` to toggle a SayAll-inspired 13-key expanded 3-gesture diagram with Bézier leader lines, then tap/double-tap `Power` directly inside the overlay to cycle layers (`Base / Layer 2 / Layer 3`) and hold `Power` again to dismiss;
   - **Built-in Grid Pointer tool (`ToolID.gridPointer`)**: Symmetric `OK` long-press enter/exit, **6-level `2×2` quadtree (`1/4096` precision) with `3+2+1` vector-arrow combo previews** (`8×8` → `4×4` → `2×2` | `4×4` → `2×2` | `2×2`), 5-mode click cycle (left / right / double-click / move-only / smooth 2-stage drag), and multi-monitor switching.
 - **120 Hz smooth motion & web browsing bindings**: D-pad tap for arrows / hold for smooth pointer gliding; `Vol±` tap for `Page Up`/`Page Down`, double-tap for `Home`/`End`, hold for 120 Hz trackpad-phase pixel scrolling (`CGScrollPhase` bypasses scroll enhancers like Mos and matches a measured `p31n` curve); `Back`/`Home` tab switching, `Cmd+W`, and native Mission Control.
 

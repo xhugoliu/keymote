@@ -100,7 +100,7 @@ public final class ActionExecutor: @unchecked Sendable {
                 }
             }
 
-        case .setLayer, .toggleLayer, .cycleLayer, .clearLockedLayer, .pushTransient, .popTransient, .resetAll, .openTool:
+        case .setLayer, .toggleLayer, .cycleLayer, .clearLockedLayer, .pushTransient, .popTransient, .toggleWhichKeyCard, .resetAll, .openTool:
             break
         }
     }

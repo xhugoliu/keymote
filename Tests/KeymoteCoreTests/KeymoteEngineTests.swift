@@ -484,35 +484,71 @@ struct KeymoteEngineTests {
         #expect(revToLayer2.hud.activeLayerID == .layer2)
     }
 
-    @Test("电源键长按显示键位卡，松手立即隐藏且不触发切层")
-    func powerHoldPeeksWhichKeyCardUntilRelease() {
+    @Test("电源键长按开关（toggle）键位卡，松手常驻并支持在键位卡界面切层")
+    func powerHoldTogglesWhichKeyCardAndAllowsLayerCycling() {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
         #expect(!engine.hudSnapshot.showWhichKeyCard)
 
+        // 1. Long press Power -> toggles card ON without switching layer
         let downOut = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(100))))
         #expect(downOut.effects == [.scheduleTimer(.hold, fireAtNs: ms(360))])
         #expect(!downOut.hud.showWhichKeyCard)
 
-        let holdOut = engine.handle(.timerFired(.hold, atNs: ms(360)))
-        #expect(holdOut.effects == [.beginContinuous(.peekWhichKeyCard)])
-        #expect(holdOut.hud.showWhichKeyCard)
-        #expect(holdOut.hud.activeLayerID == .base)
+        let holdOn = engine.handle(.timerFired(.hold, atNs: ms(360)))
+        #expect(holdOn.effects.isEmpty)
+        #expect(holdOn.hud.showWhichKeyCard)
+        #expect(holdOn.hud.activeLayerID == .base)
 
-        let powerSummary = holdOut.hud.keySummaries[.power]
+        let powerSummary = holdOn.hud.keySummaries[.power]
         #expect(powerSummary?.tapLabel == "下一层")
         #expect(powerSummary?.doubleTapLabel == "上一层")
         #expect(powerSummary?.holdLabel == "键位卡")
-        #expect(powerSummary?.holdMode == .continuous)
+        #expect(powerSummary?.holdMode == .trigger)
 
-        let voiceSummary = holdOut.hud.keySummaries[.voice]
+        let voiceSummary = holdOn.hud.keySummaries[.voice]
         #expect(voiceSummary?.tapLabel == "左⌃左⇧左⌘")
         #expect(voiceSummary?.doubleTapLabel == nil)
         #expect(voiceSummary?.holdLabel == "右⌃右⇧右⌘")
         #expect(voiceSummary?.holdMode == .continuous)
 
-        let upOut = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(900))))
-        #expect(upOut.effects == [.endContinuous(.peekWhichKeyCard)])
-        #expect(!upOut.hud.showWhichKeyCard)
-        #expect(upOut.hud.activeLayerID == .base)
+        // 2. Releasing Power keeps the keymap card visible
+        let upOn = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(500))))
+        #expect(upOn.effects.isEmpty)
+        #expect(upOn.hud.showWhichKeyCard)
+        #expect(upOn.hud.activeLayerID == .base)
+
+        // 3. Single tap Power while card is open -> switches to Layer 2 and keeps card open
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(700))))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(740))))
+        let toLayer2 = engine.handle(.timerFired(.doubleTap, atNs: ms(970)))
+        #expect(toLayer2.hud.activeLayerID == .layer2)
+        #expect(toLayer2.hud.showWhichKeyCard)
+
+        // 4. Double tap Power while card is open -> switches back to Base and keeps card open
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1100))))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1140))))
+        let backToBase = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1240))))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1280))))
+        #expect(backToBase.hud.activeLayerID == .base)
+        #expect(backToBase.hud.showWhichKeyCard)
+
+        // 5. Long press Power again -> toggles card OFF
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1500))))
+        let holdOff = engine.handle(.timerFired(.hold, atNs: ms(1760)))
+        #expect(!holdOff.hud.showWhichKeyCard)
+        let upOff = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1900))))
+        #expect(!upOff.hud.showWhichKeyCard)
+        #expect(upOff.hud.activeLayerID == .base)
+
+        // 6. Opening a Tool or disconnecting also clears pinned card cleanly
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(2100))))
+        let reopen = engine.handle(.timerFired(.hold, atNs: ms(2360)))
+        #expect(reopen.hud.showWhichKeyCard)
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(2450))))
+
+        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(2600))))
+        let openTool = engine.handle(.timerFired(.hold, atNs: ms(2840)))
+        #expect(openTool.hud.activeToolID == .gridPointer)
+        #expect(!openTool.hud.showWhichKeyCard)
     }
 }

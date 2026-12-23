@@ -263,6 +263,7 @@ public enum Action: Codable, Equatable, Hashable, Sendable {
     case clearLockedLayer
     case pushTransient(LayerID, timeoutMs: Int? = nil)
     case popTransient
+    case toggleWhichKeyCard
     case resetAll
 
     // OS input / system / external drivers
@@ -285,6 +286,7 @@ public enum Action: Codable, Equatable, Hashable, Sendable {
         case .clearLockedLayer: return "回默认"
         case .pushTransient(let id, _): return "前缀:\(id.rawValue)"
         case .popTransient: return "退回"
+        case .toggleWhichKeyCard: return "键位卡"
         case .resetAll: return "复位"
         case .keyChord(let chord): return chord.displayLabel
         case .mouseClick(let btn): return btn.displayLabel

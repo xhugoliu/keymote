@@ -32,6 +32,7 @@ public struct KeymoteEngine: Sendable {
     private var transientStack: [TransientFrame] = []
     private var pressState: PressState = .idle
     private var pendingDoubleTap: PendingDoubleTap?
+    private var whichKeyCardPinned: Bool = false
 
     public init(keymap: Keymap) {
         self.keymap = keymap
@@ -63,6 +64,7 @@ public struct KeymoteEngine: Sendable {
 
         case .deviceDisconnected:
             cleanupActivePressAndPending(effects: &effects)
+            whichKeyCardPinned = false
 
         case .reloadKeymap(let newKeymap, _):
             cleanupActivePressAndPending(effects: &effects)
@@ -320,6 +322,9 @@ public struct KeymoteEngine: Sendable {
                 effects.append(.cancelTimer(.transientTimeout))
             }
 
+        case .toggleWhichKeyCard:
+            whichKeyCardPinned.toggle()
+
         case .resetAll:
             performResetAll(effects: &effects)
 
@@ -355,6 +360,7 @@ public struct KeymoteEngine: Sendable {
 
         case .openTool(let toolID):
             clearTransientStack(effects: &effects)
+            whichKeyCardPinned = false
             if let existing = activeToolID, existing != toolID {
                 effects.append(.closeTool(existing))
             }
@@ -373,6 +379,7 @@ public struct KeymoteEngine: Sendable {
         cleanupActivePressAndPending(effects: &effects)
         clearTransientStack(effects: &effects)
         lockedLayerID = nil
+        whichKeyCardPinned = false
         if let toolID = activeToolID {
             activeToolID = nil
             effects.append(.closeTool(toolID))
@@ -493,7 +500,7 @@ public struct KeymoteEngine: Sendable {
             activeLayerAccentHex: layer.accentHex,
             source: source,
             activeToolID: activeToolID,
-            showWhichKeyCard: (transientStack.last?.whichKeyVisible ?? false) || isPeekingCard,
+            showWhichKeyCard: (transientStack.last?.whichKeyVisible ?? false) || isPeekingCard || whichKeyCardPinned,
             pressedKey: pressedKey,
             activeContinuousLabel: activeContinuousLabel,
             keySummaries: summaries,

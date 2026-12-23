@@ -6,8 +6,8 @@ import SwiftUI
 
 /// Manages two non-activating, click-through overlay panels:
 /// 1. `pillPanel`: minimal bottom-center status badge during active layer/continuous feedback.
-/// 2. `overlayPanel`: Clickey-style full-screen translucent keymap overlay (shown on Power hold-to-peek
-///    or transient prefix `which-key`), covering the display containing the mouse cursor.
+/// 2. `overlayPanel`: Clickey-style full-screen translucent keymap overlay (shown on Power long-press toggle,
+///    peek, or transient prefix `which-key`), covering the display containing the mouse cursor.
 @MainActor
 final class HUDWindowController {
     private let pillPanel: NSPanel
