@@ -16,7 +16,7 @@ final class StatusBarController {
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         self.popover = NSPopover()
         popover.behavior = .transient
-        popover.contentSize = NSSize(width: 310, height: 420)
+        popover.contentSize = NSSize(width: 310, height: 295)
         popover.contentViewController = NSHostingController(rootView: MenuBarPopoverView(viewModel: viewModel))
 
         if let button = statusItem.button {
@@ -133,27 +133,6 @@ private struct MenuBarPopoverView: View {
                     }
                 }
             }
-
-            Divider()
-
-            // Controls
-            VStack(alignment: .leading, spacing: 8) {
-                Toggle("屏蔽 RC003 原生按键（hidutil）", isOn: Binding(
-                    get: { viewModel.snapshot.shieldActive },
-                    set: { _ in viewModel.toggleShield() }
-                ))
-                .toggleStyle(.switch)
-                .controlSize(.small)
-
-                Toggle("显示状态 HUD 角标", isOn: $viewModel.hudBadgeEnabled)
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
-
-                Toggle("常驻显示 13 键键位卡", isOn: $viewModel.pinWhichKeyCard)
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
-            }
-            .font(.system(size: 12))
 
             Divider()
 

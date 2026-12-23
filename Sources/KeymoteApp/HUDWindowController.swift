@@ -5,7 +5,7 @@ import KeymoteMac
 import SwiftUI
 
 /// Non-activating floating HUD displaying a minimal active-layer pill
-/// and an RC003 13-key `which-key` card when in a transient prefix or pinned by the user.
+/// and an RC003 13-key `which-key` card on transient prefixes or Power hold-to-peek.
 @MainActor
 final class HUDWindowController {
     private let panel: NSPanel
@@ -13,7 +13,7 @@ final class HUDWindowController {
     private var lastLayerID: LayerID?
     private var layerFlashActive: Bool = false
     private var layerFlashWorkItem: DispatchWorkItem?
-    private var latestArgs: (snapshot: RuntimeStateSnapshot, badgeEnabled: Bool, pinned: Bool)?
+    private var latestSnapshot: RuntimeStateSnapshot?
 
     init(viewModel: AppViewModel) {
         let contentView = HUDRootView(viewModel: viewModel)
@@ -35,19 +35,15 @@ final class HUDWindowController {
         p.contentView = hosting
         self.panel = p
 
-        cancellable = Publishers.CombineLatest3(
-            viewModel.$snapshot,
-            viewModel.$hudBadgeEnabled,
-            viewModel.$pinWhichKeyCard
-        )
-        .receive(on: RunLoop.main)
-        .sink { [weak self] snapshot, badgeEnabled, pinned in
-            self?.handleUpdate(snapshot: snapshot, badgeEnabled: badgeEnabled, pinned: pinned)
-        }
+        cancellable = viewModel.$snapshot
+            .receive(on: RunLoop.main)
+            .sink { [weak self] snapshot in
+                self?.handleUpdate(snapshot: snapshot)
+            }
     }
 
-    private func handleUpdate(snapshot: RuntimeStateSnapshot, badgeEnabled: Bool, pinned: Bool) {
-        latestArgs = (snapshot, badgeEnabled, pinned)
+    private func handleUpdate(snapshot: RuntimeStateSnapshot) {
+        latestSnapshot = snapshot
 
         let currentLayer = snapshot.hud.activeLayerID
         if let prev = lastLayerID, prev != currentLayer {
@@ -56,8 +52,8 @@ final class HUDWindowController {
             let item = DispatchWorkItem { [weak self] in
                 guard let self else { return }
                 self.layerFlashActive = false
-                if let args = self.latestArgs {
-                    self.updateVisibilityAndFrame(snapshot: args.snapshot, badgeEnabled: args.badgeEnabled, pinned: args.pinned)
+                if let latest = self.latestSnapshot {
+                    self.updateVisibilityAndFrame(snapshot: latest)
                 }
             }
             layerFlashWorkItem = item
@@ -65,17 +61,15 @@ final class HUDWindowController {
         }
         lastLayerID = currentLayer
 
-        updateVisibilityAndFrame(snapshot: snapshot, badgeEnabled: badgeEnabled, pinned: pinned)
+        updateVisibilityAndFrame(snapshot: snapshot)
     }
 
-    private func updateVisibilityAndFrame(snapshot: RuntimeStateSnapshot, badgeEnabled: Bool, pinned: Bool) {
-        let showCard = pinned || snapshot.hud.showWhichKeyCard
-        let showPill = badgeEnabled && (
-            layerFlashActive ||
+    private func updateVisibilityAndFrame(snapshot: RuntimeStateSnapshot) {
+        let showCard = snapshot.hud.showWhichKeyCard
+        let showPill = layerFlashActive ||
             snapshot.hud.source != .base ||
             snapshot.hud.activeContinuousLabel != nil ||
             snapshot.hud.pressedKey != nil
-        )
 
         guard showCard || showPill else {
             panel.orderOut(nil)
@@ -101,7 +95,7 @@ private struct HUDRootView: View {
 
     var body: some View {
         let hud = viewModel.snapshot.hud
-        let showCard = viewModel.pinWhichKeyCard || hud.showWhichKeyCard
+        let showCard = hud.showWhichKeyCard
 
         VStack(spacing: 8) {
             Spacer(minLength: 0)

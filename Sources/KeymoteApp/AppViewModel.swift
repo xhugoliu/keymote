@@ -7,8 +7,6 @@ import KeymoteMac
 @MainActor
 final class AppViewModel: ObservableObject {
     @Published var snapshot: RuntimeStateSnapshot
-    @Published var hudBadgeEnabled: Bool = true
-    @Published var pinWhichKeyCard: Bool = false
     @Published var copiedToast: Bool = false
 
     let runtime: KeymoteRuntime
@@ -50,10 +48,6 @@ final class AppViewModel: ObservableObject {
         permissionPollTimer?.invalidate()
         permissionPollTimer = nil
         runtime.stop()
-    }
-
-    func toggleShield() {
-        runtime.setShieldEnabled(!snapshot.shieldActive)
     }
 
     func selectLayer(_ layerID: LayerID?) {
