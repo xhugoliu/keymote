@@ -36,7 +36,7 @@ struct KeymapCodableTests {
                         .up: KeyBehavior(hold: .continuous(.movePointer(.up, profile: PointerSpeedProfile(maxSpeedPtPerSec: 1500)))),
                         .volUp: KeyBehavior(hold: .continuous(.smoothScroll(.up, profile: ScrollSpeedProfile(invertDirection: true)))),
                         .ok: KeyBehavior(tap: .mouseClick(.left), hold: .trigger(.mouseClick(.right))),
-                        .back: KeyBehavior(tap: .scrollStep(.down, pixels: 120), hold: .trigger(.resetAll)),
+                        .back: KeyBehavior(tap: .scrollStep(.down, pixels: 120), doubleTap: .systemAction(.missionControl), hold: .trigger(.resetAll)),
                         .menu: KeyBehavior(
                             tap: .pushTransient(LayerID("quick"), timeoutMs: 1400),
                             hold: .repeat(.systemMedia(.volumeUp), fireOnDown: true, delayMs: 200, intervalMs: 60)

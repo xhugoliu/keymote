@@ -85,6 +85,9 @@ public final class ActionExecutor: @unchecked Sendable {
         case .systemMedia(let mediaKey):
             synthesizer.sendMediaKey(mediaKey)
 
+        case .systemAction(let sysAction):
+            performSystemAction(sysAction)
+
         case .runCommand(let spec):
             runCommandAsync(spec)
 
@@ -99,6 +102,20 @@ public final class ActionExecutor: @unchecked Sendable {
 
         case .setLayer, .toggleLayer, .cycleLayer, .clearLockedLayer, .pushTransient, .popTransient, .resetAll, .openTool:
             break
+        }
+    }
+
+    private func performSystemAction(_ action: SystemAction) {
+        switch action {
+        case .missionControl:
+            let url = URL(fileURLWithPath: "/System/Applications/Mission Control.app")
+            DispatchQueue.main.async {
+                NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+            }
+        case .showDesktop:
+            synthesizer.tapChord(KeyChord(modifiers: [.fn], key: .f11))
+        case .appExpose:
+            synthesizer.tapChord(KeyChord(modifiers: [.leftControl], key: .downArrow))
         }
     }
 

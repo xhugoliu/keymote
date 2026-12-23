@@ -165,6 +165,21 @@ public enum MediaKey: String, Codable, Equatable, Hashable, Sendable {
     }
 }
 
+/// Built-in macOS desktop / window-management system actions.
+public enum SystemAction: String, Codable, Equatable, Hashable, Sendable {
+    case missionControl
+    case showDesktop
+    case appExpose
+
+    public var displayLabel: String {
+        switch self {
+        case .missionControl: return "调度中心"
+        case .showDesktop: return "显示桌面"
+        case .appExpose: return "应用窗口"
+        }
+    }
+}
+
 public struct CommandSpec: Codable, Equatable, Hashable, Sendable {
     public var executable: String
     public var arguments: [String]
@@ -255,6 +270,7 @@ public enum Action: Codable, Equatable, Hashable, Sendable {
     case mouseClick(MouseButton)
     case scrollStep(ScrollDirection, pixels: Int)
     case systemMedia(MediaKey)
+    case systemAction(SystemAction)
     case runCommand(CommandSpec)
     case activateApp(bundleID: String)
 
@@ -274,6 +290,7 @@ public enum Action: Codable, Equatable, Hashable, Sendable {
         case .mouseClick(let btn): return btn.displayLabel
         case .scrollStep(let dir, _): return dir.displayLabel
         case .systemMedia(let media): return media.displayLabel
+        case .systemAction(let sys): return sys.displayLabel
         case .runCommand(let spec): return spec.label ?? URL(fileURLWithPath: spec.executable).lastPathComponent
         case .activateApp(let bundleID): return bundleID.split(separator: ".").last.map(String.init) ?? bundleID
         case .openTool(let id): return id.displayName

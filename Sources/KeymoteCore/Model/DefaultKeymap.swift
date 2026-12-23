@@ -60,6 +60,24 @@ public enum DefaultKeymap {
                     hudLabel: "左键"
                 ),
 
+                // Back: browser tab navigation & close tab
+                .back: KeyBehavior(
+                    tap: .keyChord(KeyChord(modifiers: [.leftControl], key: .tab)),
+                    doubleTap: .keyChord(KeyChord(modifiers: [.leftControl, .leftShift], key: .tab)),
+                    hold: .trigger(.keyChord(KeyChord(modifiers: [.leftCommand], key: .w))),
+                    timing: TimingOverride(holdMs: 320),
+                    hudLabel: "切标签"
+                ),
+
+                // Home: browser/navigation shortcuts + Mission Control
+                .home: KeyBehavior(
+                    tap: .keyChord(KeyChord(modifiers: [.leftControl, .leftOption], key: .n)),
+                    doubleTap: .keyChord(KeyChord(modifiers: [.leftControl, .leftOption], key: .b)),
+                    hold: .trigger(.systemAction(.missionControl)),
+                    timing: TimingOverride(holdMs: 280),
+                    hudLabel: "导航"
+                ),
+
                 // Volume rocker: 0ms continuous smooth scroll
                 .volUp: KeyBehavior(
                     hold: .continuous(.smoothScroll(.up)),

@@ -361,7 +361,7 @@ public struct KeymoteEngine: Sendable {
             activeToolID = toolID
             effects.append(.openTool(toolID))
 
-        case .keyChord, .mouseClick, .scrollStep, .systemMedia, .runCommand, .activateApp:
+        case .keyChord, .mouseClick, .scrollStep, .systemMedia, .systemAction, .runCommand, .activateApp:
             if !transientStack.isEmpty {
                 clearTransientStack(effects: &effects)
             }

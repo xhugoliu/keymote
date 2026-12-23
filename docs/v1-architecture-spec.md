@@ -71,6 +71,8 @@
 | `Power` | `tap` / `doubleTap` / `hold (.continuous)` | 单击下一层 / 双击上一层 / 长按预览 13 键键位卡（松手隐藏） |
 | `↑ / ↓ / ← / →` | `hold (.continuous)` | 120 Hz 平滑变速移动鼠标光标（0ms 响应，轻点微调、按住加速至 `1200 pt/s`） |
 | `OK` | `tap` / `hold (.trigger)` | 短按：鼠标左键（快速连按自动发原生双击/三击）；长按（≥ 240ms）：打开内置 **网格指针工具 (`ToolID.gridPointer`)**（6 层四叉树 `1/4096`，`3+2+1` 组合预览：`8×8 ←↑↓ → 4×4 ↑↓ → 2×2 ↓` + `4×4 →← → 2×2 ←` + 单层 `2×2` 矢量箭头，`OK` 随时点击，`返回` 撤销，`主页`/`音±` 切 5 态点击动作含拖拽，`菜单` 切屏，`电源` 退出） |
+| `Back` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Ctrl+Tab`；双击：`Ctrl+Shift+Tab`；长按（≥ 320ms）：`Cmd+W` |
+| `Home` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Ctrl+Option+N`；双击：`Ctrl+Option+B`；长按（≥ 280ms）：调度中心（`Mission Control`） |
 | `Vol+ / Vol-` | `hold (.continuous)` | 120 Hz 触控板规范连续像素滚轮（带 `CGScrollPhase` `began/changed/ended` 避免 Mos 等滚轮工具劫持，对齐 `p31n` 实测曲线 `320 → 1100 px/s`） |
 | `Voice` | `tap` / `hold (.continuous)` | 短按：`左⌃左⇧左⌘`（微信输入法开关语音）；长按：`右⌃右⇧右⌘`（微信输入法按住说话，松手结束） |
-| 其余键 (`Back`/`Home`/`Menu`/`TV`) | 空 | 留空，随时在 `DefaultKeymap.swift` 追加 |
+| 其余键 (`Menu`/`TV`) | 空 | 留空，随时在 `DefaultKeymap.swift` 追加 |

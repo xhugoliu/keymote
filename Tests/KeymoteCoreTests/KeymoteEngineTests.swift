@@ -44,6 +44,36 @@ struct KeymoteEngineTests {
         #expect(holdUp.effects.isEmpty)
     }
 
+    @Test("默认层 返回/主页 浏览快捷键与调度中心长按")
+    func defaultBackAndHomeBrowserBindings() {
+        var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+
+        // Back doubleTap -> Ctrl+Shift+Tab
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(100))))
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(150))))
+        let backDouble = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(260))))
+        #expect(backDouble.effects.contains(.performAction(.keyChord(KeyChord(modifiers: [.leftControl, .leftShift], key: .tab)))))
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(300))))
+
+        // Back hold -> Cmd+W
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(500))))
+        let backHold = engine.handle(.timerFired(.hold, atNs: ms(820)))
+        #expect(backHold.effects == [.performAction(.keyChord(KeyChord(modifiers: [.leftCommand], key: .w)))])
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(900))))
+
+        // Home hold -> Mission Control
+        _ = engine.handle(.keyEdge(.init(key: .home, kind: .down, timestampNs: ms(1000))))
+        let homeHold = engine.handle(.timerFired(.hold, atNs: ms(1280)))
+        #expect(homeHold.effects == [.performAction(.systemAction(.missionControl))])
+        _ = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(1350))))
+
+        // Home tap -> Ctrl+Option+N (fires after doubleTap window)
+        _ = engine.handle(.keyEdge(.init(key: .home, kind: .down, timestampNs: ms(1500))))
+        _ = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(1550))))
+        let homeTap = engine.handle(.timerFired(.doubleTap, atNs: ms(1780)))
+        #expect(homeTap.effects == [.performAction(.keyChord(KeyChord(modifiers: [.leftControl, .leftOption], key: .n)))])
+    }
+
     @Test("纯持续按住键（方向键指针/音量滚轮）0ms 启动、松手必停")
     func pureContinuousStartsImmediatelyAndStopsOnRelease() {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
