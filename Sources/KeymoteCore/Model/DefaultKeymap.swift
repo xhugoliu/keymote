@@ -78,14 +78,20 @@ public enum DefaultKeymap {
                     hudLabel: "导航"
                 ),
 
-                // Volume rocker: 0ms continuous smooth scroll
+                // Volume rocker: tap -> PageUp/PageDown, doubleTap -> Home/End, hold -> smooth scroll
                 .volUp: KeyBehavior(
+                    tap: .keyChord(KeyChord(key: .pageUp)),
+                    doubleTap: .keyChord(KeyChord(key: .home)),
                     hold: .continuous(.smoothScroll(.up)),
-                    hudLabel: "上滚"
+                    timing: TimingOverride(holdMs: 200),
+                    hudLabel: "上翻/滚"
                 ),
                 .volDown: KeyBehavior(
+                    tap: .keyChord(KeyChord(key: .pageDown)),
+                    doubleTap: .keyChord(KeyChord(key: .end)),
                     hold: .continuous(.smoothScroll(.down)),
-                    hudLabel: "下滚"
+                    timing: TimingOverride(holdMs: 200),
+                    hudLabel: "下翻/滚"
                 ),
 
                 // Voice: tap toggles WeType dictation; hold activates WeType PTT until release

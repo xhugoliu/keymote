@@ -72,6 +72,24 @@ struct KeymoteEngineTests {
         _ = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(1550))))
         let homeTap = engine.handle(.timerFired(.doubleTap, atNs: ms(1780)))
         #expect(homeTap.effects == [.performAction(.keyChord(KeyChord(modifiers: [.leftControl, .leftOption], key: .n)))])
+
+        // Vol+ tap -> PageUp, doubleTap -> Home, hold -> smoothScroll(.up)
+        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .down, timestampNs: ms(2000))))
+        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .up, timestampNs: ms(2050))))
+        let volUpTap = engine.handle(.timerFired(.doubleTap, atNs: ms(2280)))
+        #expect(volUpTap.effects == [.performAction(.keyChord(KeyChord(key: .pageUp)))])
+
+        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .down, timestampNs: ms(2500))))
+        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .up, timestampNs: ms(2540))))
+        let volUpDouble = engine.handle(.keyEdge(.init(key: .volUp, kind: .down, timestampNs: ms(2640))))
+        #expect(volUpDouble.effects.contains(.performAction(.keyChord(KeyChord(key: .home)))))
+        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .up, timestampNs: ms(2680))))
+
+        _ = engine.handle(.keyEdge(.init(key: .volDown, kind: .down, timestampNs: ms(3000))))
+        let volDownHold = engine.handle(.timerFired(.hold, atNs: ms(3200)))
+        #expect(volDownHold.effects == [.beginContinuous(.smoothScroll(.down))])
+        let volDownUp = engine.handle(.keyEdge(.init(key: .volDown, kind: .up, timestampNs: ms(3600))))
+        #expect(volDownUp.effects == [.endContinuous(.smoothScroll(.down))])
     }
 
     @Test("纯持续按住键（方向键指针/音量滚轮）0ms 启动、松手必停")
