@@ -60,7 +60,7 @@ enum KeymoteSelfTest {
             return 1
         }
 
-        // 2. Core engine smoke test (OK tap left-click / hold Grid Pointer, D-pad continuous pointer)
+        // 2. Core engine smoke test (OK tap left-click / doubleTap Return, D-pad continuous pointer)
         var engine = KeymoteEngine(keymap: keymap)
         let okDown = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: 10_000_000)))
         guard okDown.effects == [.scheduleTimer(.hold, fireAtNs: 250_000_000)] else {
@@ -68,22 +68,35 @@ enum KeymoteSelfTest {
             return 1
         }
         let okUp = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: 60_000_000)))
-        guard okUp.effects == [.cancelTimer(.hold), .performAction(.mouseClick(.left))] else {
-            fputs("Self-test failed: OK tap mismatch\n", stderr)
+        guard okUp.effects == [.cancelTimer(.hold), .scheduleTimer(.doubleTap, fireAtNs: 290_000_000)] else {
+            fputs("Self-test failed: OK tap schedule mismatch\n", stderr)
             return 1
         }
+        let okTapFire = engine.handle(.timerFired(.doubleTap, atNs: 290_000_000))
+        guard okTapFire.effects == [.performAction(.mouseClick(.left))] else {
+            fputs("Self-test failed: OK tap fire mismatch\n", stderr)
+            return 1
+        }
+        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: 350_000_000)))
+        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: 390_000_000)))
+        let okDouble = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: 460_000_000)))
+        guard okDouble.effects == [.cancelTimer(.doubleTap), .performAction(.keyChord(KeyChord(key: .return)))] else {
+            fputs("Self-test failed: OK double-tap mismatch\n", stderr)
+            return 1
+        }
+        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: 500_000_000)))
 
-        let upDown = engine.handle(.keyEdge(.init(key: .up, kind: .down, timestampNs: 100_000_000)))
-        guard upDown.effects == [.scheduleTimer(.hold, fireAtNs: 280_000_000)] else {
+        let upDown = engine.handle(.keyEdge(.init(key: .up, kind: .down, timestampNs: 600_000_000)))
+        guard upDown.effects == [.scheduleTimer(.hold, fireAtNs: 780_000_000)] else {
             fputs("Self-test failed: Up down schedule mismatch\n", stderr)
             return 1
         }
-        let upHold = engine.handle(.timerFired(.hold, atNs: 280_000_000))
+        let upHold = engine.handle(.timerFired(.hold, atNs: 780_000_000))
         guard upHold.effects == [.beginContinuous(.movePointer(.up))] else {
             fputs("Self-test failed: Up pointer start mismatch\n", stderr)
             return 1
         }
-        let upEnd = engine.handle(.keyEdge(.init(key: .up, kind: .up, timestampNs: 400_000_000)))
+        let upEnd = engine.handle(.keyEdge(.init(key: .up, kind: .up, timestampNs: 900_000_000)))
         guard upEnd.effects == [.endContinuous(.movePointer(.up))] else {
             fputs("Self-test failed: Up pointer end mismatch\n", stderr)
             return 1

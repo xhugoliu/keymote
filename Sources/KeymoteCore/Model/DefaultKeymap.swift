@@ -60,12 +60,13 @@ public enum DefaultKeymap {
                     hudLabel: "右/指针→"
                 ),
 
-                // OK: tap -> left click, hold (240ms) -> open Grid Pointer right under thumb
+                // OK: tap -> left click, doubleTap -> Return, hold (240ms) -> open Grid Pointer right under thumb
                 .ok: KeyBehavior(
                     tap: .mouseClick(.left),
+                    doubleTap: .keyChord(KeyChord(key: .return)),
                     hold: .trigger(.openTool(.gridPointer)),
                     timing: TimingOverride(holdMs: 240),
-                    hudLabel: "左键"
+                    hudLabel: "左键/回车"
                 ),
 
                 // Back: browser tab navigation & close tab
@@ -84,6 +85,15 @@ public enum DefaultKeymap {
                     hold: .trigger(.systemAction(.missionControl)),
                     timing: TimingOverride(holdMs: 280),
                     hudLabel: "导航"
+                ),
+
+                // Menu: media playback controls (tap -> next track, doubleTap -> previous track, hold -> play/pause)
+                .menu: KeyBehavior(
+                    tap: .systemMedia(.nextTrack),
+                    doubleTap: .systemMedia(.previousTrack),
+                    hold: .trigger(.systemMedia(.playPause)),
+                    timing: TimingOverride(holdMs: 260),
+                    hudLabel: "媒体"
                 ),
 
                 // Volume rocker: tap -> PageUp/PageDown, doubleTap -> Home/End, hold -> smooth scroll

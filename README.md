@@ -6,7 +6,7 @@
 
 把 **小米蓝牙遥控器 2 Pro (`RC003`)** 改造成面向 macOS 的单手无线输入设备（支持冬天揣口袋盲操）：围绕 **13 键 1KRO 独立层状态机**、**Clickey 风格全屏遮罩（展开式键位图 & 内置网格指针工具）**、**120 Hz 平滑光标与触控板级滚轮**、以及 **第三方语音输入法双态唤醒**。
 
-> 当前阶段：**Phase 1 v1 应用与内置网格指针工具已落地（SwiftPM 三层解耦工程 + 24 项 Swift Testing 单测，可安装至 `/Applications/Keymote.app` 直接真机日常使用）**。
+> 当前阶段：**Phase 1 v1 应用与内置网格指针工具已落地（SwiftPM 三层解耦工程 + 25 项 Swift Testing 单测，可安装至 `/Applications/Keymote.app` 直接真机日常使用）**。
 
 ## v1 已实现能力
 
@@ -25,7 +25,7 @@
 # 1. 首次运行：在登录钥匙串生成本地自签证书（"Keymote Local Dev"），避免重编掉权限
 ./scripts/setup-codesign.sh
 
-# 2. 运行 24 项单测、release 编译、签名并安装拉起 /Applications/Keymote.app
+# 2. 运行 25 项单测、release 编译、签名并安装拉起 /Applications/Keymote.app
 ./scripts/build-app.sh --install --launch
 
 # 仅跑核心状态机单元测试
@@ -78,7 +78,7 @@ open "dist/Keymote HID Probe.app"
 
 Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-handed wireless controller for macOS (designed for eyes-free pocket operation): built around a **13-key 1KRO independent-layer state machine**, **Clickey-style full-screen overlays (expanded keymap reference & built-in Grid Pointer tool)**, **120 Hz smooth pointer & trackpad-phase scrolling**, and **dual-mode third-party voice input triggering**.
 
-> Current phase: **Phase 1 v1 app & built-in Grid Pointer tool are live (3-target SwiftPM architecture + 24 Swift Testing unit tests, installable to `/Applications/Keymote.app` for daily use)**.
+> Current phase: **Phase 1 v1 app & built-in Grid Pointer tool are live (3-target SwiftPM architecture + 25 Swift Testing unit tests, installable to `/Applications/Keymote.app` for daily use)**.
 
 ## What's Live in v1
 
@@ -97,7 +97,7 @@ Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-hande
 # 1. One-time: create a local self-signed Code Signing cert ("Keymote Local Dev") to keep TCC permissions across rebuilds
 ./scripts/setup-codesign.sh
 
-# 2. Run 24 unit tests, build release, sign, install to /Applications/Keymote.app, and launch
+# 2. Run 25 unit tests, build release, sign, install to /Applications/Keymote.app, and launch
 ./scripts/build-app.sh --install --launch
 
 # Run core state-machine unit tests only

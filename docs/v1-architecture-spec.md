@@ -12,7 +12,7 @@
 | `KeymoteCore` | 仅 `Foundation`（**禁止 `AppKit`/`IOKit`/`CoreGraphics`**） | 纯值类型配置模型（`Codable & Sendable`）、RC003 原始报文解析与边沿差分、虚拟时钟驱动的纯状态机 `KeymoteEngine`、内置网格指针引擎 `GridPointerEngine`、v1 硬编码默认键位实例 `DefaultKeymap` |
 | `KeymoteMac` | `KeymoteCore` + `IOKit` + `CoreGraphics` + `AppKit` | 权限检查、`NativeKeyShield`（`hidutil`）、`RC003HIDSource`（`device+manager` 双路回调去重）、前台应用监听、`CGEvent` 键鼠合成（支持左右纯修饰键、定点双击、多帧拖拽）、120 Hz 平滑指针与带 `CGScrollPhase` 的平滑滚轮驱动、`ToolRouter` 协议、运行时总控 `KeymoteRuntime` |
 | `KeymoteApp` | `KeymoteCore` + `KeymoteMac` + `SwiftUI` + `AppKit` | 菜单栏控制中心（连接/权限/当前层/JSON 导出/复位/退出自动恢复屏蔽）、底部轻角标 + Clickey 风格全屏遮罩键位卡（SayAll 展开式 13 键三手势 + 贝塞尔引线）、内置全屏网格指针工具 `GridPointerController` |
-| `KeymoteCoreTests` | `KeymoteCore` + `Testing`（Swift Testing） | 24 项确定性单测（4 个 Suite）：虚拟时钟状态机、网格指针 `3+2+1` 裁剪与拖拽、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
+| `KeymoteCoreTests` | `KeymoteCore` + `Testing`（Swift Testing） | 25 项确定性单测（4 个 Suite）：虚拟时钟状态机、网格指针 `3+2+1` 裁剪与拖拽、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
 
 **核心迭代原则**：v1 只在 `DefaultKeymap.swift` 里写死**配置数据实例**，引擎和驱动绝不硬编码任何具体按键规则。后续接入 JSON/TOML 热重载、配置 GUI、虚拟键盘/工具盘或新遥控器硬件时，`KeymoteCore` 零重写。
 
@@ -70,13 +70,14 @@
 | --- | --- | --- |
 | `Power` | `tap` / `doubleTap` / `hold (.continuous)` | 单击下一层 / 双击上一层 / 长按预览 13 键键位卡（松手隐藏） |
 | `↑ / ↓ / ← / →` | `tap` / `hold (.continuous)` | 单击：方向键（`↑ / ↓ / ← / →`）；按住（≥ 180ms）：120 Hz 平滑变速移动鼠标光标（加速至 `1200 pt/s`） |
-| `OK` | `tap` / `hold (.trigger)` | 短按：鼠标左键（快速连按自动发原生双击/三击）；长按（≥ 240ms）：打开内置 **网格指针工具 (`ToolID.gridPointer`)**（6 层四叉树 `1/4096`，`3+2+1` 组合预览矢量箭头，`OK` 短按点击 / **长按对称退出**，`返回` 撤销，`主页`/`音±` 切 5 态点击动作含拖拽，`菜单` 切屏） |
+| `OK` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：鼠标左键；双击：回车（`Return`）；长按（≥ 240ms）：打开内置 **网格指针工具 (`ToolID.gridPointer`)**（6 层四叉树 `1/4096`，`3+2+1` 组合预览矢量箭头，`OK` 短按点击 / **长按对称退出**，`返回` 撤销，`主页`/`音±` 切 5 态点击动作含拖拽，`菜单` 切屏） |
 | `Back` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Ctrl+Tab`；双击：`Ctrl+Shift+Tab`；长按（≥ 320ms）：`Cmd+W` |
 | `Home` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Ctrl+Option+N`；双击：`Ctrl+Option+B`；长按（≥ 280ms）：调度中心（`Mission Control`） |
+| `Menu` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：下一曲（`NX_KEYTYPE_FAST`）；双击：上一曲（`NX_KEYTYPE_REWIND`）；长按（≥ 260ms）：播放/暂停（`NX_KEYTYPE_PLAY`） |
 | `Vol+` | `tap` / `doubleTap` / `hold (.continuous)` | 单击：`Page Up`；双击：`Home`；按住（≥ 200ms）：120 Hz 平滑上滚（带 `CGScrollPhase` 避免 Mos 劫持，对齐 `p31n` 曲线） |
 | `Vol-` | `tap` / `doubleTap` / `hold (.continuous)` | 单击：`Page Down`；双击：`End`；按住（≥ 200ms）：120 Hz 平滑下滚 |
 | `Voice` | `tap` / `hold (.continuous)` | 短按：`左⌃左⇧左⌘`（微信输入法开关语音）；长按：`右⌃右⇧右⌘`（微信输入法按住说话，松手结束） |
-| 其余键 (`Menu`/`TV`) | 空 | 留空，随时在 `DefaultKeymap.swift` 追加 |
+| 其余键 (`TV`) | 空 | 留空，随时在 `DefaultKeymap.swift` 追加 |
 
 ---
 

@@ -24,24 +24,59 @@ struct KeymoteEngineTests {
         #expect(upOut.hud.pressedKey == nil)
     }
 
-    @Test("默认层 OK 短按发左键、长按打开网格指针并吞掉松手")
-    func defaultOKTapClicksAndHoldOpensGridPointer() {
+    @Test("默认层 OK 单击发左键、双击发回车、长按打开网格指针并吞掉松手")
+    func defaultOKTapClicksDoubleTapReturnAndHoldOpensGridPointer() {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
 
-        // Short tap -> left click on up
+        // Short tap -> waits doubleTap window (230ms) -> left click
         let tapDown = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(100))))
         #expect(tapDown.effects == [.scheduleTimer(.hold, fireAtNs: ms(340))])
         let tapUp = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(180))))
-        #expect(tapUp.effects == [.cancelTimer(.hold), .performAction(.mouseClick(.left))])
+        #expect(tapUp.effects == [.cancelTimer(.hold), .scheduleTimer(.doubleTap, fireAtNs: ms(410))])
+        let tapFire = engine.handle(.timerFired(.doubleTap, atNs: ms(410)))
+        #expect(tapFire.effects == [.performAction(.mouseClick(.left))])
+
+        // Double tap -> Return immediately on 2nd down
+        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(500))))
+        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(540))))
+        let doubleDown = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(640))))
+        #expect(doubleDown.effects == [.cancelTimer(.doubleTap), .performAction(.keyChord(KeyChord(key: .return)))])
+        let doubleUp = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(680))))
+        #expect(doubleUp.effects.isEmpty)
 
         // Hold >= 240ms -> opens Grid Pointer, and releasing OK does NOT leak into the tool
-        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(400))))
-        let holdOut = engine.handle(.timerFired(.hold, atNs: ms(640)))
+        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(800))))
+        let holdOut = engine.handle(.timerFired(.hold, atNs: ms(1040)))
         #expect(holdOut.effects == [.openTool(.gridPointer)])
         #expect(holdOut.hud.activeToolID == .gridPointer)
 
-        let holdUp = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(800))))
+        let holdUp = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(1200))))
         #expect(holdUp.effects.isEmpty)
+    }
+
+    @Test("默认层 菜单键 单击下一首、双击上一首、长按播放/暂停")
+    func defaultMenuMediaControls() {
+        var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+
+        // Single tap -> nextTrack after doubleTap window
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(100))))
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(150))))
+        let nextOut = engine.handle(.timerFired(.doubleTap, atNs: ms(380)))
+        #expect(nextOut.effects == [.performAction(.systemMedia(.nextTrack))])
+
+        // Double tap -> previousTrack immediately on 2nd down
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(500))))
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(540))))
+        let prevOut = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(640))))
+        #expect(prevOut.effects == [.cancelTimer(.doubleTap), .performAction(.systemMedia(.previousTrack))])
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(680))))
+
+        // Hold >= 260ms -> playPause
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(800))))
+        let pauseOut = engine.handle(.timerFired(.hold, atNs: ms(1060)))
+        #expect(pauseOut.effects == [.performAction(.systemMedia(.playPause))])
+        let pauseUp = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(1150))))
+        #expect(pauseUp.effects.isEmpty)
     }
 
     @Test("默认层 返回/主页 浏览快捷键与调度中心长按")
