@@ -1,0 +1,369 @@
+import Testing
+@testable import KeymoteCore
+
+@Suite("KeymoteEngine 1KRO 状态机")
+struct KeymoteEngineTests {
+    private func ms(_ value: UInt64) -> UInt64 { value * 1_000_000 }
+
+    @Test("纯单击键在 keyDown 0ms 立即触发，松手不重复")
+    func pureTapFiresImmediatelyOnKeyDown() {
+        var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+
+        let downOut = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(100))))
+        #expect(downOut.effects == [.performAction(.mouseClick(.left))])
+        #expect(downOut.hud.pressedKey == .ok)
+
+        let upOut = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(150))))
+        #expect(upOut.effects.isEmpty)
+        #expect(upOut.hud.pressedKey == nil)
+    }
+
+    @Test("纯持续按住键（方向键指针/音量滚轮）0ms 启动、松手必停")
+    func pureContinuousStartsImmediatelyAndStopsOnRelease() {
+        var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+
+        let downOut = engine.handle(.keyEdge(.init(key: .up, kind: .down, timestampNs: ms(10))))
+        #expect(downOut.effects == [.beginContinuous(.movePointer(.up))])
+        #expect(downOut.hud.activeContinuousLabel == "指针↑")
+
+        let upOut = engine.handle(.keyEdge(.init(key: .up, kind: .up, timestampNs: ms(400))))
+        #expect(upOut.effects == [.endContinuous(.movePointer(.up))])
+        #expect(upOut.hud.activeContinuousLabel == nil)
+    }
+
+    @Test("语音键同时支持微信输入法短按开关（左修饰键）与长按说话（右修饰键）")
+    func voiceKeySupportsBothWeTypeModes() {
+        var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+
+        // 1. Short tap (< 220ms) triggers Left-modifier toggle chord on release
+        let tapDown = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(100))))
+        #expect(tapDown.effects == [.scheduleTimer(.hold, fireAtNs: ms(320))])
+
+        let tapUp = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(200))))
+        #expect(tapUp.effects == [
+            .cancelTimer(.hold),
+            .performAction(.keyChord(DefaultKeymap.weTypeToggleVoiceChord)),
+        ])
+
+        // 2. Long hold (>= 220ms) enters Right-modifier PTT continuous session until release
+        let holdDown = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(500))))
+        #expect(holdDown.effects == [.scheduleTimer(.hold, fireAtNs: ms(720))])
+
+        let holdTick = engine.handle(.timerFired(.hold, atNs: ms(720)))
+        #expect(holdTick.effects == [
+            .beginContinuous(.holdChord(DefaultKeymap.weTypePushToTalkChord)),
+        ])
+
+        let holdUp = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(1900))))
+        #expect(holdUp.effects == [
+            .endContinuous(.holdChord(DefaultKeymap.weTypePushToTalkChord)),
+        ])
+    }
+
+    @Test("双击消歧与按其他键时立即冲刷挂起单击")
+    func doubleTapDisambiguationAndEagerFlush() {
+        let quickLayerID = LayerID("quick")
+        let keymap = Keymap(
+            timing: TimingConfig(holdMs: 300, doubleTapWindowMs: 250),
+            baseLayerID: .base,
+            layers: [
+                .base: Layer(
+                    id: .base,
+                    name: "默认",
+                    bindings: [
+                        .menu: KeyBehavior(
+                            tap: .pushTransient(quickLayerID, timeoutMs: 1000),
+                            doubleTap: .keyChord(KeyChord(modifiers: [.leftCommand], key: .w))
+                        ),
+                        .ok: KeyBehavior(tap: .mouseClick(.left)),
+                    ]
+                ),
+                quickLayerID: Layer(
+                    id: quickLayerID,
+                    name: "快捷",
+                    bindings: [
+                        .ok: KeyBehavior(tap: .mouseClick(.right)),
+                    ]
+                ),
+            ]
+        )
+
+        // A. Second tap within window fires doubleTap immediately on 2nd down
+        var engineA = KeymoteEngine(keymap: keymap)
+        _ = engineA.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(10))))
+        let up1 = engineA.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(60))))
+        #expect(up1.effects == [.scheduleTimer(.doubleTap, fireAtNs: ms(310))])
+
+        let down2 = engineA.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(200))))
+        #expect(down2.effects == [
+            .cancelTimer(.doubleTap),
+            .performAction(.keyChord(KeyChord(modifiers: [.leftCommand], key: .w))),
+        ])
+        let up2 = engineA.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(240))))
+        #expect(up2.effects.isEmpty)
+
+        // B. Pressing another key within window flushes pending tap (pushTransient) BEFORE resolving new key
+        var engineB = KeymoteEngine(keymap: keymap)
+        _ = engineB.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(10))))
+        _ = engineB.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(60))))
+
+        let otherDown = engineB.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(120))))
+        #expect(otherDown.effects.contains(.cancelTimer(.doubleTap)))
+        #expect(otherDown.effects.contains(.performAction(.mouseClick(.right))))
+        #expect(otherDown.hud.activeLayerID == .base)
+    }
+
+    @Test("按住连发（fireOnDown=true）首拍立即触发并按间隔连发")
+    func repeatHoldFiresOnDownThenRepeats() {
+        let keymap = Keymap(
+            timing: TimingConfig(repeatDelayMs: 200, repeatIntervalMs: 50),
+            baseLayerID: .base,
+            layers: [
+                .base: Layer(
+                    id: .base,
+                    name: "默认",
+                    bindings: [
+                        .volUp: KeyBehavior(hold: .repeat(.systemMedia(.volumeUp), fireOnDown: true)),
+                    ]
+                ),
+            ]
+        )
+
+        var engine = KeymoteEngine(keymap: keymap)
+        let downOut = engine.handle(.keyEdge(.init(key: .volUp, kind: .down, timestampNs: ms(100))))
+        #expect(downOut.effects == [
+            .performAction(.systemMedia(.volumeUp)),
+            .scheduleTimer(.repeat, fireAtNs: ms(300)),
+        ])
+
+        let tick1 = engine.handle(.timerFired(.repeat, atNs: ms(300)))
+        #expect(tick1.effects == [
+            .performAction(.systemMedia(.volumeUp)),
+            .scheduleTimer(.repeat, fireAtNs: ms(350)),
+        ])
+
+        let upOut = engine.handle(.keyEdge(.init(key: .volUp, kind: .up, timestampNs: ms(330))))
+        #expect(upOut.effects == [.cancelTimer(.repeat)])
+    }
+
+    @Test("各层完全独立（不向下穿透）且严格遵守 锁定层 > App 层 > 默认层")
+    func independentLayersNoFallthroughAndPriority() {
+        let browserLayer = LayerID("browser")
+        let windowLayer = LayerID("window")
+
+        let keymap = Keymap(
+            baseLayerID: .base,
+            layers: [
+                .base: Layer(
+                    id: .base,
+                    name: "默认",
+                    bindings: [
+                        .ok: KeyBehavior(tap: .mouseClick(.left)),
+                        .menu: KeyBehavior(tap: .toggleLayer(windowLayer)),
+                    ]
+                ),
+                browserLayer: Layer(
+                    id: browserLayer,
+                    name: "浏览器",
+                    bindings: [
+                        .back: KeyBehavior(tap: .keyChord(KeyChord(modifiers: [.leftCommand], key: .leftBracket))),
+                        .menu: KeyBehavior(tap: .toggleLayer(windowLayer)),
+                    ]
+                ),
+                windowLayer: Layer(
+                    id: windowLayer,
+                    name: "窗口",
+                    bindings: [
+                        .left: KeyBehavior(tap: .keyChord(KeyChord(modifiers: [.leftCommand], key: .tab))),
+                        .menu: KeyBehavior(tap: .toggleLayer(windowLayer)),
+                    ]
+                ),
+            ],
+            appRules: [
+                AppLayerRule(bundleIDs: ["com.apple.Safari"], layerID: browserLayer),
+            ]
+        )
+
+        var engine = KeymoteEngine(keymap: keymap)
+
+        // Switch to Safari -> Browser layer activates; `.ok` is NOT bound in Browser -> does nothing
+        let safari = engine.handle(.frontmostAppChanged(bundleID: "com.apple.Safari", atNs: ms(10)))
+        #expect(safari.hud.activeLayerID == browserLayer)
+        #expect(safari.hud.source == .app(bundleID: "com.apple.Safari"))
+
+        let okInBrowser = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(20))))
+        #expect(okInBrowser.effects.isEmpty)
+
+        // Lock Window layer -> overrides Browser; switching frontmost app does NOT drop Window lock
+        let lockOut = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(30))))
+        #expect(lockOut.hud.activeLayerID == windowLayer)
+        #expect(lockOut.hud.source == .locked)
+
+        let switchApp = engine.handle(.frontmostAppChanged(bundleID: "com.mitchellh.ghostty", atNs: ms(40)))
+        #expect(switchApp.hud.activeLayerID == windowLayer)
+        #expect(switchApp.hud.source == .locked)
+
+        // Toggle Window layer off -> falls back to current frontmost app (Ghostty -> Base)
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(50))))
+        let unlockOut = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(60))))
+        #expect(unlockOut.hud.activeLayerID == .base)
+        #expect(unlockOut.hud.source == .base)
+    }
+
+    @Test("临时层栈（&osl / Leader）延迟弹出 which-key 且按未绑定键自动取消")
+    func transientLeaderStackWhichKeyAndUnboundDismiss() {
+        let l1 = LayerID("leader_root")
+        let l2 = LayerID("leader_sub")
+
+        let keymap = Keymap(
+            timing: TimingConfig(transientTimeoutMs: 1200, whichKeyDelayMs: 180),
+            baseLayerID: .base,
+            layers: [
+                .base: Layer(
+                    id: .base,
+                    name: "默认",
+                    bindings: [.menu: KeyBehavior(tap: .pushTransient(l1))]
+                ),
+                l1: Layer(
+                    id: l1,
+                    name: "快捷",
+                    bindings: [.right: KeyBehavior(tap: .pushTransient(l2))]
+                ),
+                l2: Layer(
+                    id: l2,
+                    name: "窗口尺寸",
+                    bindings: [.ok: KeyBehavior(tap: .mouseClick(.right))]
+                ),
+            ]
+        )
+
+        var engine = KeymoteEngine(keymap: keymap)
+
+        let push1 = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(100))))
+        #expect(push1.hud.activeLayerID == l1)
+        #expect(!push1.hud.showWhichKeyCard)
+        #expect(push1.effects.contains(.scheduleTimer(.whichKey, fireAtNs: ms(280))))
+
+        let showCard = engine.handle(.timerFired(.whichKey, atNs: ms(280)))
+        #expect(showCard.hud.showWhichKeyCard)
+
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(300))))
+        let push2 = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(320))))
+        #expect(push2.hud.activeLayerID == l2)
+        #expect(push2.hud.source == .transient(depth: 2))
+        #expect(push2.hud.showWhichKeyCard)
+
+        _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(340))))
+        let dismiss = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(360))))
+        #expect(dismiss.hud.activeLayerID == .base)
+        #expect(!dismiss.hud.showWhichKeyCard)
+        #expect(dismiss.effects.contains(.cancelTimer(.whichKey)))
+        #expect(dismiss.effects.contains(.cancelTimer(.transientTimeout)))
+    }
+
+    @Test("蓝牙断连自动结束持续按住态（防卡键）")
+    func disconnectEndsContinuousHold() {
+        var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+
+        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(100))))
+        _ = engine.handle(.timerFired(.hold, atNs: ms(320)))
+
+        let disconnect = engine.handle(.deviceDisconnected(atNs: ms(800)))
+        #expect(disconnect.effects == [
+            .endContinuous(.holdChord(DefaultKeymap.weTypePushToTalkChord)),
+        ])
+        #expect(disconnect.hud.pressedKey == nil)
+        #expect(disconnect.hud.activeContinuousLabel == nil)
+    }
+
+    @Test("Phase 2/3 Overlay 预留拦截口正常转发并退出")
+    func overlayInterceptsKeyEdgesUntilClosed() {
+        let keymap = Keymap(
+            baseLayerID: .base,
+            layers: [
+                .base: Layer(
+                    id: .base,
+                    name: "默认",
+                    bindings: [.tv: KeyBehavior(tap: .openOverlay("osk"))]
+                ),
+            ]
+        )
+
+        var engine = KeymoteEngine(keymap: keymap)
+        let openOut = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(10))))
+        #expect(openOut.effects == [.openOverlay("osk")])
+        #expect(openOut.hud.activeOverlayID == "osk")
+
+        let edge = PhysicalKeyEdge(key: .up, kind: .down, timestampNs: ms(50))
+        let fwdOut = engine.handle(.keyEdge(edge))
+        #expect(fwdOut.effects == [.forwardToOverlay(overlayID: "osk", edge: edge)])
+
+        let closeOut = engine.handle(.closeOverlay(atNs: ms(100)))
+        #expect(closeOut.effects == [.closeOverlay("osk")])
+        #expect(closeOut.hud.activeOverlayID == nil)
+    }
+
+    @Test("电源键单击正向循环切层（默认→层2→层3→默认），双击逆向循环切层")
+    func powerTapAndDoubleTapCycleLayers() {
+        var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+        #expect(engine.hudSnapshot.activeLayerID == .base)
+
+        // Single tap -> wait doubleTap window -> Base -> Layer 2
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(100))))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(150))))
+        let toLayer2 = engine.handle(.timerFired(.doubleTap, atNs: ms(380)))
+        #expect(toLayer2.hud.activeLayerID == .layer2)
+        #expect(toLayer2.hud.source == .locked)
+
+        // Layer 2 is empty for other keys (independent layer, no fallthrough)
+        let okOnLayer2 = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(400))))
+        #expect(okOnLayer2.effects.isEmpty)
+
+        // Single tap on Layer 2 -> Layer 3
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(500))))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(540))))
+        let toLayer3 = engine.handle(.timerFired(.doubleTap, atNs: ms(770)))
+        #expect(toLayer3.hud.activeLayerID == .layer3)
+
+        // Single tap on Layer 3 -> wraps back to Base
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(900))))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(940))))
+        let backToBase = engine.handle(.timerFired(.doubleTap, atNs: ms(1170)))
+        #expect(backToBase.hud.activeLayerID == .base)
+        #expect(backToBase.hud.source == .base)
+
+        // Double tap on Base -> reverse wraps to Layer 3
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1300))))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1340))))
+        let revToLayer3 = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1450))))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1490))))
+        #expect(revToLayer3.hud.activeLayerID == .layer3)
+
+        // Double tap on Layer 3 -> reverse to Layer 2
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1700))))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1740))))
+        let revToLayer2 = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1850))))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1890))))
+        #expect(revToLayer2.hud.activeLayerID == .layer2)
+    }
+
+    @Test("电源键长按显示键位卡，松手立即隐藏且不触发切层")
+    func powerHoldPeeksWhichKeyCardUntilRelease() {
+        var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+        #expect(!engine.hudSnapshot.showWhichKeyCard)
+
+        let downOut = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(100))))
+        #expect(downOut.effects == [.scheduleTimer(.hold, fireAtNs: ms(360))])
+        #expect(!downOut.hud.showWhichKeyCard)
+
+        let holdOut = engine.handle(.timerFired(.hold, atNs: ms(360)))
+        #expect(holdOut.effects == [.beginContinuous(.peekWhichKeyCard)])
+        #expect(holdOut.hud.showWhichKeyCard)
+        #expect(holdOut.hud.activeLayerID == .base)
+
+        let upOut = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(900))))
+        #expect(upOut.effects == [.endContinuous(.peekWhichKeyCard)])
+        #expect(!upOut.hud.showWhichKeyCard)
+        #expect(upOut.hud.activeLayerID == .base)
+    }
+}

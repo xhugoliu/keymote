@@ -1,0 +1,493 @@
+import Foundation
+
+/// Pure, deterministic 1KRO gesture & independent-layer state machine.
+/// Contains zero I/O, timers, or macOS APIs; driven solely by `EngineInput` and monotonic timestamps.
+public struct KeymoteEngine: Sendable {
+    private struct TransientFrame: Equatable, Sendable {
+        let layerID: LayerID
+        let deadlineNs: UInt64
+        var whichKeyVisible: Bool
+    }
+
+    private struct PendingDoubleTap: Equatable, Sendable {
+        let key: KeyID
+        let tapAction: Action?
+        let doubleTapAction: Action
+        let deadlineNs: UInt64
+    }
+
+    private enum PressState: Equatable, Sendable {
+        case idle
+        case holdingPending(key: KeyID, behavior: KeyBehavior, pressedAtNs: UInt64)
+        case holdingRepeat(key: KeyID, action: Action, intervalMs: Int)
+        case holdingContinuous(key: KeyID, action: ContinuousAction)
+        case holdingConsumed(key: KeyID)
+    }
+
+    public private(set) var keymap: Keymap
+    public private(set) var frontmostBundleID: String?
+    public private(set) var lockedLayerID: LayerID?
+    public private(set) var activeOverlayID: String?
+
+    private var transientStack: [TransientFrame] = []
+    private var pressState: PressState = .idle
+    private var pendingDoubleTap: PendingDoubleTap?
+
+    public init(keymap: Keymap) {
+        self.keymap = keymap
+    }
+
+    /// Current read-only HUD state projection.
+    public var hudSnapshot: HUDSnapshot {
+        buildHUDSnapshot()
+    }
+
+    /// Processes one event and returns ordered side effects plus the updated HUD snapshot.
+    public mutating func handle(_ input: EngineInput) -> EngineOutput {
+        var effects: [EngineEffect] = []
+
+        switch input {
+        case .keyEdge(let edge):
+            switch edge.kind {
+            case .down:
+                handleKeyDown(edge, effects: &effects)
+            case .up:
+                handleKeyUp(edge, effects: &effects)
+            }
+
+        case .timerFired(let kind, let nowNs):
+            handleTimerFired(kind, nowNs: nowNs, effects: &effects)
+
+        case .frontmostAppChanged(let bundleID, _):
+            frontmostBundleID = bundleID
+
+        case .deviceDisconnected:
+            cleanupActivePressAndPending(effects: &effects)
+
+        case .reloadKeymap(let newKeymap, _):
+            cleanupActivePressAndPending(effects: &effects)
+            clearTransientStack(effects: &effects)
+            keymap = newKeymap
+            if let locked = lockedLayerID, keymap.layers[locked] == nil {
+                lockedLayerID = nil
+            }
+
+        case .selectLockedLayer(let layerID, _):
+            cleanupActivePressAndPending(effects: &effects)
+            clearTransientStack(effects: &effects)
+            if let layerID, keymap.layers[layerID] != nil {
+                lockedLayerID = (layerID == keymap.baseLayerID) ? nil : layerID
+            } else {
+                lockedLayerID = nil
+            }
+
+        case .closeOverlay:
+            if let overlayID = activeOverlayID {
+                activeOverlayID = nil
+                effects.append(.closeOverlay(overlayID))
+            }
+
+        case .resetAll:
+            performResetAll(effects: &effects)
+        }
+
+        return EngineOutput(effects: effects, hud: buildHUDSnapshot())
+    }
+
+    // MARK: - Key Down / Up
+
+    private mutating func handleKeyDown(_ edge: PhysicalKeyEdge, effects: inout [EngineEffect]) {
+        if let overlayID = activeOverlayID {
+            effects.append(.forwardToOverlay(overlayID: overlayID, edge: edge))
+            return
+        }
+
+        let key = edge.key
+        let nowNs = edge.timestampNs
+
+        // 1. Eager disambiguation for any pending double-tap.
+        if let pending = pendingDoubleTap {
+            effects.append(.cancelTimer(.doubleTap))
+            pendingDoubleTap = nil
+
+            if pending.key == key, nowNs <= pending.deadlineNs {
+                // Second tap within window: fire doubleTap immediately on 2nd keyDown.
+                executeAction(pending.doubleTapAction, nowNs: nowNs, effects: &effects)
+                pressState = .holdingConsumed(key: key)
+                return
+            } else if let tapAction = pending.tapAction {
+                // Different key pressed (or deadline already reached): flush pending tap first
+                // so any layer switch takes effect before resolving the new key.
+                executeAction(tapAction, nowNs: nowNs, effects: &effects)
+            }
+        }
+
+        // 2. Clean up any stale press (e.g. missed keyUp across BLE drop).
+        endCurrentPressIfNeeded(effects: &effects)
+
+        // 3. Resolve binding from the single active independent layer (no cross-layer fallthrough).
+        let (layer, _) = resolveActiveLayer()
+        guard let behavior = layer.bindings[key], !behavior.isEmpty else {
+            // Unbound key while inside a transient layer cleanly dismisses the transient stack.
+            if !transientStack.isEmpty {
+                clearTransientStack(effects: &effects)
+            }
+            return
+        }
+
+        // 4. Lazy disambiguation: choose minimum-latency path based on configured gestures.
+        switch (behavior.tap, behavior.doubleTap, behavior.hold) {
+        case (let tap?, nil, nil):
+            // Pure tap key -> 0ms fire on keyDown.
+            executeAction(tap, nowNs: nowNs, effects: &effects)
+            pressState = .holdingConsumed(key: key)
+
+        case (nil, nil, .continuous(let continuous)?):
+            // Pure continuous hold key (e.g., pointer move, smooth scroll, pure PTT) -> 0ms start on keyDown.
+            if !transientStack.isEmpty {
+                clearTransientStack(effects: &effects)
+            }
+            effects.append(.beginContinuous(continuous))
+            pressState = .holdingContinuous(key: key, action: continuous)
+
+        case (nil, nil, .repeat(let action, let fireOnDown, let delayMs, let intervalMs)?):
+            let effectiveDelay = max(1, delayMs ?? keymap.timing.repeatDelayMs)
+            let effectiveInterval = max(1, intervalMs ?? keymap.timing.repeatIntervalMs)
+            if fireOnDown {
+                executeAction(action, nowNs: nowNs, effects: &effects)
+                effects.append(.scheduleTimer(.repeat, fireAtNs: addMs(nowNs, effectiveDelay)))
+                pressState = .holdingRepeat(key: key, action: action, intervalMs: effectiveInterval)
+            } else {
+                effects.append(.scheduleTimer(.hold, fireAtNs: addMs(nowNs, effectiveDelay)))
+                pressState = .holdingPending(key: key, behavior: behavior, pressedAtNs: nowNs)
+            }
+
+        case (_, _, .some):
+            // Has hold alongside tap and/or doubleTap -> wait for holdMs or early release.
+            let holdMs = max(1, behavior.timing?.holdMs ?? keymap.timing.holdMs)
+            effects.append(.scheduleTimer(.hold, fireAtNs: addMs(nowNs, holdMs)))
+            pressState = .holdingPending(key: key, behavior: behavior, pressedAtNs: nowNs)
+
+        case (_, .some, nil):
+            // Has doubleTap without hold -> wait for keyUp to open doubleTap window.
+            pressState = .holdingPending(key: key, behavior: behavior, pressedAtNs: nowNs)
+
+        case (nil, nil, nil):
+            break
+        }
+    }
+
+    private mutating func handleKeyUp(_ edge: PhysicalKeyEdge, effects: inout [EngineEffect]) {
+        if let overlayID = activeOverlayID {
+            effects.append(.forwardToOverlay(overlayID: overlayID, edge: edge))
+            return
+        }
+
+        let key = edge.key
+        let nowNs = edge.timestampNs
+
+        switch pressState {
+        case .holdingPending(let pressedKey, let behavior, _):
+            guard pressedKey == key else { return }
+            if behavior.hold != nil {
+                effects.append(.cancelTimer(.hold))
+            }
+            pressState = .idle
+
+            if let doubleTap = behavior.doubleTap {
+                let windowMs = max(1, behavior.timing?.doubleTapWindowMs ?? keymap.timing.doubleTapWindowMs)
+                let deadline = addMs(nowNs, windowMs)
+                pendingDoubleTap = PendingDoubleTap(
+                    key: key,
+                    tapAction: behavior.tap,
+                    doubleTapAction: doubleTap,
+                    deadlineNs: deadline
+                )
+                effects.append(.scheduleTimer(.doubleTap, fireAtNs: deadline))
+            } else if let tap = behavior.tap {
+                executeAction(tap, nowNs: nowNs, effects: &effects)
+            }
+
+        case .holdingContinuous(let pressedKey, let continuous):
+            guard pressedKey == key else { return }
+            pressState = .idle
+            effects.append(.endContinuous(continuous))
+
+        case .holdingRepeat(let pressedKey, _, _):
+            guard pressedKey == key else { return }
+            pressState = .idle
+            effects.append(.cancelTimer(.repeat))
+
+        case .holdingConsumed(let pressedKey):
+            guard pressedKey == key else { return }
+            pressState = .idle
+
+        case .idle:
+            break
+        }
+    }
+
+    // MARK: - Timers
+
+    private mutating func handleTimerFired(_ kind: TimerKind, nowNs: UInt64, effects: inout [EngineEffect]) {
+        switch kind {
+        case .hold:
+            guard case .holdingPending(let key, let behavior, _) = pressState,
+                  let hold = behavior.hold else {
+                return
+            }
+            switch hold {
+            case .trigger(let action):
+                pressState = .holdingConsumed(key: key)
+                executeAction(action, nowNs: nowNs, effects: &effects)
+
+            case .continuous(let continuous):
+                if !transientStack.isEmpty {
+                    clearTransientStack(effects: &effects)
+                }
+                pressState = .holdingContinuous(key: key, action: continuous)
+                effects.append(.beginContinuous(continuous))
+
+            case .repeat(let action, _, _, let intervalMs):
+                let effectiveInterval = max(1, intervalMs ?? keymap.timing.repeatIntervalMs)
+                pressState = .holdingRepeat(key: key, action: action, intervalMs: effectiveInterval)
+                executeAction(action, nowNs: nowNs, effects: &effects)
+                effects.append(.scheduleTimer(.repeat, fireAtNs: addMs(nowNs, effectiveInterval)))
+            }
+
+        case .repeat:
+            guard case .holdingRepeat(_, let action, let intervalMs) = pressState else {
+                return
+            }
+            executeAction(action, nowNs: nowNs, effects: &effects)
+            effects.append(.scheduleTimer(.repeat, fireAtNs: addMs(nowNs, intervalMs)))
+
+        case .doubleTap:
+            guard let pending = pendingDoubleTap else { return }
+            pendingDoubleTap = nil
+            if let tap = pending.tapAction {
+                executeAction(tap, nowNs: nowNs, effects: &effects)
+            }
+
+        case .whichKey:
+            guard !transientStack.isEmpty else { return }
+            transientStack[transientStack.count - 1].whichKeyVisible = true
+
+        case .transientTimeout:
+            clearTransientStack(effects: &effects)
+        }
+    }
+
+    // MARK: - Action Execution & Layer Stack
+
+    private mutating func executeAction(_ action: Action, nowNs: UInt64, effects: inout [EngineEffect]) {
+        switch action {
+        case .pushTransient(let targetLayerID, let timeoutMs):
+            guard keymap.layers[targetLayerID] != nil else { return }
+            let effectiveTimeout = max(1, timeoutMs ?? keymap.timing.transientTimeoutMs)
+            let deadline = addMs(nowNs, effectiveTimeout)
+            let alreadyShowingCard = transientStack.last?.whichKeyVisible ?? false
+            transientStack.append(
+                TransientFrame(
+                    layerID: targetLayerID,
+                    deadlineNs: deadline,
+                    whichKeyVisible: alreadyShowingCard
+                )
+            )
+            effects.append(.scheduleTimer(.transientTimeout, fireAtNs: deadline))
+            if !alreadyShowingCard {
+                let delayMs = max(0, keymap.timing.whichKeyDelayMs)
+                if delayMs == 0 {
+                    transientStack[transientStack.count - 1].whichKeyVisible = true
+                } else {
+                    effects.append(.scheduleTimer(.whichKey, fireAtNs: addMs(nowNs, delayMs)))
+                }
+            }
+
+        case .popTransient:
+            guard !transientStack.isEmpty else { return }
+            transientStack.removeLast()
+            if let top = transientStack.last {
+                effects.append(.scheduleTimer(.transientTimeout, fireAtNs: top.deadlineNs))
+            } else {
+                effects.append(.cancelTimer(.whichKey))
+                effects.append(.cancelTimer(.transientTimeout))
+            }
+
+        case .resetAll:
+            performResetAll(effects: &effects)
+
+        case .setLayer(let targetLayerID):
+            clearTransientStack(effects: &effects)
+            if keymap.layers[targetLayerID] != nil {
+                lockedLayerID = (targetLayerID == keymap.baseLayerID) ? nil : targetLayerID
+            }
+
+        case .toggleLayer(let targetLayerID):
+            clearTransientStack(effects: &effects)
+            guard keymap.layers[targetLayerID] != nil else { return }
+            if lockedLayerID == targetLayerID {
+                lockedLayerID = nil
+            } else {
+                lockedLayerID = (targetLayerID == keymap.baseLayerID) ? nil : targetLayerID
+            }
+
+        case .cycleLayer(let step):
+            clearTransientStack(effects: &effects)
+            let order = keymap.orderedLayerIDs
+            guard !order.isEmpty else { return }
+            let (currentLayer, _) = resolveActiveLayer()
+            let currentIdx = order.firstIndex(of: currentLayer.id) ?? 0
+            let count = order.count
+            let nextIdx = ((currentIdx + step) % count + count) % count
+            let targetID = order[nextIdx]
+            lockedLayerID = (targetID == keymap.baseLayerID) ? nil : targetID
+
+        case .clearLockedLayer:
+            clearTransientStack(effects: &effects)
+            lockedLayerID = nil
+
+        case .openOverlay(let overlayID):
+            clearTransientStack(effects: &effects)
+            if let existing = activeOverlayID, existing != overlayID {
+                effects.append(.closeOverlay(existing))
+            }
+            activeOverlayID = overlayID
+            effects.append(.openOverlay(overlayID))
+
+        case .keyChord, .mouseClick, .scrollStep, .systemMedia, .runCommand, .activateApp:
+            if !transientStack.isEmpty {
+                clearTransientStack(effects: &effects)
+            }
+            effects.append(.performAction(action))
+        }
+    }
+
+    private mutating func performResetAll(effects: inout [EngineEffect]) {
+        cleanupActivePressAndPending(effects: &effects)
+        clearTransientStack(effects: &effects)
+        lockedLayerID = nil
+        if let overlayID = activeOverlayID {
+            activeOverlayID = nil
+            effects.append(.closeOverlay(overlayID))
+        }
+    }
+
+    private mutating func cleanupActivePressAndPending(effects: inout [EngineEffect]) {
+        endCurrentPressIfNeeded(effects: &effects)
+        if pendingDoubleTap != nil {
+            pendingDoubleTap = nil
+            effects.append(.cancelTimer(.doubleTap))
+        }
+    }
+
+    private mutating func endCurrentPressIfNeeded(effects: inout [EngineEffect]) {
+        switch pressState {
+        case .idle:
+            break
+        case .holdingPending(_, let behavior, _):
+            if behavior.hold != nil {
+                effects.append(.cancelTimer(.hold))
+            }
+            pressState = .idle
+        case .holdingRepeat:
+            effects.append(.cancelTimer(.repeat))
+            pressState = .idle
+        case .holdingContinuous(_, let continuous):
+            effects.append(.endContinuous(continuous))
+            pressState = .idle
+        case .holdingConsumed:
+            pressState = .idle
+        }
+    }
+
+    private mutating func clearTransientStack(effects: inout [EngineEffect]) {
+        guard !transientStack.isEmpty else { return }
+        transientStack.removeAll()
+        effects.append(.cancelTimer(.whichKey))
+        effects.append(.cancelTimer(.transientTimeout))
+    }
+
+    // MARK: - Single Active Layer Resolution (No Inheritance)
+
+    private func resolveActiveLayer() -> (Layer, ActiveLayerSource) {
+        if let top = transientStack.last, let layer = keymap.layers[top.layerID] {
+            return (layer, .transient(depth: transientStack.count))
+        }
+        if let locked = lockedLayerID, let layer = keymap.layers[locked] {
+            return (layer, .locked)
+        }
+        if let bundleID = frontmostBundleID {
+            for rule in keymap.appRules where rule.bundleIDs.contains(bundleID) {
+                if let layer = keymap.layers[rule.layerID] {
+                    return (layer, .app(bundleID: bundleID))
+                }
+            }
+        }
+        return (keymap.baseLayer, .base)
+    }
+
+    private func buildHUDSnapshot() -> HUDSnapshot {
+        let (layer, source) = resolveActiveLayer()
+        let pressedKey: KeyID?
+        let activeContinuousLabel: String?
+        switch pressState {
+        case .idle:
+            pressedKey = nil
+            activeContinuousLabel = nil
+        case .holdingPending(let key, _, _):
+            pressedKey = key
+            activeContinuousLabel = nil
+        case .holdingRepeat(let key, let action, _):
+            pressedKey = key
+            activeContinuousLabel = action.defaultHUDLabel
+        case .holdingContinuous(let key, let continuous):
+            pressedKey = key
+            activeContinuousLabel = continuous.defaultHUDLabel
+        case .holdingConsumed(let key):
+            pressedKey = key
+            activeContinuousLabel = nil
+        }
+
+        var summaries: [KeyID: HUDKeySlotSummary] = [:]
+        for (key, behavior) in layer.bindings where !behavior.isEmpty {
+            summaries[key] = HUDKeySlotSummary(
+                key: key,
+                primaryLabel: behavior.resolvedPrimaryHUDLabel,
+                secondaryLabel: behavior.resolvedSecondaryHUDLabel,
+                isPressed: pressedKey == key
+            )
+        }
+
+        let sortedLayers: [HUDLayerItem] = keymap.orderedLayerIDs.compactMap { id in
+            guard let item = keymap.layers[id] else { return nil }
+            return HUDLayerItem(id: item.id, name: item.name)
+        }
+
+        let isPeekingCard: Bool
+        if case .holdingContinuous(_, .peekWhichKeyCard) = pressState {
+            isPeekingCard = true
+        } else {
+            isPeekingCard = false
+        }
+
+        return HUDSnapshot(
+            activeLayerID: layer.id,
+            activeLayerName: layer.name,
+            activeLayerAccentHex: layer.accentHex,
+            source: source,
+            activeOverlayID: activeOverlayID,
+            showWhichKeyCard: (transientStack.last?.whichKeyVisible ?? false) || isPeekingCard,
+            pressedKey: pressedKey,
+            activeContinuousLabel: activeContinuousLabel,
+            keySummaries: summaries,
+            availableLayers: sortedLayers
+        )
+    }
+
+    private func addMs(_ baseNs: UInt64, _ ms: Int) -> UInt64 {
+        let deltaNs = UInt64(max(0, ms)) * 1_000_000
+        let (result, overflow) = baseNs.addingReportingOverflow(deltaNs)
+        return overflow ? UInt64.max : result
+    }
+}

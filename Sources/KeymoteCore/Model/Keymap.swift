@@ -1,0 +1,183 @@
+import Foundation
+
+/// Global timing defaults (milliseconds) for 1KRO gesture recognition & HUD feedback.
+public struct TimingConfig: Codable, Equatable, Hashable, Sendable {
+    public var holdMs: Int
+    public var doubleTapWindowMs: Int
+    public var repeatDelayMs: Int
+    public var repeatIntervalMs: Int
+    public var transientTimeoutMs: Int
+    public var whichKeyDelayMs: Int
+
+    public init(
+        holdMs: Int = 240,
+        doubleTapWindowMs: Int = 230,
+        repeatDelayMs: Int = 220,
+        repeatIntervalMs: Int = 65,
+        transientTimeoutMs: Int = 1500,
+        whichKeyDelayMs: Int = 180
+    ) {
+        self.holdMs = holdMs
+        self.doubleTapWindowMs = doubleTapWindowMs
+        self.repeatDelayMs = repeatDelayMs
+        self.repeatIntervalMs = repeatIntervalMs
+        self.transientTimeoutMs = transientTimeoutMs
+        self.whichKeyDelayMs = whichKeyDelayMs
+    }
+}
+
+/// Per-key optional timing overrides (e.g., longer hold threshold on `Power`).
+public struct TimingOverride: Codable, Equatable, Hashable, Sendable {
+    public var holdMs: Int?
+    public var doubleTapWindowMs: Int?
+
+    public init(holdMs: Int? = nil, doubleTapWindowMs: Int? = nil) {
+        self.holdMs = holdMs
+        self.doubleTapWindowMs = doubleTapWindowMs
+    }
+}
+
+/// Mutually exclusive hold behavior for a single physical key.
+public enum HoldAction: Codable, Equatable, Hashable, Sendable {
+    /// Fires once when pressed duration reaches `holdMs`.
+    case trigger(Action)
+    /// Repeats while held until released.
+    /// When `tap == nil && doubleTap == nil && fireOnDown == true`, fires immediately on keyDown (0ms lag).
+    case `repeat`(Action, fireOnDown: Bool = true, delayMs: Int? = nil, intervalMs: Int? = nil)
+    /// Stateful continuous action (begin on hold, guaranteed end on release / disconnect / reset).
+    /// When `tap == nil && doubleTap == nil`, begins immediately on keyDown (0ms lag).
+    case continuous(ContinuousAction)
+
+    public var defaultHUDLabel: String {
+        switch self {
+        case .trigger(let action): return action.defaultHUDLabel
+        case .repeat(let action, _, _, _): return action.defaultHUDLabel
+        case .continuous(let continuous): return continuous.defaultHUDLabel
+        }
+    }
+}
+
+/// Self-contained gesture binding for one key on one layer.
+/// Unspecified gestures default to `nil` (no action).
+public struct KeyBehavior: Codable, Equatable, Hashable, Sendable {
+    public var tap: Action?
+    public var doubleTap: Action?
+    public var hold: HoldAction?
+    public var timing: TimingOverride?
+    public var hudLabel: String?
+
+    public init(
+        tap: Action? = nil,
+        doubleTap: Action? = nil,
+        hold: HoldAction? = nil,
+        timing: TimingOverride? = nil,
+        hudLabel: String? = nil
+    ) {
+        self.tap = tap
+        self.doubleTap = doubleTap
+        self.hold = hold
+        self.timing = timing
+        self.hudLabel = hudLabel
+    }
+
+    public var isEmpty: Bool {
+        tap == nil && doubleTap == nil && hold == nil
+    }
+
+    public var resolvedPrimaryHUDLabel: String {
+        if let hudLabel, !hudLabel.isEmpty { return hudLabel }
+        if let tap { return tap.defaultHUDLabel }
+        if let hold { return hold.defaultHUDLabel }
+        if let doubleTap { return doubleTap.defaultHUDLabel }
+        return ""
+    }
+
+    public var resolvedSecondaryHUDLabel: String? {
+        var parts: [String] = []
+        if tap != nil, let hold {
+            parts.append("长:\(hold.defaultHUDLabel)")
+        }
+        if let doubleTap {
+            parts.append("双:\(doubleTap.defaultHUDLabel)")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+}
+
+/// An independent keymap layer. Layers do NOT inherit or fall through to lower layers.
+public struct Layer: Codable, Equatable, Identifiable, Sendable {
+    public let id: LayerID
+    public var name: String
+    public var accentHex: String?
+    public var bindings: [KeyID: KeyBehavior]
+
+    public init(
+        id: LayerID,
+        name: String,
+        accentHex: String? = nil,
+        bindings: [KeyID: KeyBehavior] = [:]
+    ) {
+        self.id = id
+        self.name = name
+        self.accentHex = accentHex
+        self.bindings = bindings
+    }
+}
+
+/// Maps one or more macOS application bundle IDs to an independent layer.
+public struct AppLayerRule: Codable, Equatable, Hashable, Sendable {
+    public var bundleIDs: [String]
+    public var layerID: LayerID
+
+    public init(bundleIDs: [String], layerID: LayerID) {
+        self.bundleIDs = bundleIDs
+        self.layerID = layerID
+    }
+}
+
+/// Top-level serializable keymap profile.
+/// In v1 constructed in Swift (`DefaultKeymap.make()`); in future versions decoded identically from JSON/TOML.
+public struct Keymap: Codable, Equatable, Sendable {
+    public var schemaVersion: Int
+    public var timing: TimingConfig
+    public var baseLayerID: LayerID
+    public var layerOrder: [LayerID]
+    public var layers: [LayerID: Layer]
+    public var appRules: [AppLayerRule]
+
+    public init(
+        schemaVersion: Int = 1,
+        timing: TimingConfig = TimingConfig(),
+        baseLayerID: LayerID = .base,
+        layerOrder: [LayerID] = [],
+        layers: [LayerID: Layer],
+        appRules: [AppLayerRule] = []
+    ) {
+        self.schemaVersion = schemaVersion
+        self.timing = timing
+        self.baseLayerID = baseLayerID
+        self.layerOrder = layerOrder
+        self.layers = layers
+        self.appRules = appRules
+    }
+
+    public var baseLayer: Layer {
+        layers[baseLayerID] ?? Layer(id: baseLayerID, name: "默认", bindings: [:])
+    }
+
+    /// Deterministic layer ordering used by both `cycleLayer` and HUD/menu layer lists.
+    public var orderedLayerIDs: [LayerID] {
+        var result: [LayerID] = []
+        for id in layerOrder where layers[id] != nil && !result.contains(id) {
+            result.append(id)
+        }
+        if layers[baseLayerID] != nil, !result.contains(baseLayerID) {
+            result.insert(baseLayerID, at: 0)
+        }
+        let remaining = layers.keys
+            .filter { !result.contains($0) }
+            .sorted { $0.rawValue < $1.rawValue }
+        result.append(contentsOf: remaining)
+        return result
+    }
+}

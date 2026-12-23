@@ -1,0 +1,299 @@
+import Foundation
+
+/// Explicit left/right modifier keys so modifier-only chords (e.g. WeType voice hotkeys)
+/// synthesize exact left/right hardware `flagsChanged` events on macOS.
+public enum ModifierKey: String, Codable, CaseIterable, Hashable, Sendable {
+    case leftControl
+    case rightControl
+    case leftShift
+    case rightShift
+    case leftOption
+    case rightOption
+    case leftCommand
+    case rightCommand
+    case fn
+
+    public var shortSymbol: String {
+        switch self {
+        case .leftControl: return "左⌃"
+        case .rightControl: return "右⌃"
+        case .leftShift: return "左⇧"
+        case .rightShift: return "右⇧"
+        case .leftOption: return "左⌥"
+        case .rightOption: return "右⌥"
+        case .leftCommand: return "左⌘"
+        case .rightCommand: return "右⌘"
+        case .fn: return "fn"
+        }
+    }
+}
+
+/// Platform-independent logical keyboard keys (mapped to macOS CGKeyCode in `KeymoteMac`).
+public enum KeyboardKey: String, Codable, CaseIterable, Hashable, Sendable {
+    case a, b, c, d, e, f, g, h, i, j, k, l, m
+    case n, o, p, q, r, s, t, u, v, w, x, y, z
+    case digit0, digit1, digit2, digit3, digit4, digit5, digit6, digit7, digit8, digit9
+    case `return`, escape, tab, space, delete, forwardDelete
+    case upArrow, downArrow, leftArrow, rightArrow
+    case home, end, pageUp, pageDown
+    case leftBracket, rightBracket, minus, equal, comma, period, slash, backslash, semicolon, quote, grave
+    case f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12
+
+    public var displayLabel: String {
+        switch self {
+        case .return: return "↩"
+        case .escape: return "Esc"
+        case .tab: return "⇥"
+        case .space: return "Space"
+        case .delete: return "⌫"
+        case .forwardDelete: return "⌦"
+        case .upArrow: return "↑"
+        case .downArrow: return "↓"
+        case .leftArrow: return "←"
+        case .rightArrow: return "→"
+        case .home: return "Home"
+        case .end: return "End"
+        case .pageUp: return "PgUp"
+        case .pageDown: return "PgDn"
+        case .leftBracket: return "["
+        case .rightBracket: return "]"
+        case .minus: return "-"
+        case .equal: return "="
+        case .comma: return ","
+        case .period: return "."
+        case .slash: return "/"
+        case .backslash: return "\\"
+        case .semicolon: return ";"
+        case .quote: return "'"
+        case .grave: return "`"
+        default:
+            if rawValue.hasPrefix("digit") {
+                return String(rawValue.dropFirst(5))
+            }
+            return rawValue.uppercased()
+        }
+    }
+}
+
+/// A keyboard chord: supports both regular shortcuts (`modifiers` + `key`)
+/// and pure modifier-only chords (`key == nil`, e.g., `leftControl + leftShift + leftCommand`).
+public struct KeyChord: Codable, Equatable, Hashable, Sendable {
+    public var modifiers: [ModifierKey]
+    public var key: KeyboardKey?
+
+    public init(modifiers: [ModifierKey] = [], key: KeyboardKey? = nil) {
+        self.modifiers = modifiers
+        self.key = key
+    }
+
+    public var isModifierOnly: Bool {
+        key == nil && !modifiers.isEmpty
+    }
+
+    public var displayLabel: String {
+        let mods = modifiers.map(\.shortSymbol).joined()
+        if let key {
+            return mods + key.displayLabel
+        }
+        return mods.isEmpty ? "空键" : mods
+    }
+}
+
+public enum MouseButton: String, Codable, Equatable, Hashable, Sendable {
+    case left
+    case right
+    case middle
+
+    public var displayLabel: String {
+        switch self {
+        case .left: return "左键"
+        case .right: return "右键"
+        case .middle: return "中键"
+        }
+    }
+}
+
+public enum Direction2D: String, Codable, Equatable, Hashable, Sendable {
+    case up
+    case down
+    case left
+    case right
+
+    public var symbol: String {
+        switch self {
+        case .up: return "↑"
+        case .down: return "↓"
+        case .left: return "←"
+        case .right: return "→"
+        }
+    }
+}
+
+public enum ScrollDirection: String, Codable, Equatable, Hashable, Sendable {
+    case up
+    case down
+    case left
+    case right
+
+    public var displayLabel: String {
+        switch self {
+        case .up: return "上滚"
+        case .down: return "下滚"
+        case .left: return "左滚"
+        case .right: return "右滚"
+        }
+    }
+}
+
+public enum MediaKey: String, Codable, Equatable, Hashable, Sendable {
+    case volumeUp
+    case volumeDown
+    case mute
+    case playPause
+    case nextTrack
+    case previousTrack
+
+    public var displayLabel: String {
+        switch self {
+        case .volumeUp: return "音量+"
+        case .volumeDown: return "音量-"
+        case .mute: return "静音"
+        case .playPause: return "播放/暂停"
+        case .nextTrack: return "下一曲"
+        case .previousTrack: return "上一曲"
+        }
+    }
+}
+
+public struct CommandSpec: Codable, Equatable, Hashable, Sendable {
+    public var executable: String
+    public var arguments: [String]
+    public var label: String?
+
+    public init(executable: String, arguments: [String] = [], label: String? = nil) {
+        self.executable = executable
+        self.arguments = arguments
+        self.label = label
+    }
+}
+
+public struct PointerSpeedProfile: Codable, Equatable, Hashable, Sendable {
+    /// Immediate micro-nudge (points) fired right on keyDown so brief taps can fine-aim.
+    public var initialNudgePt: Double
+    /// Starting continuous speed (points/sec).
+    public var startSpeedPtPerSec: Double
+    /// Peak continuous speed (points/sec) after ramping.
+    public var maxSpeedPtPerSec: Double
+    /// Seconds to ramp from `startSpeedPtPerSec` to `maxSpeedPtPerSec`.
+    public var rampDurationSec: Double
+    /// Curve exponent (> 1.0 stays slower & precise longer before accelerating).
+    public var accelerationExponent: Double
+
+    public init(
+        initialNudgePt: Double = 4.0,
+        startSpeedPtPerSec: Double = 220.0,
+        maxSpeedPtPerSec: Double = 1200.0,
+        rampDurationSec: Double = 0.50,
+        accelerationExponent: Double = 1.5
+    ) {
+        self.initialNudgePt = initialNudgePt
+        self.startSpeedPtPerSec = startSpeedPtPerSec
+        self.maxSpeedPtPerSec = maxSpeedPtPerSec
+        self.rampDurationSec = rampDurationSec
+        self.accelerationExponent = accelerationExponent
+    }
+
+    public static let `default` = PointerSpeedProfile()
+}
+
+public struct ScrollSpeedProfile: Codable, Equatable, Hashable, Sendable {
+    /// Immediate pixel scroll nudge on press so quick taps perform a clean small scroll.
+    public var initialNudgePx: Double
+    /// Starting continuous scroll speed (pixels/sec).
+    public var startSpeedPxPerSec: Double
+    /// Peak continuous scroll speed (pixels/sec).
+    public var maxSpeedPxPerSec: Double
+    /// Seconds to ramp from start to max speed.
+    public var rampDurationSec: Double
+    /// Curve exponent.
+    public var accelerationExponent: Double
+    /// Optional flip for users preferring opposite scroll direction.
+    public var invertDirection: Bool
+
+    public init(
+        initialNudgePx: Double = 16.0,
+        startSpeedPxPerSec: Double = 320.0,
+        maxSpeedPxPerSec: Double = 1100.0,
+        rampDurationSec: Double = 0.45,
+        accelerationExponent: Double = 1.2,
+        invertDirection: Bool = false
+    ) {
+        self.initialNudgePx = initialNudgePx
+        self.startSpeedPxPerSec = startSpeedPxPerSec
+        self.maxSpeedPxPerSec = maxSpeedPxPerSec
+        self.rampDurationSec = rampDurationSec
+        self.accelerationExponent = accelerationExponent
+        self.invertDirection = invertDirection
+    }
+
+    public static let `default` = ScrollSpeedProfile()
+}
+
+/// Discrete one-shot action bound to `tap`, `doubleTap`, `hold(.trigger)`, or `hold(.repeat)`.
+public enum Action: Codable, Equatable, Hashable, Sendable {
+    // Engine-internal layer navigation
+    case setLayer(LayerID)
+    case toggleLayer(LayerID)
+    case cycleLayer(step: Int)
+    case clearLockedLayer
+    case pushTransient(LayerID, timeoutMs: Int? = nil)
+    case popTransient
+    case resetAll
+
+    // OS input / system / external drivers
+    case keyChord(KeyChord)
+    case mouseClick(MouseButton)
+    case scrollStep(ScrollDirection, pixels: Int)
+    case systemMedia(MediaKey)
+    case runCommand(CommandSpec)
+    case activateApp(bundleID: String)
+
+    // Phase 2/3 extension hook (virtual keyboard, tool palette, grid pointer)
+    case openOverlay(String)
+
+    public var defaultHUDLabel: String {
+        switch self {
+        case .setLayer(let id): return "切层:\(id.rawValue)"
+        case .toggleLayer(let id): return "锁层:\(id.rawValue)"
+        case .cycleLayer(let step): return step >= 0 ? "下一层" : "上一层"
+        case .clearLockedLayer: return "回默认"
+        case .pushTransient(let id, _): return "前缀:\(id.rawValue)"
+        case .popTransient: return "退回"
+        case .resetAll: return "复位"
+        case .keyChord(let chord): return chord.displayLabel
+        case .mouseClick(let btn): return btn.displayLabel
+        case .scrollStep(let dir, _): return dir.displayLabel
+        case .systemMedia(let media): return media.displayLabel
+        case .runCommand(let spec): return spec.label ?? URL(fileURLWithPath: spec.executable).lastPathComponent
+        case .activateApp(let bundleID): return bundleID.split(separator: ".").last.map(String.init) ?? bundleID
+        case .openOverlay(let id): return "工具:\(id)"
+        }
+    }
+}
+
+/// Stateful begin-on-hold / end-on-release action (guaranteed cleanup on keyUp / disconnect / reset).
+public enum ContinuousAction: Codable, Equatable, Hashable, Sendable {
+    case holdChord(KeyChord)
+    case movePointer(Direction2D, profile: PointerSpeedProfile = .default)
+    case smoothScroll(ScrollDirection, profile: ScrollSpeedProfile = .default)
+    case peekWhichKeyCard
+
+    public var defaultHUDLabel: String {
+        switch self {
+        case .holdChord(let chord): return "按住 \(chord.displayLabel)"
+        case .movePointer(let dir, _): return "指针\(dir.symbol)"
+        case .smoothScroll(let dir, _): return dir.displayLabel
+        case .peekWhichKeyCard: return "键位卡"
+        }
+    }
+}

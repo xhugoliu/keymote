@@ -1,0 +1,112 @@
+import Foundation
+
+/// v1 hardcoded default keymap built purely from `Codable` value models.
+/// Editing bindings here takes seconds to rebuild while keeping runtime completely config-driven.
+public enum DefaultKeymap {
+    /// WeType (微信输入法) toggle dictation shortcut: `左⌃ 左⇧ 左⌘`
+    public static let weTypeToggleVoiceChord = KeyChord(
+        modifiers: [.leftControl, .leftShift, .leftCommand],
+        key: nil
+    )
+
+    /// WeType (微信输入法) push-to-talk shortcut: `右⌃ 右⇧ 右⌘`
+    public static let weTypePushToTalkChord = KeyChord(
+        modifiers: [.rightControl, .rightShift, .rightCommand],
+        key: nil
+    )
+
+    /// Shared Power-key behavior copied into each independent layer at config-build time:
+    /// tap -> next layer, doubleTap -> previous layer, hold -> peek 13-key card until release.
+    public static let powerCycleBehavior = KeyBehavior(
+        tap: .cycleLayer(step: 1),
+        doubleTap: .cycleLayer(step: -1),
+        hold: .continuous(.peekWhichKeyCard),
+        timing: TimingOverride(holdMs: 260),
+        hudLabel: "切层"
+    )
+
+    public static func make() -> Keymap {
+        let baseLayer = Layer(
+            id: .base,
+            name: "默认",
+            accentHex: "#34C759",
+            bindings: [
+                // Power: tap cycles forward, doubleTap cycles backward across layers
+                .power: powerCycleBehavior,
+
+                // D-pad: 0ms continuous smooth pointer movement
+                .up: KeyBehavior(
+                    hold: .continuous(.movePointer(.up)),
+                    hudLabel: "指针↑"
+                ),
+                .down: KeyBehavior(
+                    hold: .continuous(.movePointer(.down)),
+                    hudLabel: "指针↓"
+                ),
+                .left: KeyBehavior(
+                    hold: .continuous(.movePointer(.left)),
+                    hudLabel: "指针←"
+                ),
+                .right: KeyBehavior(
+                    hold: .continuous(.movePointer(.right)),
+                    hudLabel: "指针→"
+                ),
+
+                // OK: 0ms left click (rapid taps naturally synthesize macOS multi-click)
+                .ok: KeyBehavior(
+                    tap: .mouseClick(.left),
+                    hudLabel: "左键"
+                ),
+
+                // Volume rocker: 0ms continuous smooth scroll
+                .volUp: KeyBehavior(
+                    hold: .continuous(.smoothScroll(.up)),
+                    hudLabel: "上滚"
+                ),
+                .volDown: KeyBehavior(
+                    hold: .continuous(.smoothScroll(.down)),
+                    hudLabel: "下滚"
+                ),
+
+                // Voice: tap toggles WeType dictation; hold activates WeType PTT until release
+                .voice: KeyBehavior(
+                    tap: .keyChord(weTypeToggleVoiceChord),
+                    hold: .continuous(.holdChord(weTypePushToTalkChord)),
+                    timing: TimingOverride(holdMs: 220),
+                    hudLabel: "语音"
+                ),
+            ]
+        )
+
+        let layer2 = Layer(
+            id: .layer2,
+            name: "层 2",
+            accentHex: "#0A84FF",
+            bindings: [
+                .power: powerCycleBehavior,
+            ]
+        )
+
+        let layer3 = Layer(
+            id: .layer3,
+            name: "层 3",
+            accentHex: "#FF9F0A",
+            bindings: [
+                .power: powerCycleBehavior,
+            ]
+        )
+
+        return Keymap(
+            schemaVersion: 1,
+            timing: TimingConfig(),
+            baseLayerID: .base,
+            layerOrder: [.base, .layer2, .layer3],
+            layers: [
+                .base: baseLayer,
+                .layer2: layer2,
+                .layer3: layer3,
+            ],
+            appRules: []
+        )
+    }
+}
