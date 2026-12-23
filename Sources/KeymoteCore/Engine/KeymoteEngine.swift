@@ -451,10 +451,20 @@ public struct KeymoteEngine: Sendable {
 
         var summaries: [KeyID: HUDKeySlotSummary] = [:]
         for (key, behavior) in layer.bindings where !behavior.isEmpty {
+            let holdMode: HUDHoldMode? = switch behavior.hold {
+            case .trigger: .trigger
+            case .repeat: .repeat
+            case .continuous: .continuous
+            case nil: nil
+            }
             summaries[key] = HUDKeySlotSummary(
                 key: key,
                 primaryLabel: behavior.resolvedPrimaryHUDLabel,
                 secondaryLabel: behavior.resolvedSecondaryHUDLabel,
+                tapLabel: behavior.tap?.defaultHUDLabel,
+                doubleTapLabel: behavior.doubleTap?.defaultHUDLabel,
+                holdLabel: behavior.hold?.defaultHUDLabel,
+                holdMode: holdMode,
                 isPressed: pressedKey == key
             )
         }

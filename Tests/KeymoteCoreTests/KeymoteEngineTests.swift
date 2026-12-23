@@ -361,6 +361,18 @@ struct KeymoteEngineTests {
         #expect(holdOut.hud.showWhichKeyCard)
         #expect(holdOut.hud.activeLayerID == .base)
 
+        let powerSummary = holdOut.hud.keySummaries[.power]
+        #expect(powerSummary?.tapLabel == "下一层")
+        #expect(powerSummary?.doubleTapLabel == "上一层")
+        #expect(powerSummary?.holdLabel == "键位卡")
+        #expect(powerSummary?.holdMode == .continuous)
+
+        let voiceSummary = holdOut.hud.keySummaries[.voice]
+        #expect(voiceSummary?.tapLabel == "左⌃左⇧左⌘")
+        #expect(voiceSummary?.doubleTapLabel == nil)
+        #expect(voiceSummary?.holdLabel == "右⌃右⇧右⌘")
+        #expect(voiceSummary?.holdMode == .continuous)
+
         let upOut = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(900))))
         #expect(upOut.effects == [.endContinuous(.peekWhichKeyCard)])
         #expect(!upOut.hud.showWhichKeyCard)

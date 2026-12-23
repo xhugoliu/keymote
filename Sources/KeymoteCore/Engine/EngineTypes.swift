@@ -63,16 +63,47 @@ public enum ActiveLayerSource: Equatable, Sendable {
     }
 }
 
+public enum HUDHoldMode: String, Equatable, Sendable {
+    case trigger
+    case `repeat`
+    case continuous
+
+    public var badgeLabel: String {
+        switch self {
+        case .trigger: return "长按"
+        case .repeat: return "连发"
+        case .continuous: return "持续"
+        }
+    }
+}
+
 public struct HUDKeySlotSummary: Equatable, Sendable {
     public let key: KeyID
     public let primaryLabel: String
     public let secondaryLabel: String?
+    public let tapLabel: String?
+    public let doubleTapLabel: String?
+    public let holdLabel: String?
+    public let holdMode: HUDHoldMode?
     public let isPressed: Bool
 
-    public init(key: KeyID, primaryLabel: String, secondaryLabel: String?, isPressed: Bool) {
+    public init(
+        key: KeyID,
+        primaryLabel: String,
+        secondaryLabel: String?,
+        tapLabel: String? = nil,
+        doubleTapLabel: String? = nil,
+        holdLabel: String? = nil,
+        holdMode: HUDHoldMode? = nil,
+        isPressed: Bool
+    ) {
         self.key = key
         self.primaryLabel = primaryLabel
         self.secondaryLabel = secondaryLabel
+        self.tapLabel = tapLabel
+        self.doubleTapLabel = doubleTapLabel
+        self.holdLabel = holdLabel
+        self.holdMode = holdMode
         self.isPressed = isPressed
     }
 }

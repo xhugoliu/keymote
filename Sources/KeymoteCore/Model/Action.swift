@@ -290,7 +290,7 @@ public enum ContinuousAction: Codable, Equatable, Hashable, Sendable {
 
     public var defaultHUDLabel: String {
         switch self {
-        case .holdChord(let chord): return "按住 \(chord.displayLabel)"
+        case .holdChord(let chord): return chord.displayLabel
         case .movePointer(let dir, _): return "指针\(dir.symbol)"
         case .smoothScroll(let dir, _): return dir.displayLabel
         case .peekWhichKeyCard: return "键位卡"
