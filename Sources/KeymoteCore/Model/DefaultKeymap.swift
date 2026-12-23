@@ -34,22 +34,30 @@ public enum DefaultKeymap {
                 // Power: tap cycles forward, doubleTap cycles backward across layers
                 .power: powerCycleBehavior,
 
-                // D-pad: 0ms continuous smooth pointer movement
+                // D-pad: tap -> arrow keys, hold (180ms) -> smooth continuous pointer movement
                 .up: KeyBehavior(
+                    tap: .keyChord(KeyChord(key: .upArrow)),
                     hold: .continuous(.movePointer(.up)),
-                    hudLabel: "指针↑"
+                    timing: TimingOverride(holdMs: 180),
+                    hudLabel: "上/指针↑"
                 ),
                 .down: KeyBehavior(
+                    tap: .keyChord(KeyChord(key: .downArrow)),
                     hold: .continuous(.movePointer(.down)),
-                    hudLabel: "指针↓"
+                    timing: TimingOverride(holdMs: 180),
+                    hudLabel: "下/指针↓"
                 ),
                 .left: KeyBehavior(
+                    tap: .keyChord(KeyChord(key: .leftArrow)),
                     hold: .continuous(.movePointer(.left)),
-                    hudLabel: "指针←"
+                    timing: TimingOverride(holdMs: 180),
+                    hudLabel: "左/指针←"
                 ),
                 .right: KeyBehavior(
+                    tap: .keyChord(KeyChord(key: .rightArrow)),
                     hold: .continuous(.movePointer(.right)),
-                    hudLabel: "指针→"
+                    timing: TimingOverride(holdMs: 180),
+                    hudLabel: "右/指针→"
                 ),
 
                 // OK: tap -> left click, hold (240ms) -> open Grid Pointer right under thumb

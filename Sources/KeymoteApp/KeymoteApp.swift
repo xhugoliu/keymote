@@ -73,12 +73,17 @@ enum KeymoteSelfTest {
             return 1
         }
 
-        let upOut = engine.handle(.keyEdge(.init(key: .up, kind: .down, timestampNs: 100_000_000)))
-        guard upOut.effects == [.beginContinuous(.movePointer(.up))] else {
+        let upDown = engine.handle(.keyEdge(.init(key: .up, kind: .down, timestampNs: 100_000_000)))
+        guard upDown.effects == [.scheduleTimer(.hold, fireAtNs: 280_000_000)] else {
+            fputs("Self-test failed: Up down schedule mismatch\n", stderr)
+            return 1
+        }
+        let upHold = engine.handle(.timerFired(.hold, atNs: 280_000_000))
+        guard upHold.effects == [.beginContinuous(.movePointer(.up))] else {
             fputs("Self-test failed: Up pointer start mismatch\n", stderr)
             return 1
         }
-        let upEnd = engine.handle(.keyEdge(.init(key: .up, kind: .up, timestampNs: 200_000_000)))
+        let upEnd = engine.handle(.keyEdge(.init(key: .up, kind: .up, timestampNs: 400_000_000)))
         guard upEnd.effects == [.endContinuous(.movePointer(.up))] else {
             fputs("Self-test failed: Up pointer end mismatch\n", stderr)
             return 1

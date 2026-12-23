@@ -31,6 +31,8 @@ final class GridPointerController: ToolRouter, @unchecked Sendable {
     @MainActor private var engine: GridPointerEngine?
     @MainActor private var screens: [NSScreen] = []
     @MainActor private var actionHintWorkItem: DispatchWorkItem?
+    @MainActor private var directClickHoldWorkItem: DispatchWorkItem?
+    @MainActor private var directClickHoldPending: Bool = false
 
     @MainActor
     init(runtime: KeymoteRuntime, config: GridPointerConfig = .rc003Default()) {
@@ -56,9 +58,9 @@ final class GridPointerController: ToolRouter, @unchecked Sendable {
     }
 
     func handleToolKeyEdge(toolID: ToolID, edge: PhysicalKeyEdge) {
-        guard toolID == .gridPointer, edge.kind == .down else { return }
+        guard toolID == .gridPointer else { return }
         DispatchQueue.main.async { [weak self] in
-            self?.handleKeyDownOnMain(edge.key)
+            self?.handleKeyEdgeOnMain(edge)
         }
     }
 
@@ -96,10 +98,56 @@ final class GridPointerController: ToolRouter, @unchecked Sendable {
     private func closeOnMain() {
         actionHintWorkItem?.cancel()
         actionHintWorkItem = nil
+        cancelDirectClickHoldTimer()
         engine = nil
         viewModel.isVisible = false
         viewModel.actionHintText = nil
         panel?.orderOut(nil)
+    }
+
+    @MainActor
+    private func cancelDirectClickHoldTimer() {
+        directClickHoldWorkItem?.cancel()
+        directClickHoldWorkItem = nil
+        directClickHoldPending = false
+    }
+
+    @MainActor
+    private func handleKeyEdgeOnMain(_ edge: PhysicalKeyEdge) {
+        guard engine != nil else { return }
+
+        // Symmetric OK gesture: short tap clicks current region center; hold cancels & exits tool.
+        if edge.key == config.directClickKey {
+            switch edge.kind {
+            case .down:
+                cancelDirectClickHoldTimer()
+                directClickHoldPending = true
+                let delaySec = Double(config.directClickHoldCancelMs) / 1000.0
+                let item = DispatchWorkItem { [weak self] in
+                    guard let self, self.directClickHoldPending else { return }
+                    self.directClickHoldPending = false
+                    self.directClickHoldWorkItem = nil
+                    if var eng = self.engine {
+                        _ = eng.cancel()
+                        self.engine = eng
+                    }
+                    self.closeOnMain()
+                    self.runtime.closeActiveTool()
+                }
+                directClickHoldWorkItem = item
+                DispatchQueue.main.asyncAfter(deadline: .now() + delaySec, execute: item)
+
+            case .up:
+                guard directClickHoldPending else { return }
+                cancelDirectClickHoldTimer()
+                handleKeyDownOnMain(edge.key)
+            }
+            return
+        }
+
+        guard edge.kind == .down else { return }
+        cancelDirectClickHoldTimer()
+        handleKeyDownOnMain(edge.key)
     }
 
     @MainActor
@@ -448,7 +496,7 @@ private struct GridPointerOverlayView: View {
             Text("·")
                 .foregroundStyle(OverlayTheme.textMuted)
 
-            Text("↑↓←→ 裁剪  ·  OK 点击  ·  返回 撤销  ·  主页/音± 切动作\(viewModel.monitorCount > 1 ? "  ·  菜单 切屏" : "")  ·  电源 退出")
+            Text("↑↓←→ 裁剪  ·  OK 短按点击 / 长按退出  ·  返回 撤销  ·  主页/音± 切动作\(viewModel.monitorCount > 1 ? "  ·  菜单 切屏" : "")")
                 .font(.system(size: 11, weight: .medium, design: .rounded))
                 .foregroundStyle(OverlayTheme.textSecondary)
         }

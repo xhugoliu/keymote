@@ -121,8 +121,9 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
     public var showGrid: Bool
     public var showDiagonals: Bool
     public var directClickKey: KeyID
+    public var directClickHoldCancelMs: Int
     public var undoKey: KeyID
-    public var cancelKey: KeyID
+    public var cancelKey: KeyID?
     public var switchActionKey: KeyID
     public var nextActionAltKey: KeyID?
     public var prevActionAltKey: KeyID?
@@ -135,8 +136,9 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
         showGrid: Bool = true,
         showDiagonals: Bool = true,
         directClickKey: KeyID = .ok,
+        directClickHoldCancelMs: Int = 240,
         undoKey: KeyID = .back,
-        cancelKey: KeyID = .power,
+        cancelKey: KeyID? = nil,
         switchActionKey: KeyID = .home,
         nextActionAltKey: KeyID? = .volDown,
         prevActionAltKey: KeyID? = .volUp,
@@ -148,6 +150,7 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
         self.showGrid = showGrid
         self.showDiagonals = showDiagonals
         self.directClickKey = directClickKey
+        self.directClickHoldCancelMs = max(1, directClickHoldCancelMs)
         self.undoKey = undoKey
         self.cancelKey = cancelKey
         self.switchActionKey = switchActionKey
@@ -369,10 +372,16 @@ public struct GridPointerEngine: Equatable, Sendable {
         isDone = config.layers.isEmpty
     }
 
+    public mutating func cancel() -> GridPointerOutcome {
+        guard !isDone else { return .ignored }
+        isDone = true
+        return .dismissed
+    }
+
     public mutating func handleKeyDown(_ key: KeyID) -> GridPointerOutcome {
         guard !isDone else { return .ignored }
 
-        if key == config.cancelKey {
+        if let cancelKey = config.cancelKey, key == cancelKey {
             isDone = true
             return .dismissed
         }

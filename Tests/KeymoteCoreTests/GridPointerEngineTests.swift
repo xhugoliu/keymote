@@ -138,7 +138,7 @@ struct GridPointerEngineTests {
         #expect(engine.isDone)
     }
 
-    @Test("多屏切换（Menu）与电源键直接取消")
+    @Test("多屏切换（Menu）与显式取消（OK 长按对称退出，电源键默认不退出）")
     func multiMonitorAndCancel() {
         var engine = GridPointerEngine(initialRegion: screen, monitorIndex: 0, monitorCount: 2)
 
@@ -149,7 +149,10 @@ struct GridPointerEngineTests {
         #expect(engine.region == secondScreen)
 
         _ = engine.handleKeyDown(.right)
-        #expect(engine.handleKeyDown(.power) == .dismissed)
+        #expect(engine.handleKeyDown(.power) == .ignored)
+        #expect(!engine.isDone)
+
+        #expect(engine.cancel() == .dismissed)
         #expect(engine.isDone)
     }
 

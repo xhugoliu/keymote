@@ -69,8 +69,8 @@
 | 物理键 | 手势 | 动作 |
 | --- | --- | --- |
 | `Power` | `tap` / `doubleTap` / `hold (.continuous)` | 单击下一层 / 双击上一层 / 长按预览 13 键键位卡（松手隐藏） |
-| `↑ / ↓ / ← / →` | `hold (.continuous)` | 120 Hz 平滑变速移动鼠标光标（0ms 响应，轻点微调、按住加速至 `1200 pt/s`） |
-| `OK` | `tap` / `hold (.trigger)` | 短按：鼠标左键（快速连按自动发原生双击/三击）；长按（≥ 240ms）：打开内置 **网格指针工具 (`ToolID.gridPointer`)**（6 层四叉树 `1/4096`，`3+2+1` 组合预览：`8×8 ←↑↓ → 4×4 ↑↓ → 2×2 ↓` + `4×4 →← → 2×2 ←` + 单层 `2×2` 矢量箭头，`OK` 随时点击，`返回` 撤销，`主页`/`音±` 切 5 态点击动作含拖拽，`菜单` 切屏，`电源` 退出） |
+| `↑ / ↓ / ← / →` | `tap` / `hold (.continuous)` | 单击：方向键（`↑ / ↓ / ← / →`）；按住（≥ 180ms）：120 Hz 平滑变速移动鼠标光标（加速至 `1200 pt/s`） |
+| `OK` | `tap` / `hold (.trigger)` | 短按：鼠标左键（快速连按自动发原生双击/三击）；长按（≥ 240ms）：打开内置 **网格指针工具 (`ToolID.gridPointer`)**（6 层四叉树 `1/4096`，`3+2+1` 组合预览矢量箭头，`OK` 短按点击 / **长按对称退出**，`返回` 撤销，`主页`/`音±` 切 5 态点击动作含拖拽，`菜单` 切屏） |
 | `Back` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Ctrl+Tab`；双击：`Ctrl+Shift+Tab`；长按（≥ 320ms）：`Cmd+W` |
 | `Home` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Ctrl+Option+N`；双击：`Ctrl+Option+B`；长按（≥ 280ms）：调度中心（`Mission Control`） |
 | `Vol+` | `tap` / `doubleTap` / `hold (.continuous)` | 单击：`Page Up`；双击：`Home`；按住（≥ 200ms）：120 Hz 平滑上滚（带 `CGScrollPhase` 避免 Mos 劫持，对齐 `p31n` 曲线） |

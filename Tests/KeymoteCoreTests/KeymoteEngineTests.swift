@@ -92,9 +92,15 @@ struct KeymoteEngineTests {
         #expect(volDownUp.effects == [.endContinuous(.smoothScroll(.down))])
     }
 
-    @Test("纯持续按住键（方向键指针/音量滚轮）0ms 启动、松手必停")
+    @Test("纯持续按住键 0ms 启动、松手必停")
     func pureContinuousStartsImmediatelyAndStopsOnRelease() {
-        var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+        let keymap = Keymap(
+            baseLayerID: .base,
+            layers: [
+                .base: Layer(id: .base, name: "默认", bindings: [.up: KeyBehavior(hold: .continuous(.movePointer(.up)))]),
+            ]
+        )
+        var engine = KeymoteEngine(keymap: keymap)
 
         let downOut = engine.handle(.keyEdge(.init(key: .up, kind: .down, timestampNs: ms(10))))
         #expect(downOut.effects == [.beginContinuous(.movePointer(.up))])
@@ -103,6 +109,24 @@ struct KeymoteEngineTests {
         let upOut = engine.handle(.keyEdge(.init(key: .up, kind: .up, timestampNs: ms(400))))
         #expect(upOut.effects == [.endContinuous(.movePointer(.up))])
         #expect(upOut.hud.activeContinuousLabel == nil)
+    }
+
+    @Test("默认层十字盘单击发方向键、长按平滑移光标")
+    func defaultDPadTapArrowAndHoldPointer() {
+        var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+
+        // Short tap (< 180ms) -> upArrow
+        let tapDown = engine.handle(.keyEdge(.init(key: .up, kind: .down, timestampNs: ms(100))))
+        #expect(tapDown.effects == [.scheduleTimer(.hold, fireAtNs: ms(280))])
+        let tapUp = engine.handle(.keyEdge(.init(key: .up, kind: .up, timestampNs: ms(160))))
+        #expect(tapUp.effects == [.cancelTimer(.hold), .performAction(.keyChord(KeyChord(key: .upArrow)))])
+
+        // Hold (>= 180ms) -> smooth pointer movement until release
+        _ = engine.handle(.keyEdge(.init(key: .left, kind: .down, timestampNs: ms(300))))
+        let holdOut = engine.handle(.timerFired(.hold, atNs: ms(480)))
+        #expect(holdOut.effects == [.beginContinuous(.movePointer(.left))])
+        let releaseOut = engine.handle(.keyEdge(.init(key: .left, kind: .up, timestampNs: ms(800))))
+        #expect(releaseOut.effects == [.endContinuous(.movePointer(.left))])
     }
 
     @Test("语音键同时支持微信输入法短按开关（左修饰键）与长按说话（右修饰键）")
