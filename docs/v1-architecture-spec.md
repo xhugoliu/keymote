@@ -28,7 +28,8 @@
   - `hold: HoldAction?` — 按住行为（三选一互斥）：
     - `.trigger(Action)` — 达长按阈值触发一次
     - `.repeat(Action, fireOnDown:delayMs:intervalMs:)` — 按住周期连发，松手即停
-    - `.continuous(ContinuousAction)` — 按下开始、松手或断连必结束的持续态（如 PTT 按住说话、平滑移动光标、平滑滚轮）
+    - `.continuous(ContinuousAction)` — 按下开始、松手或断连必结束的持续态（如 PTT 按住说话、平滑移动光标、平滑滚轮、长按预览键位卡）
+- **交互工具 (`ToolID` / `Action.openTool`)**：区别于静态层与普通动作的内置交互微应用（如 `ToolID.gridPointer` 网格指针，后续扩展虚拟键盘、工具盘）。打开后临时接管全部物理按键并展示专属界面，完成或取消后归还控制权。
 - **键位组合 (`KeyChord`)**：由 `modifiers: [ModifierKey]`（严格区分左右修饰键 `leftControl/rightControl/...`）与可选 `key: KeyboardKey?` 组成；当 `key == nil` 时表示**纯修饰键组合**（原生支持微信输入法 `左⌃左⇧左⌘` 与 `右⌃右⇧右⌘`）。
 
 ---
@@ -37,7 +38,7 @@
 
 任意时刻只有 **1 个当前生效层**，按以下优先级直接选中（无键级合并/穿透）：
 
-1. **Overlay 预留拦截口**（Phase 2/3 虚拟键盘、工具盘、网格指针；开启时接管原始边沿事件）
+1. **交互工具 (`Tool`)**（如内置网格指针，未来虚拟键盘/工具盘；开启时临时接管原始按键边沿事件）
 2. **临时层栈 (`Transient`)**（统一 `&osl` 一次性层与 Leader 多步命令树；犹豫超过 `whichKeyDelayMs` 弹出 13 键卡，触发叶子动作或按未绑定键/超时后自动清栈）
 3. **锁定层 (`Locked Layer`)**（`&to` / `&tog` 手动切入，优先级高于 App 自动层，不被切换窗口打断）
 4. **App 自动层 (`App-Aware`)**（根据前台应用 `bundleID` 自动匹配）
@@ -70,6 +71,7 @@
 | `Power` | `tap` / `doubleTap` / `hold (.continuous)` | 单击下一层 / 双击上一层 / 长按预览 13 键键位卡（松手隐藏） |
 | `↑ / ↓ / ← / →` | `hold (.continuous)` | 120 Hz 平滑变速移动鼠标光标（0ms 响应，轻点微调、按住加速至 `1200 pt/s`） |
 | `OK` | `tap` | 鼠标左键点击（0ms 响应；驱动层自动维护 `clickState`，快速连按即原生双击/三击） |
+| `Home` | `tap` | 打开内置 **网格指针工具 (`ToolID.gridPointer`)**（5 层 `2×2` `U/R/L/D` 四叉树裁剪，`OK` 随时点击，`返回` 撤销，`主页`/`音±` 切 5 态点击动作含拖拽，`菜单` 切屏，`电源` 退出） |
 | `Vol+ / Vol-` | `hold (.continuous)` | 120 Hz 触控板规范连续像素滚轮（带 `CGScrollPhase` `began/changed/ended` 避免 Mos 等滚轮工具劫持，对齐 `p31n` 实测曲线 `320 → 1100 px/s`） |
 | `Voice` | `tap` / `hold (.continuous)` | 短按：`左⌃左⇧左⌘`（微信输入法开关语音）；长按：`右⌃右⇧右⌘`（微信输入法按住说话，松手结束） |
-| 其余键 (`Back`/`Home`/`Menu`/`TV`) | 空 | 留空，随时在 `DefaultKeymap.swift` 追加 |
+| 其余键 (`Back`/`Menu`/`TV`) | 空 | 留空，随时在 `DefaultKeymap.swift` 追加 |
