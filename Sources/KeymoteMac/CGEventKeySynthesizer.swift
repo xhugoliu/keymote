@@ -245,18 +245,21 @@ public final class CGEventKeySynthesizer: @unchecked Sendable {
     // MARK: - System Media Keys
 
     public func sendMediaKey(_ mediaKey: MediaKey) {
+        // On macOS, Apple keyboards and rcd/MediaRemote route short taps of
+        // NX_KEYTYPE_FAST (19) and NX_KEYTYPE_REWIND (20) to Next/Previous Track
+        // (legacy NX_KEYTYPE_NEXT 17 / NX_KEYTYPE_PREVIOUS 18 are ignored by many apps).
         let nxKeyType: Int = switch mediaKey {
         case .volumeUp: 0       // NX_KEYTYPE_SOUND_UP
         case .volumeDown: 1     // NX_KEYTYPE_SOUND_DOWN
         case .mute: 7           // NX_KEYTYPE_MUTE
         case .playPause: 16     // NX_KEYTYPE_PLAY
-        case .nextTrack: 17     // NX_KEYTYPE_NEXT
-        case .previousTrack: 18 // NX_KEYTYPE_PREVIOUS
+        case .nextTrack: 19     // NX_KEYTYPE_FAST (macOS F9 Next Track)
+        case .previousTrack: 20 // NX_KEYTYPE_REWIND (macOS F7 Previous Track)
         }
 
         queue.async {
             Self.postSystemDefinedKey(keyType: nxKeyType, isDown: true)
-            usleep(8_000)
+            usleep(12_000)
             Self.postSystemDefinedKey(keyType: nxKeyType, isDown: false)
         }
     }
