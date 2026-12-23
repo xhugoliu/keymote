@@ -5,36 +5,36 @@ import Testing
 struct GridPointerEngineTests {
     private let screen = GridRegion(x: 0, y: 0, width: 1600, height: 1000)
 
-    @Test("默认 6 层四叉树：前三层组合预览（8×8 LUD → 4×4 UD → 2×2 D），后三层逐层至 1/4096 自动点击")
+    @Test("默认 6 层四叉树：前三层组合预览（8×8 ←↑↓ → 4×4 ↑↓ → 2×2 ↓），后三层逐层至 1/4096 自动点击")
     func sixLevelQuadtreeWithThreeLayerComboPreview() {
         var engine = GridPointerEngine(initialRegion: screen)
 
-        // Layer 0: 8×8 combo preview (64 cells, 3-char labels)
+        // Layer 0: 8×8 combo preview (64 cells, 3-arrow labels)
         let step0 = engine.currentDisplayStep
         #expect(step0?.rows == 8)
         #expect(step0?.cols == 8)
         #expect(step0?.subGridDepth == 3)
         #expect(step0?.labels.count == 64)
-        // Verify "LUD" lands at exact row=5, col=1 (L: rows 4..7 cols 0..3 -> U: rows 4..5 cols 0..1 -> D: row 5 col 1)
-        #expect(step0?.labels[5 * 8 + 1] == "LUD")
+        // Verify "←↑↓" lands at exact row=5, col=1 (←: rows 4..7 cols 0..3 -> ↑: rows 4..5 cols 0..1 -> ↓: row 5 col 1)
+        #expect(step0?.labels[5 * 8 + 1] == "←↑↓")
 
-        // Tap 1: L -> Layer 1 shows 4×4 combo preview (16 cells, 2-char labels)
+        // Tap 1: ← -> Layer 1 shows 4×4 combo preview (16 cells, 2-arrow labels)
         #expect(engine.handleKeyDown(.left) == .updated(showActionHint: false))
         #expect(engine.region == GridRegion(x: 0, y: 500, width: 800, height: 500))
         let step1 = engine.currentDisplayStep
         #expect(step1?.rows == 4)
         #expect(step1?.cols == 4)
         #expect(step1?.subGridDepth == 2)
-        #expect(step1?.labels[1 * 4 + 1] == "UD")
+        #expect(step1?.labels[1 * 4 + 1] == "↑↓")
 
-        // Tap 2: U -> Layer 2 shows 2×2 (4 cells, 1-char labels)
+        // Tap 2: ↑ -> Layer 2 shows 2×2 (4 cells, 1-arrow labels)
         #expect(engine.handleKeyDown(.up) == .updated(showActionHint: false))
         #expect(engine.region == GridRegion(x: 0, y: 500, width: 400, height: 250))
         let step2 = engine.currentDisplayStep
         #expect(step2?.rows == 2)
         #expect(step2?.cols == 2)
         #expect(step2?.subGridDepth == 1)
-        #expect(step2?.labels == ["U", "R", "L", "D"])
+        #expect(step2?.labels == ["↑", "→", "←", "↓"])
 
         // Tap 3: D -> enters exact cell (row 5, col 1 of 8×8: x 200..400, y 625..750); Layer 3 is single 2×2
         #expect(engine.handleKeyDown(.down) == .updated(showActionHint: false))

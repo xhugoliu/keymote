@@ -156,16 +156,16 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
         self.nextMonitorKey = nextMonitorKey
     }
 
-    /// Default RC003 single-thumb D-pad `2×2` quadtree (`U / R / L / D`), 6 levels (`1/4096` precision):
-    /// - First 3 layers (`0, 1, 2`) render as combo-preview grids: `8×8` (`LUD`) -> `4×4` (`UD`) -> `2×2` (`D`).
-    /// - Last 3 layers (`3, 4, 5`) render step-by-step `2×2` (`U / R / L / D`) down to ~23×15 px.
+    /// Default RC003 single-thumb D-pad `2×2` quadtree (`↑ / → / ← / ↓`), 6 levels (`1/4096` precision):
+    /// - First 3 layers (`0, 1, 2`) render as combo-preview grids: `8×8` (`←↑↓`) -> `4×4` (`↑↓`) -> `2×2` (`↓`).
+    /// - Last 3 layers (`3, 4, 5`) render step-by-step `2×2` (`↑ / → / ← / ↓`) down to ~23×15 px.
     /// - `OK` clicks the center crosshair immediately at any layer.
     public static func rc003Default() -> GridPointerConfig {
         let quadStage = GridStageSpec(
             rows: 2,
             cols: 2,
             keys: [.up, .right, .left, .down],
-            labels: ["U", "R", "L", "D"]
+            labels: ["↑", "→", "←", "↓"]
         )
         return GridPointerConfig(
             layers: Array(repeating: .single(quadStage), count: 6),

@@ -364,12 +364,12 @@ private struct GridPointerOverlayView: View {
                     context.stroke(dot, with: .color(Color.black.opacity(0.60)), lineWidth: 1.2)
                 }
 
-                // Adaptive bold white cell labels (fits 3-char "LUD", 2-char "UD", or 1-char "D" cleanly)
+                // Render crisp vector arrows for directional labels (↑ → ← ↓), fallback to text otherwise
                 let charLen = max(1, step.labels.first?.count ?? 1)
-                let widthBound = cellW / max(1.6, CGFloat(charLen) * 0.82)
-                let heightBound = cellH * (charLen > 1 ? 0.30 : 0.28)
-                let fontSize = min(36, max(10, min(widthBound, heightBound)))
-                let font = Font.system(size: fontSize, weight: .semibold, design: charLen > 1 ? .monospaced : .rounded)
+                let widthBound = cellW / max(1.7, CGFloat(charLen) * 1.15)
+                let heightBound = cellH * (charLen > 1 ? 0.34 : 0.32)
+                let glyphSize = min(32, max(9, min(widthBound, heightBound)))
+                let font = Font.system(size: glyphSize, weight: .semibold, design: charLen > 1 ? .monospaced : .rounded)
 
                 for (index, label) in step.labels.enumerated() {
                     let row = index / cols
@@ -378,12 +378,21 @@ private struct GridPointerOverlayView: View {
                     let cx = rx + (CGFloat(col) + 0.5) * cellW
                     let cy = ry + (CGFloat(row) + 0.5) * cellH
 
-                    var shadowedCtx = context
-                    shadowedCtx.addFilter(.shadow(color: .black.opacity(0.65), radius: 3, x: 0, y: 1))
-                    let text = Text(label.uppercased())
-                        .font(font)
-                        .foregroundColor(.white)
-                    shadowedCtx.draw(text, at: CGPoint(x: cx, y: cy), anchor: .center)
+                    if let arrows = Self.parseArrowSequence(label) {
+                        Self.drawArrowSequence(
+                            in: &context,
+                            arrows: arrows,
+                            center: CGPoint(x: cx, y: cy),
+                            glyphSize: glyphSize
+                        )
+                    } else {
+                        var shadowedCtx = context
+                        shadowedCtx.addFilter(.shadow(color: .black.opacity(0.65), radius: 3, x: 0, y: 1))
+                        let text = Text(label.uppercased())
+                            .font(font)
+                            .foregroundColor(.white)
+                        shadowedCtx.draw(text, at: CGPoint(x: cx, y: cy), anchor: .center)
+                    }
                 }
             }
             .ignoresSafeArea()
@@ -446,5 +455,96 @@ private struct GridPointerOverlayView: View {
                 .overlay(Capsule().strokeBorder(OverlayTheme.hairline, lineWidth: 1))
         )
         .shadow(color: .black.opacity(0.38), radius: 8, y: 2)
+    }
+
+    // MARK: - Crisp Vector Arrow Renderer
+
+    private enum ArrowToken { case up, right, left, down }
+
+    private static func parseArrowSequence(_ label: String) -> [ArrowToken]? {
+        guard !label.isEmpty else { return nil }
+        var result: [ArrowToken] = []
+        result.reserveCapacity(label.count)
+        for ch in label {
+            switch ch {
+            case "↑": result.append(.up)
+            case "→": result.append(.right)
+            case "←": result.append(.left)
+            case "↓": result.append(.down)
+            default: return nil
+            }
+        }
+        return result
+    }
+
+    private static func drawArrowSequence(
+        in context: inout GraphicsContext,
+        arrows: [ArrowToken],
+        center: CGPoint,
+        glyphSize: CGFloat
+    ) {
+        let count = arrows.count
+        let spacing = glyphSize * 0.34
+        let totalWidth = CGFloat(count) * glyphSize + CGFloat(max(0, count - 1)) * spacing
+        let startX = center.x - totalWidth / 2 + glyphSize / 2
+        let lineWidth = max(1.6, glyphSize * 0.145)
+        let strokeStyle = StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
+
+        // Subtle progressive emphasis: 1st arrow brightest (immediate next tap), 2nd/3rd slightly softer
+        let opacities: [Double] = [0.98, 0.78, 0.62]
+
+        for (idx, arrow) in arrows.enumerated() {
+            let cx = startX + CGFloat(idx) * (glyphSize + spacing)
+            let path = arrowPath(arrow, center: CGPoint(x: cx, y: center.y), size: glyphSize)
+            let alpha = idx < opacities.count ? opacities[idx] : 0.62
+
+            // Crisp dark halo shadow for readability over any bright wallpaper/window
+            var shadowPath = path
+            shadowPath = shadowPath.applying(CGAffineTransform(translationX: 0, y: 1))
+            context.stroke(
+                shadowPath,
+                with: .color(Color.black.opacity(0.55)),
+                style: StrokeStyle(lineWidth: lineWidth + 1.8, lineCap: .round, lineJoin: .round)
+            )
+            context.stroke(path, with: .color(Color.white.opacity(alpha)), style: strokeStyle)
+        }
+    }
+
+    private static func arrowPath(_ arrow: ArrowToken, center: CGPoint, size: CGFloat) -> Path {
+        let r = size * 0.42
+        let head = size * 0.28
+        var p = Path()
+
+        switch arrow {
+        case .up:
+            p.move(to: CGPoint(x: center.x, y: center.y + r))
+            p.addLine(to: CGPoint(x: center.x, y: center.y - r))
+            p.move(to: CGPoint(x: center.x - head, y: center.y - r + head))
+            p.addLine(to: CGPoint(x: center.x, y: center.y - r))
+            p.addLine(to: CGPoint(x: center.x + head, y: center.y - r + head))
+
+        case .down:
+            p.move(to: CGPoint(x: center.x, y: center.y - r))
+            p.addLine(to: CGPoint(x: center.x, y: center.y + r))
+            p.move(to: CGPoint(x: center.x - head, y: center.y + r - head))
+            p.addLine(to: CGPoint(x: center.x, y: center.y + r))
+            p.addLine(to: CGPoint(x: center.x + head, y: center.y + r - head))
+
+        case .left:
+            p.move(to: CGPoint(x: center.x + r, y: center.y))
+            p.addLine(to: CGPoint(x: center.x - r, y: center.y))
+            p.move(to: CGPoint(x: center.x - r + head, y: center.y - head))
+            p.addLine(to: CGPoint(x: center.x - r, y: center.y))
+            p.addLine(to: CGPoint(x: center.x - r + head, y: center.y + head))
+
+        case .right:
+            p.move(to: CGPoint(x: center.x - r, y: center.y))
+            p.addLine(to: CGPoint(x: center.x + r, y: center.y))
+            p.move(to: CGPoint(x: center.x + r - head, y: center.y - head))
+            p.addLine(to: CGPoint(x: center.x + r, y: center.y))
+            p.addLine(to: CGPoint(x: center.x + r - head, y: center.y + head))
+        }
+
+        return p
     }
 }
