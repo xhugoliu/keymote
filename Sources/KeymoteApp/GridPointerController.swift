@@ -366,9 +366,14 @@ private struct GridPointerOverlayView: View {
 
                 // Render crisp vector arrows for directional labels (↑ → ← ↓), fallback to text otherwise
                 let charLen = max(1, step.labels.first?.count ?? 1)
-                let widthBound = cellW / max(1.7, CGFloat(charLen) * 1.15)
-                let heightBound = cellH * (charLen > 1 ? 0.34 : 0.32)
-                let glyphSize = min(32, max(9, min(widthBound, heightBound)))
+                let widthBound = cellW / max(1.6, CGFloat(charLen) * 1.12)
+                let heightRatio: CGFloat = switch charLen {
+                case 2: 0.42
+                case 3...: 0.34
+                default: 0.36
+                }
+                let heightBound = cellH * heightRatio
+                let glyphSize = min(32, max(8.5, min(widthBound, heightBound)))
                 let font = Font.system(size: glyphSize, weight: .semibold, design: charLen > 1 ? .monospaced : .rounded)
 
                 for (index, label) in step.labels.enumerated() {

@@ -114,9 +114,9 @@ public struct GridDisplayStep: Equatable, Sendable {
 
 public struct GridPointerConfig: Codable, Equatable, Sendable {
     public var layers: [GridLayerSpec]
-    /// Leading single-step layers (`0 ..< comboPreviewLayers`) are previewed together
-    /// as one multi-character combo grid (e.g. 3 layers -> 8×8 `LUD`, then 4×4 `UD`, then 2×2 `D`).
-    public var comboPreviewLayers: Int
+    /// Partition sizes for multi-layer combo preview groups (e.g. `[3, 2, 1]` over 6 layers:
+    /// layers 0..2 preview as 8×8 -> 4×4 -> 2×2; layers 3..4 preview as 4×4 -> 2×2; layer 5 is 2×2).
+    public var previewGroups: [Int]
     public var actionCycle: [GridClickAction]
     public var showGrid: Bool
     public var showDiagonals: Bool
@@ -130,7 +130,7 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
 
     public init(
         layers: [GridLayerSpec],
-        comboPreviewLayers: Int = 0,
+        previewGroups: [Int] = [],
         actionCycle: [GridClickAction] = [.left, .right, .doubleLeft, .moveOnly, .drag],
         showGrid: Bool = true,
         showDiagonals: Bool = true,
@@ -143,7 +143,7 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
         nextMonitorKey: KeyID = .menu
     ) {
         self.layers = layers
-        self.comboPreviewLayers = max(0, comboPreviewLayers)
+        self.previewGroups = previewGroups.filter { $0 > 0 }
         self.actionCycle = actionCycle.isEmpty ? [.left] : actionCycle
         self.showGrid = showGrid
         self.showDiagonals = showDiagonals
@@ -157,8 +157,9 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
     }
 
     /// Default RC003 single-thumb D-pad `2×2` quadtree (`↑ / → / ← / ↓`), 6 levels (`1/4096` precision):
-    /// - First 3 layers (`0, 1, 2`) render as combo-preview grids: `8×8` (`←↑↓`) -> `4×4` (`↑↓`) -> `2×2` (`↓`).
-    /// - Last 3 layers (`3, 4, 5`) render step-by-step `2×2` (`↑ / → / ← / ↓`) down to ~23×15 px.
+    /// - Group 1 (layers 0..2): `8×8` (`←↑↓`) -> `4×4` (`↑↓`) -> `2×2` (`↓`)
+    /// - Group 2 (layers 3..4): `4×4` (`→←`) -> `2×2` (`←`)
+    /// - Group 3 (layer 5): `2×2` (`↑ / → / ← / ↓`) -> leaf click (~23×15 px)
     /// - `OK` clicks the center crosshair immediately at any layer.
     public static func rc003Default() -> GridPointerConfig {
         let quadStage = GridStageSpec(
@@ -169,7 +170,7 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
         )
         return GridPointerConfig(
             layers: Array(repeating: .single(quadStage), count: 6),
-            comboPreviewLayers: 3
+            previewGroups: [3, 2, 1]
         )
     }
 }
@@ -243,16 +244,13 @@ public struct GridPointerEngine: Equatable, Sendable {
         guard !isDone, layerIndex < config.layers.count else { return nil }
         switch config.layers[layerIndex] {
         case .single(let spec):
-            let previewLimit = min(config.comboPreviewLayers, config.layers.count)
-            if layerIndex < previewLimit {
-                var depth = 0
+            if let groupEnd = previewGroupEnd(for: layerIndex) {
                 var stages: [GridStageSpec] = []
-                for idx in layerIndex..<previewLimit {
+                for idx in layerIndex..<min(groupEnd, config.layers.count) {
                     guard case .single(let s) = config.layers[idx] else { break }
                     stages.append(s)
-                    depth += 1
                 }
-                if depth > 1 {
+                if stages.count > 1 {
                     return expandMultiLayerPreview(stages: stages, startLayerIndex: layerIndex)
                 }
             }
@@ -297,6 +295,18 @@ public struct GridPointerEngine: Equatable, Sendable {
                 )
             }
         }
+    }
+
+    private func previewGroupEnd(for index: Int) -> Int? {
+        var cursor = 0
+        for size in config.previewGroups {
+            let end = cursor + size
+            if index >= cursor && index < end {
+                return end
+            }
+            cursor = end
+        }
+        return nil
     }
 
     private func expandMultiLayerPreview(stages: [GridStageSpec], startLayerIndex: Int) -> GridDisplayStep {
