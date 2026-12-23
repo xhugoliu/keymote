@@ -9,6 +9,7 @@ let package = Package(
     products: [
         .library(name: "KeymoteCore", targets: ["KeymoteCore"]),
         .library(name: "KeymoteMac", targets: ["KeymoteMac"]),
+        .executable(name: "KeymoteApp", targets: ["KeymoteApp"]),
     ],
     targets: [
         .target(
@@ -19,6 +20,11 @@ let package = Package(
             name: "KeymoteMac",
             dependencies: ["KeymoteCore"],
             path: "Sources/KeymoteMac"
+        ),
+        .executableTarget(
+            name: "KeymoteApp",
+            dependencies: ["KeymoteCore", "KeymoteMac"],
+            path: "Sources/KeymoteApp"
         ),
         .testTarget(
             name: "KeymoteCoreTests",
