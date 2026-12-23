@@ -70,28 +70,28 @@
 3. **D-Pad 快捷工具盘（可选）**：
    - 把窗口列控制（`filmwmctl`）、常用 App 切换、系统音频设备切换、剪贴板历史等低频功能收进方向键卡片面板，不占用稀缺的常驻快捷键位。
 
-### 3.5 指针控制：内置网格指针工具（已拍板 · 低优先级）
+### 3.5 指针控制：内置网格指针工具（✅ 已落地）
 
-- **架构拍板**：**不联动外部 `Clickey.app`**，而是在 `Keymote` 内原生移植一套轻量纯 Swift 递归网格指针工具（参考 [xhugoliu/clickey](https://github.com/xhugoliu/clickey) 的纯函数 `Region` 裁剪算法）。
+- **架构拍板**：**不联动外部 `Clickey.app`**，已在 `Keymote` 内原生移植纯 Swift 递归网格指针引擎 [GridPointerEngine.swift](../Sources/KeymoteCore/Tools/GridPointerEngine.swift)（参考 [xhugoliu/clickey](https://github.com/xhugoliu/clickey) 的纯函数 `Region` 裁剪算法）。
   - 优点：零跨进程耦合、不干扰主力键盘的 `Clickey` 配置、天然免疫 macOS Secure Input 全局热键拦截，且全流程 100% 匹配 `RC003` 的 `1KRO` 特性。
-- **优先级**：**低优先级（延后到核心键位层、HUD 与虚拟键盘跑顺后再补）**——网格裁剪方案本身高度成熟有把握，前期先把最核心的“单手盲操切换/滚动/语音唤醒/层提示”打磨到极致。
-- **备选拓扑（留待实现时实测手选）**：
-  1. 下排 6 键 `3×2` 单步网格（物理 1:1 对齐，4 下 `1/1296`）或 `combo(1×6, 6×1)`，十字盘全程微调 + `OK` 点击；
-  2. 纯拇指 5 键「轴向二分法」（`←→↑↓` 每次对半裁切，`OK` 点击，`Back` 撤销，**零读字负担**，适合远距离与揣口袋盲操）；
-  3. 混合模式（粗定位用下排 6 键，精定位切拇指二分/微调）。
+- **当前已实现拓扑**（详见 [v1-architecture-spec.md](v1-architecture-spec.md)）：
+  - 以 **交互工具 (`ToolID.gridPointer`)** 形态接入，**`OK` 长按（≥ 240ms）对称进入/退出**，大拇指全程不离十字盘；
+  - 采用 **6 层 `2×2` 四叉树（`↑ / → / ← / ↓` 矢量箭头，`1/4096` 精度）+ `3+2+1` 分组组合预览**（`8×8` → `4×4` → `2×2` | `4×4` → `2×2` | `2×2`），只需 3 眼即可直达任意小按钮；
+  - 内置 5 态点击动作循环（左键 / 右键 / 双击 / 仅移动 / 两段式拖拽）与多屏切换，并支持 `single` / `combo` 双模式随时切换拓扑。
 
 ---
 
-## 4. 分阶段开发路线（暂定）
+## 4. 分阶段开发路线
 
-1. **Phase 1 — 口袋盲操 MVP**：
-   - `RC003` HID 采集（复用已验证的 macOS 27.3 `IOHIDDevice` 回调 + `hidutil` 原生键屏蔽）；
-   - 1KRO 经典三层栈（`Global Base` + `App-Aware Auto Layer` + `Modal/&osl/Leader`）+ 声明式配置文件热重载；
-   - 核心场景动作：平滑滚屏、窗口切换（原生 + `filmwmctl`）、第三方语音输入法纯热键唤醒；
-   - 极简无焦点 HUD（当前层角标 + `which-key` 延迟弹出 13 键提示卡）。
-2. **Phase 2 — 虚拟键盘与微工具**：
+1. **Phase 1 — 口袋盲操 MVP + 内置网格指针（✅ v1 已落地）**：
+   - `RC003` HID 采集（macOS 27.3 `IOHIDDevice + IOHIDManager` 双路去重 + `hidutil` 原生键屏蔽与退出自动恢复）；
+   - 独立层 1KRO 状态机（`Global Base` + `App-Aware` + `Locked Layer` + `Transient (&osl / Leader)` + `Tool` 接管），`Codable` 纯值模型（v1 先以 Swift DSL 硬编码 `DefaultKeymap` 快迭代）；
+   - 核心场景动作：120 Hz 平滑光标与带 `CGScrollPhase`（防 Mos 劫持、对齐 `p31n` 曲线）的平滑滚屏、支持左右纯修饰键的微信输入法双态语音唤醒、网页浏览/调度中心快捷键；
+   - Clickey 风格全屏遮罩（长按电源预览 SayAll 展开式 13 键三手势键位卡）+ 内置 `3+2+1` 矢量箭头网格指针工具；
+   - 本机固定自签证书 + `/Applications/Keymote.app` 一键测试安装脚本。
+2. **Phase 2 — 外部配置热重载、虚拟键盘与微工具（下一步）**：
+   - JSON / TOML 声明式配置热重载与 App-Aware 场景层细化（浏览器 / AI 对话 / `filmwmctl` 窗口层）；
    - 内置无焦点 D-Pad 虚拟键盘（含 `⌘/⌃/⌥/⇧` 粘滞/锁定/释放）；
-   - 方向键工具盘（切 App / 系统控制 / 自定义动作）。
-3. **Phase 3 — 内置网格指针与可选 BLE 扩展**：
-   - 内置纯 Swift 网格指针工具；
+   - 方向键快捷工具盘（切 App / 系统控制 / 自定义动作）。
+3. **Phase 3 — 可选 BLE 扩展**：
    - 可选 `CoreBluetooth` 电池/充电状态（`2A19` + `2BED`）及 ATVV 无线麦支持。

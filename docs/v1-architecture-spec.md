@@ -9,12 +9,12 @@
 
 | Target | 依赖 | 职责 |
 | --- | --- | --- |
-| `KeymoteCore` | 仅 `Foundation`（**禁止 `AppKit`/`IOKit`/`CoreGraphics`**） | 纯值类型配置模型（`Codable & Sendable`）、RC003 原始报文解析与边沿差分、虚拟时钟驱动的纯状态机 `KeymoteEngine`、v1 硬编码默认键位实例 `DefaultKeymap` |
-| `KeymoteMac` | `KeymoteCore` + `IOKit` + `CoreGraphics` + `AppKit` | 权限检查、`NativeKeyShield`（`hidutil`）、`RC003HIDSource`（`device+manager` 双路回调去重）、前台应用监听、`CGEvent` 键鼠合成（支持左右纯修饰键）、120 Hz 平滑指针/滚轮驱动、运行时总控 `KeymoteRuntime` |
-| `KeymoteApp` | `KeymoteCore` + `KeymoteMac` + `SwiftUI` + `AppKit` | 菜单栏控制中心（连接/权限/当前层/屏蔽开关/退出清理）、极简无焦点 HUD（当前层角标 + `which-key` 13 键对照卡） |
-| `KeymoteCoreTests` | `KeymoteCore` + `Testing`（Swift Testing） | 虚拟时钟确定性状态机单测、`Codable` 往返测试、HID 报文解析与边沿测试（兼容纯 CLT 环境，不依赖完整 Xcode `XCTest`） |
+| `KeymoteCore` | 仅 `Foundation`（**禁止 `AppKit`/`IOKit`/`CoreGraphics`**） | 纯值类型配置模型（`Codable & Sendable`）、RC003 原始报文解析与边沿差分、虚拟时钟驱动的纯状态机 `KeymoteEngine`、内置网格指针引擎 `GridPointerEngine`、v1 硬编码默认键位实例 `DefaultKeymap` |
+| `KeymoteMac` | `KeymoteCore` + `IOKit` + `CoreGraphics` + `AppKit` | 权限检查、`NativeKeyShield`（`hidutil`）、`RC003HIDSource`（`device+manager` 双路回调去重）、前台应用监听、`CGEvent` 键鼠合成（支持左右纯修饰键、定点双击、多帧拖拽）、120 Hz 平滑指针与带 `CGScrollPhase` 的平滑滚轮驱动、`ToolRouter` 协议、运行时总控 `KeymoteRuntime` |
+| `KeymoteApp` | `KeymoteCore` + `KeymoteMac` + `SwiftUI` + `AppKit` | 菜单栏控制中心（连接/权限/当前层/JSON 导出/复位/退出自动恢复屏蔽）、底部轻角标 + Clickey 风格全屏遮罩键位卡（SayAll 展开式 13 键三手势 + 贝塞尔引线）、内置全屏网格指针工具 `GridPointerController` |
+| `KeymoteCoreTests` | `KeymoteCore` + `Testing`（Swift Testing） | 24 项确定性单测（4 个 Suite）：虚拟时钟状态机、网格指针 `3+2+1` 裁剪与拖拽、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
 
-**核心迭代原则**：v1 只在 `DefaultKeymap.swift` 里写死**配置数据实例**，引擎和驱动绝不硬编码任何具体按键规则。后续接入 JSON/TOML 热重载、配置 GUI、Phase 2 虚拟键盘/工具盘、Phase 3 网格指针或新遥控器硬件时，`KeymoteCore` 零重写。
+**核心迭代原则**：v1 只在 `DefaultKeymap.swift` 里写死**配置数据实例**，引擎和驱动绝不硬编码任何具体按键规则。后续接入 JSON/TOML 热重载、配置 GUI、虚拟键盘/工具盘或新遥控器硬件时，`KeymoteCore` 零重写。
 
 ---
 
@@ -77,3 +77,14 @@
 | `Vol-` | `tap` / `doubleTap` / `hold (.continuous)` | 单击：`Page Down`；双击：`End`；按住（≥ 200ms）：120 Hz 平滑下滚 |
 | `Voice` | `tap` / `hold (.continuous)` | 短按：`左⌃左⇧左⌘`（微信输入法开关语音）；长按：`右⌃右⇧右⌘`（微信输入法按住说话，松手结束） |
 | 其余键 (`Menu`/`TV`) | 空 | 留空，随时在 `DefaultKeymap.swift` 追加 |
+
+---
+
+## 6. 内置网格指针工具 (`ToolID.gridPointer`) 与构建安装
+
+- **裁剪拓扑**：默认 6 层 `2×2` 四叉树（`1/4096` ≈ `23×15 px`），通过 `GridPointerConfig.previewGroups = [3, 2, 1]` 分三组预览：
+  1. 第 1～3 层：`8×8`（三箭头如 `←↑↓`）→ `4×4`（两箭头如 `↑↓`）→ `2×2`（单箭头）
+  2. 第 4～5 层：`4×4`（两箭头如 `→←`）→ `2×2`（单箭头）
+  3. 第 6 层：`2×2`（单箭头），末拍自动执行动作
+- **视觉与接管键位**：与全屏键位卡共用 `OverlayTheme`（Clickey `#000000` 暗遮罩 + 层次线 + 矢量方向箭头 + 中心准星点 + 拖拽虚线预览）；进入/退出对称绑定为 **`OK` 长按（≥ 240ms）**，工具内 `↑↓←→` 0ms 裁剪、`OK` 短按点击、`返回` 撤销、`主页/音±` 切换 5 态点击动作（左/右/双击/仅移动/拖拽）、`菜单` 切外接显示器。
+- **持久化签名与安装**：运行 `./scripts/setup-codesign.sh` 生成本机 10 年期自签证书 `Keymote Local Dev`，随后用 `./scripts/build-app.sh --install --launch` 自动跑单测、release 编译、固定 Designated Requirement 签名并覆盖安装到 `/Applications/Keymote.app`，跨版本重编不掉 TCC 权限。

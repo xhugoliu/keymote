@@ -4,43 +4,65 @@
 
 <p align="center"><a href="#en">English</a></p>
 
-把 **小米蓝牙遥控器 2 Pro (`RC003`)** 改造成面向 macOS 的单手无线输入设备（支持冬天揣口袋盲操）：围绕 **13 键 1KRO 分层状态机**、**屏幕实时视觉提示（无焦点 HUD / 虚拟键盘 / 微工具）**、**App-Aware 自动切层** 与 **第三方语音输入法唤醒**，并预留内置网格指针工具。
+把 **小米蓝牙遥控器 2 Pro (`RC003`)** 改造成面向 macOS 的单手无线输入设备（支持冬天揣口袋盲操）：围绕 **13 键 1KRO 独立层状态机**、**Clickey 风格全屏遮罩（展开式键位图 & 内置网格指针工具）**、**120 Hz 平滑光标与触控板级滚轮**、以及 **第三方语音输入法双态唤醒**。
 
-> 当前阶段：**硬件探底已完成，处于交互脑暴与架构沉淀阶段（尚未开始正式代码实现）**。
+> 当前阶段：**Phase 1 v1 应用与内置网格指针工具已落地（SwiftPM 三层解耦工程 + 24 项 Swift Testing 单测，可安装至 `/Applications/Keymote.app` 直接真机日常使用）**。
 
-## 当前范围与约束
+## v1 已实现能力
+
+- **零拆机原厂直连 + 原生键屏蔽**：基于 macOS `IOHIDDevice + IOHIDManager` 双路去重读取 13 颗原始按键，启动时通过 `hidutil` 仅对 `RC003` 屏蔽原生系统键，退出自动恢复。
+- **独立层 1KRO 引擎 (`KeymoteCore`)**：
+  - 概念清晰分为 **层 (`Layer`)**、**动作 (`Action` / `HoldAction`)** 与 **交互工具 (`Tool`)**；各层完全独立不穿透，单键支持 `tap` / `doubleTap` / `hold(.trigger | .repeat | .continuous)` 与按需零延迟消歧；
+  - 完整支持区分左右的**纯修饰键组合**（原生适配微信输入法 `左⌃左⇧左⌘` 开关语音与 `右⌃右⇧右⌘` 按住说话），蓝牙断连/休眠自动释放防卡键。
+- **Clickey 统一视觉全屏遮罩**：
+  - **全屏键位卡**：长按 `电源键` 呼出当前层 13 键展开三手势图（中置 `RC003` + 左右贝塞尔引线），松手即隐；单击/双击电源键循环切层（预置 `默认 / 层 2 / 层 3`）；
+  - **内置网格指针工具 (`ToolID.gridPointer`)**：`OK` 长按对称进/退，采用 **6 层 `2×2` 四叉树（`1/4096` 精度）+ `3+2+1` 矢量方向箭头组合预览**（`8×8` 三箭头 → `4×4` 两箭头 → `2×2` 单箭头），内置 5 态点击动作（左/右/双击/仅移动/两段式平滑拖拽）与多屏切换。
+- **120 Hz 平滑运动与网页浏览闭环**：十字盘单击方向键 / 长按平滑移光标，`Vol±` 单击翻页 / 双击回顶到底 / 长按 120 Hz 触控板级连续滚轮（带 `CGScrollPhase` 绕开 Mos 等工具劫持、对齐 `p31n` 速度曲线），`返回 / 主页` 覆盖切标签、`Cmd+W` 与原生调度中心。
+
+## 快速构建与安装（仅需 Command Line Tools）
+
+```sh
+# 1. 首次运行：在登录钥匙串生成本地自签证书（"Keymote Local Dev"），避免重编掉权限
+./scripts/setup-codesign.sh
+
+# 2. 运行 24 项单测、release 编译、签名并安装拉起 /Applications/Keymote.app
+./scripts/build-app.sh --install --launch
+
+# 仅跑核心状态机单元测试
+swift test --enable-swift-testing --disable-xctest
+```
+
+> 首次启动后点击菜单栏遥控器图标，按引导为 `/Applications/Keymote.app` 授予「输入监控」和「辅助功能」权限并重启一次即可；后续用同一证书重装不再掉权限。
+
+## 架构与硬件边界
 
 - **技术路线**：采用 **路线 A（零拆机 / 零刷机，macOS 原生宿主端引擎）**，前期仅适配 macOS；暂不考虑硬件 Dongle（路线 B）和拆机刷固件（路线 C）。
-- **已验证硬件边界**：13 键全部原生可读但固件为 **严格 `1KRO`**（见 [实测报告](docs/experiments/2026-12-21-hid-matrix-report.md)），底部 Type-C 为 **纯充电口**；因此交互模型全面转向单拇指 1KRO 友好的模态层、`&osl`/Leader 前缀、App-Aware 自动切层与屏幕视觉提示。
-- **输入分工**：文字以唤醒第三方语音输入法为主，必要时唤出屏幕虚拟键盘（修饰键支持粘滞/锁定/释放）；指针采用**内置纯 Swift 网格指针**（不联动外部 Clickey，低优先级）。
+- **已验证硬件边界**：13 键全部原生可读但固件为 **严格 `1KRO`**（见 [实测报告](docs/experiments/2026-12-21-hid-matrix-report.md)），底部 Type-C 为 **纯充电口**。
 
 ## 文档索引
 
+- [v1 架构与数据结构规范](docs/v1-architecture-spec.md) — SwiftPM 模块边界、独立层与 `Tool` 交互模型、`KeyBehavior` 手势、网格指针配置与默认键位表。
 - [硬件与协议探底档案](docs/hardware-dossier.md) — 设备指纹、主控芯片证据链、外设盘点、86 字节 HID Report Descriptor 拆解、9 个 GATT 服务全景、ATVV 限制与实测清单。
-- [架构路线与交互构想](docs/architecture-and-ideas.md) — 路线取舍、真实使用画像、13 键 1KRO 状态机与 HUD/虚拟键盘/内置指针架构。
+- [架构路线与交互构想](docs/architecture-and-ideas.md) — 路线取舍、真实使用画像、13 键 1KRO 状态机与分阶段演进路线。
 - [脑暴灵感池](docs/brainstorm-ideas.md) — 跨项目借鉴（`Touckey` / `Clickey` / `FilmWM` / `P31n` / `KeyPulse`）与口袋盲操发散点子汇总。
-- [社区项目巡礼与创意拆解](docs/community-references.md) — 除 `SayAll` 外 10+ 款 `RC003` 开源项目（含冷门创意项目）的独特交互与工程思路摘录。
-- [讨论记录（2026-12-21）](docs/notes/2026-12-21-hardware-recon.md) — 初始硬件摸底、1KRO 实测、方向收敛与脑暴纪要；后续有价值的讨论按日期记录在 `docs/notes/` 下。
-- [智能体与开发指南](AGENTS.md) — 当前阶段边界、文档事实层级、不可妥协的硬件/系统约束与探针构建命令。
+- [社区项目巡礼与创意拆解](docs/community-references.md) — 除 `SayAll` 外 10+ 款 `RC003` 开源项目的交互与工程思路摘录。
+- 讨论与里程碑纪要：[2026-12-21 硬件摸底与立项](docs/notes/2026-12-21-hardware-recon.md) · [2026-12-23 v1 工程落地与网格指针](docs/notes/2026-12-23-v1-mvp-and-grid-pointer.md)。
+- [智能体与开发指南](AGENTS.md) — 当前阶段边界、文档事实层级、不可妥协约束与代码地图。
 
-## 工具：可视化 HID 并发与鬼影探针
+## 附带工具：可视化 HID 并发与鬼影探针
 
-用于实测并追溯 `RC003` 的 13 键边沿、多键并发能力与鬼影边界（已完成实机验证，结论归档于 [2026-12-21-hid-matrix-report.md](docs/experiments/2026-12-21-hid-matrix-report.md)）：
+用于实测并追溯 `RC003` 的 13 键边沿、多键并发能力与鬼影边界（结论已归档于 [2026-12-21-hid-matrix-report.md](docs/experiments/2026-12-21-hid-matrix-report.md)）：
 
 ```sh
 ./Tools/HIDProbe/build.sh
 open "dist/Keymote HID Probe.app"
 ```
 
-- 左侧为按真实面板比例绘制的 `RC003` 交互示意图，实时点亮当前按下的键与 HID 槽位（`Slot 0 / 1 / 2`）；
-- 右侧分 4 阶段引导：单键体检 → 精选双键 2KRO + 13×13 实时矩阵热力图（自动跳过原厂蓝牙配对键 `Home + Menu`）→ 三键并发与 L 形鬼影探测 → 一键导出脱敏报告到 `docs/experiments/`；
-- 默认开启「防误触屏蔽原生键」（通过 `hidutil` 仅对 `RC003` 临时屏蔽 Power/音量/回车/TV/F5，退出自动恢复）。
-
 ## 下一步
 
-1. 继续补充与筛选 [脑暴灵感池](docs/brainstorm-ideas.md)，不急于定死方案，先把有价值的交互思路沉淀下来。
-2. 敲定 **Phase 1 口袋盲操 MVP** 的 13 键默认层草图、声明式配置格式（如 TOML）与无焦点 HUD 形态。
-3. （可选，非阻塞）后续写 BLE 模块时顺手补测 `2BED` 插拔充电字节，以及红外/NFC 彩蛋核验。
+1. 继续在日常浏览、切窗与对话场景下打磨第 2 / 第 3 层及 App-Aware 场景层（如联动 `filmwmctl`）。
+2. **Phase 2**：接入外部声明式配置文件热重载（JSON / TOML），并按需落地无焦点 D-Pad 虚拟键盘（支持粘滞/锁定修饰键）与快捷工具盘。
+3. **Phase 3（可选）**：`CoreBluetooth` 电量/充电状态（`2A19` / `2BED`）与 ATVV 无线麦支持。
 
 ## 许可证
 
@@ -54,43 +76,65 @@ open "dist/Keymote HID Probe.app"
 
 <p align="center"><a href="#zh">简体中文</a></p>
 
-Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-handed wireless input device for macOS (designed for eyes-free pocket operation in winter): built around a **13-key 1KRO layered state machine**, **live on-screen visual cues (non-activating HUD / virtual keyboard / micro-tools)**, **app-aware automatic layer switching**, and **third-party voice input triggering**, with a built-in grid pointer planned as a companion tool.
+Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-handed wireless controller for macOS (designed for eyes-free pocket operation): built around a **13-key 1KRO independent-layer state machine**, **Clickey-style full-screen overlays (expanded keymap reference & built-in Grid Pointer tool)**, **120 Hz smooth pointer & trackpad-phase scrolling**, and **dual-mode third-party voice input triggering**.
 
-> Current phase: **Hardware reconnaissance is complete; currently in interaction brainstorming and architecture crystallization (before formal implementation begins)**.
+> Current phase: **Phase 1 v1 app & built-in Grid Pointer tool are live (3-target SwiftPM architecture + 24 Swift Testing unit tests, installable to `/Applications/Keymote.app` for daily use)**.
 
-## Scope & Constraints
+## What's Live in v1
 
-- **Technical approach**: **Path A (zero disassembly / zero reflashing, native macOS host engine)**, targeting macOS first; hardware dongles (Path B) and firmware reflashing (Path C) are out of scope for now.
-- **Verified hardware limits**: All 13 keys are natively readable, but the stock firmware is **strictly `1KRO`** (see [test report](docs/experiments/2026-12-21-hid-matrix-report.md)), and the bottom USB-C port is **charge-only**. Accordingly, the interaction model centers on single-thumb, 1KRO-friendly modal layers, `&osl`/Leader prefixes, app-aware layer switching, and on-screen visual cues.
-- **Input division**: Text entry primarily triggers a third-party voice input method, falling back to an on-screen virtual keyboard when needed (with sticky/locked/released modifiers); pointer control uses a **built-in pure Swift grid pointer** (decoupled from Clickey, lower priority).
+- **Zero-disassembly HID capture + native key shield**: Reads all 13 raw `RC003` keys via deduplicated `IOHIDDevice + IOHIDManager` callbacks while temporarily neutralizing macOS native actions via scoped `hidutil UserKeyMapping` (automatically restored on exit).
+- **Independent-layer 1KRO engine (`KeymoteCore`)**:
+  - Clean separation of **Layers (`Layer`)**, **Actions (`Action` / `HoldAction`)**, and **Interactive Tools (`Tool`)**; layers are strictly independent with zero fallthrough, supporting `tap` / `doubleTap` / `hold(.trigger | .repeat | .continuous)` and lazy zero-penalty disambiguation;
+  - Explicit left/right **modifier-only chords** (`KeyChord`) via `CGEvent` `flagsChanged` + device masks (supporting WeType's `Left ⌃⇧⌘` toggle & `Right ⌃⇧⌘` push-to-talk), with automatic anti-stuck-key cleanup on disconnect or sleep.
+- **Unified Clickey-style full-screen overlays**:
+  - **Full-screen keymap reference**: Hold `Power` to peek a SayAll-inspired 13-key expanded 3-gesture diagram with Bézier leader lines (release to hide); tap/double-tap `Power` to cycle layers (`Base / Layer 2 / Layer 3`);
+  - **Built-in Grid Pointer tool (`ToolID.gridPointer`)**: Symmetric `OK` long-press enter/exit, **6-level `2×2` quadtree (`1/4096` precision) with `3+2+1` vector-arrow combo previews** (`8×8` → `4×4` → `2×2` | `4×4` → `2×2` | `2×2`), 5-mode click cycle (left / right / double-click / move-only / smooth 2-stage drag), and multi-monitor switching.
+- **120 Hz smooth motion & web browsing bindings**: D-pad tap for arrows / hold for smooth pointer gliding; `Vol±` tap for `Page Up`/`Page Down`, double-tap for `Home`/`End`, hold for 120 Hz trackpad-phase pixel scrolling (`CGScrollPhase` bypasses scroll enhancers like Mos and matches a measured `p31n` curve); `Back`/`Home` tab switching, `Cmd+W`, and native Mission Control.
+
+## Quick Build & Install (Command Line Tools Only)
+
+```sh
+# 1. One-time: create a local self-signed Code Signing cert ("Keymote Local Dev") to keep TCC permissions across rebuilds
+./scripts/setup-codesign.sh
+
+# 2. Run 24 unit tests, build release, sign, install to /Applications/Keymote.app, and launch
+./scripts/build-app.sh --install --launch
+
+# Run core state-machine unit tests only
+swift test --enable-swift-testing --disable-xctest
+```
+
+> On first launch, click the menu bar remote icon to grant **Input Monitoring** and **Accessibility** to `/Applications/Keymote.app` and restart once. Subsequent rebuilds signed with the same local certificate preserve permissions.
+
+## Scope & Verified Hardware Constraints
+
+- **Technical approach**: **Path A (zero disassembly / zero reflashing, native macOS host engine)**, targeting macOS first; hardware dongles (Path B) and firmware reflashing (Path C) remain deferred.
+- **Verified hardware limits**: All 13 keys are natively readable, stock firmware (`FW 2671`) is **strictly `1KRO`** (see [test report](docs/experiments/2026-12-21-hid-matrix-report.md)), and the bottom USB-C port is **charge-only**.
 
 ## Documentation Index
 
-- [Hardware & Protocol Dossier](docs/hardware-dossier.md) — Device fingerprint, SoC evidence chain, peripheral inventory, 86-byte HID Report Descriptor breakdown, full overview of 9 GATT services, ATVV limits, and test checklist.
-- [Architecture & Interaction Ideas](docs/architecture-and-ideas.md) — Path trade-offs, real-world usage profiles, 13-key 1KRO state machine, and HUD / virtual keyboard / built-in pointer architecture.
-- [Brainstorm Vault](docs/brainstorm-ideas.md) — Cross-project takeaways (`Touckey` / `Clickey` / `FilmWM` / `P31n` / `KeyPulse`) and pocket eyes-free ideas.
-- [Community References](docs/community-references.md) — Interaction and engineering highlights from 10+ open-source `RC003` projects beyond `SayAll` (including lesser-known creative hacks).
-- [Discussion Notes (2026-12-21)](docs/notes/2026-12-21-hardware-recon.md) — Initial hardware recon, 1KRO testing, direction convergence, and brainstorming notes; future discussions are archived by date under `docs/notes/`.
-- [Agent & Contributor Guide](AGENTS.md) — Current phase gate, documentation truth hierarchy, frozen hardware/macOS constraints, and probe build commands.
+- [v1 Architecture & Data-Model Spec](docs/v1-architecture-spec.md) — SwiftPM module boundaries, independent-layer & `Tool` session model, `KeyBehavior` gestures, Grid Pointer topology, and default keymap.
+- [Hardware & Protocol Dossier](docs/hardware-dossier.md) — Device fingerprint, SoC evidence chain, peripheral inventory, 86-byte HID Report Descriptor breakdown, 9 GATT services, ATVV limits, and test checklist.
+- [Architecture & Interaction Ideas](docs/architecture-and-ideas.md) — Path trade-offs, usage profiles, 13-key 1KRO state machine, and phased roadmap.
+- [Brainstorm Vault](docs/brainstorm-ideas.md) — Cross-project takeaways (`Touckey` / `Clickey` / `FilmWM` / `P31n` / `KeyPulse`) and eyes-free pocket ideas.
+- [Community References](docs/community-references.md) — Interaction and engineering highlights from 10+ open-source `RC003` projects beyond `SayAll`.
+- Chronological notes: [2026-12-21 Hardware Recon](docs/notes/2026-12-21-hardware-recon.md) · [2026-12-23 v1 MVP & Grid Pointer](docs/notes/2026-12-23-v1-mvp-and-grid-pointer.md).
+- [Agent & Contributor Guide](AGENTS.md) — Current phase gate, documentation truth hierarchy, frozen constraints, and code map.
 
-## Tool: Visual HID Concurrency & Ghosting Probe
+## Companion Tool: Visual HID Concurrency & Ghosting Probe
 
-Built to test and trace `RC003` 13-key edges, multi-key concurrency, and ghosting limits on real hardware (verification completed and archived in [2026-12-21-hid-matrix-report.md](docs/experiments/2026-12-21-hid-matrix-report.md)):
+Built to test and trace `RC003` 13-key edges, multi-key concurrency, and ghosting limits on real hardware (results archived in [2026-12-21-hid-matrix-report.md](docs/experiments/2026-12-21-hid-matrix-report.md)):
 
 ```sh
 ./Tools/HIDProbe/build.sh
 open "dist/Keymote HID Probe.app"
 ```
 
-- Left panel renders a true-to-scale interactive `RC003` diagram, highlighting pressed keys and HID slots (`Slot 0 / 1 / 2`) in real time;
-- Right panel walks through 4 stages: single-key health check → curated 2KRO pair tests + live 13×13 matrix heatmap (automatically skipping the stock Bluetooth pairing combo `Home + Menu`) → 3-key concurrency and L-shaped ghosting detection → one-click redacted report export to `docs/experiments/`;
-- Enables native key suppression by default (temporarily remaps Power / Volume / Enter / TV / F5 on `RC003` only via `hidutil`, restoring automatically on exit).
-
 ## Next Steps
 
-1. Keep expanding and pruning the [Brainstorm Vault](docs/brainstorm-ideas.md) to capture strong interaction ideas before locking down the design.
-2. Finalize the **Phase 1 Pocket MVP** 13-key default layer sketch, declarative config format (e.g., TOML), and non-activating HUD form factor.
-3. (Optional, non-blocking) When building the BLE module, verify `2BED` plug/unplug charging byte behavior and check IR/NFC details.
+1. Iterate on Layers 2 & 3 and app-aware layers (including `filmwmctl` window switching) through daily use.
+2. **Phase 2**: External declarative config hot-reload (JSON / TOML), non-activating D-Pad virtual keyboard (sticky/locked modifiers), and quick tool palette.
+3. **Phase 3 (Optional)**: `CoreBluetooth` battery/charging status (`2A19` / `2BED`) and ATVV wireless microphone support.
 
 ## License
 
