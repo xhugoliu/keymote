@@ -1,0 +1,75 @@
+# Keymote v1 架构与数据结构规范
+
+> 状态：**已拍板（2026-12-23）**，作为 Phase 1 SwiftPM 落地的唯一设计基线。  
+> 硬件真值边界遵循 [hardware-dossier.md](hardware-dossier.md) 与 [2026-12-21-hid-matrix-report.md](experiments/2026-12-21-hid-matrix-report.md)（严格 `1KRO`、`VID=0x2717 / PID=0x32B8`、`hidutil` 屏蔽与退出恢复）。
+
+---
+
+## 1. 模块边界（SwiftPM 强制编译期解耦）
+
+| Target | 依赖 | 职责 |
+| --- | --- | --- |
+| `KeymoteCore` | 仅 `Foundation`（**禁止 `AppKit`/`IOKit`/`CoreGraphics`**） | 纯值类型配置模型（`Codable & Sendable`）、RC003 原始报文解析与边沿差分、虚拟时钟驱动的纯状态机 `KeymoteEngine`、v1 硬编码默认键位实例 `DefaultKeymap` |
+| `KeymoteMac` | `KeymoteCore` + `IOKit` + `CoreGraphics` + `AppKit` | 权限检查、`NativeKeyShield`（`hidutil`）、`RC003HIDSource`（`device+manager` 双路回调去重）、前台应用监听、`CGEvent` 键鼠合成（支持左右纯修饰键）、120 Hz 平滑指针/滚轮驱动、运行时总控 `KeymoteRuntime` |
+| `KeymoteApp` | `KeymoteCore` + `KeymoteMac` + `SwiftUI` + `AppKit` | 菜单栏控制中心（连接/权限/当前层/屏蔽开关/退出清理）、极简无焦点 HUD（当前层角标 + `which-key` 13 键对照卡） |
+| `KeymoteCoreTests` | `KeymoteCore` + `Testing`（Swift Testing） | 虚拟时钟确定性状态机单测、`Codable` 往返测试、HID 报文解析与边沿测试（兼容纯 CLT 环境，不依赖完整 Xcode `XCTest`） |
+
+**核心迭代原则**：v1 只在 `DefaultKeymap.swift` 里写死**配置数据实例**，引擎和驱动绝不硬编码任何具体按键规则。后续接入 JSON/TOML 热重载、配置 GUI、Phase 2 虚拟键盘/工具盘、Phase 3 网格指针或新遥控器硬件时，`KeymoteCore` 零重写。
+
+---
+
+## 2. 术语与核心模型
+
+- **物理按键 (`KeyID`)**：开放字符串包装类型（`RawRepresentable, Codable, Hashable, Sendable`），提供 RC003 13 键静态常量（`.power`, `.voice`, `.up`, `.down`, `.left`, `.right`, `.ok`, `.back`, `.home`, `.menu`, `.volUp`, `.volDown`, `.tv`），与底层 HID Usage 彻底解耦。
+- **层 (`Layer`)**：**各层完全独立，不做跨层继承或按键穿透**。每层持有一张 `bindings: [KeyID: KeyBehavior]`，未出现的键与未填写的手势默认均为空（无动作）。
+- **键行为 (`KeyBehavior`)**：描述单颗键在某一层下的 3 种手势绑定：
+  - `tap: Action?` — 单击
+  - `doubleTap: Action?` — 双击
+  - `hold: HoldAction?` — 按住行为（三选一互斥）：
+    - `.trigger(Action)` — 达长按阈值触发一次
+    - `.repeat(Action, fireOnDown:delayMs:intervalMs:)` — 按住周期连发，松手即停
+    - `.continuous(ContinuousAction)` — 按下开始、松手或断连必结束的持续态（如 PTT 按住说话、平滑移动光标、平滑滚轮）
+- **键位组合 (`KeyChord`)**：由 `modifiers: [ModifierKey]`（严格区分左右修饰键 `leftControl/rightControl/...`）与可选 `key: KeyboardKey?` 组成；当 `key == nil` 时表示**纯修饰键组合**（原生支持微信输入法 `左⌃左⇧左⌘` 与 `右⌃右⇧右⌘`）。
+
+---
+
+## 3. 层选择优先级（单层生效）
+
+任意时刻只有 **1 个当前生效层**，按以下优先级直接选中（无键级合并/穿透）：
+
+1. **Overlay 预留拦截口**（Phase 2/3 虚拟键盘、工具盘、网格指针；开启时接管原始边沿事件）
+2. **临时层栈 (`Transient`)**（统一 `&osl` 一次性层与 Leader 多步命令树；犹豫超过 `whichKeyDelayMs` 弹出 13 键卡，触发叶子动作或按未绑定键/超时后自动清栈）
+3. **锁定层 (`Locked Layer`)**（`&to` / `&tog` 手动切入，优先级高于 App 自动层，不被切换窗口打断）
+4. **App 自动层 (`App-Aware`)**（根据前台应用 `bundleID` 自动匹配）
+5. **底座层 (`Base`)**
+
+---
+
+## 4. 按需延迟消歧与防卡键
+
+在 `keyDown` 时锁定当前层解析到的 `KeyBehavior`，按已填手势自动选择最低延迟路径：
+
+1. 仅配 `tap` → `keyDown` 0ms 立即触发。
+2. 仅配 `hold = .continuous` 或 `.repeat(fireOnDown: true)` → `keyDown` 0ms 立即开始持续态/首拍。
+3. 配 `tap` + `hold`（无 `doubleTap`）→ 提前 `keyUp` 立刻触发 `tap`，达 `holdMs` 立刻切入 `hold`。
+4. 配 `doubleTap` → 首次短按 `keyUp` 后开启 `doubleTapWindowMs` 窗口；窗口内再按同键在第二次 `keyDown` 立即触发 `doubleTap`；窗口内按其他键时立即冲刷提交挂起的 `tap` 再响应新键。
+5. **防卡键闭环**：蓝牙断连、系统休眠、应用退出或 `.resetAll` 时，引擎自动发射 `.endContinuous`，驱动层同步释放所有按住的修饰键与运动定时器。
+
+---
+
+## 5. v1 首批硬编码 3 层绑定（`默认 → 层 2 → 层 3`）
+
+- 3 个独立层通过 `Keymap.layerOrder` 排序，共同绑定 `Power` 键：
+  - **单击**：`cycleLayer(step: 1)` 正向循环切层（`默认 → 层 2 → 层 3 → 默认`）
+  - **双击**：`cycleLayer(step: -1)` 逆向循环切层
+  - **长按（≥ 260ms）**：`ContinuousAction.peekWhichKeyCard` 显示当前层 13 键键位卡，松手即隐
+- `层 2`、`层 3` 其余 12 键留空待按场景填充；`Base`（`默认`）层绑定如下：
+
+| 物理键 | 手势 | 动作 |
+| --- | --- | --- |
+| `Power` | `tap` / `doubleTap` / `hold (.continuous)` | 单击下一层 / 双击上一层 / 长按预览 13 键键位卡（松手隐藏） |
+| `↑ / ↓ / ← / →` | `hold (.continuous)` | 120 Hz 平滑变速移动鼠标光标（0ms 响应，轻点微调、按住加速至 `1200 pt/s`） |
+| `OK` | `tap` | 鼠标左键点击（0ms 响应；驱动层自动维护 `clickState`，快速连按即原生双击/三击） |
+| `Vol+ / Vol-` | `hold (.continuous)` | 120 Hz 触控板规范连续像素滚轮（带 `CGScrollPhase` `began/changed/ended` 避免 Mos 等滚轮工具劫持，对齐 `p31n` 实测曲线 `320 → 1100 px/s`） |
+| `Voice` | `tap` / `hold (.continuous)` | 短按：`左⌃左⇧左⌘`（微信输入法开关语音）；长按：`右⌃右⇧右⌘`（微信输入法按住说话，松手结束） |
+| 其余键 (`Back`/`Home`/`Menu`/`TV`) | 空 | 留空，随时在 `DefaultKeymap.swift` 追加 |
