@@ -84,13 +84,29 @@ public struct GridDisplayStep: Equatable, Sendable {
     public let rows: Int
     public let cols: Int
     public let labels: [String]
+    /// Number of lookahead layers combined into this display grid (e.g. 3 -> 8×8 "LUD", 2 -> 4×4 "UD", 1 -> 2×2 "D").
+    public let subGridDepth: Int
+    public let baseRows: Int
+    public let baseCols: Int
     public let layerIndex: Int
     public let totalLayers: Int
 
-    public init(rows: Int, cols: Int, labels: [String], layerIndex: Int, totalLayers: Int) {
+    public init(
+        rows: Int,
+        cols: Int,
+        labels: [String],
+        subGridDepth: Int = 1,
+        baseRows: Int? = nil,
+        baseCols: Int? = nil,
+        layerIndex: Int,
+        totalLayers: Int
+    ) {
         self.rows = rows
         self.cols = cols
         self.labels = labels
+        self.subGridDepth = max(1, subGridDepth)
+        self.baseRows = baseRows ?? rows
+        self.baseCols = baseCols ?? cols
         self.layerIndex = layerIndex
         self.totalLayers = totalLayers
     }
@@ -98,6 +114,9 @@ public struct GridDisplayStep: Equatable, Sendable {
 
 public struct GridPointerConfig: Codable, Equatable, Sendable {
     public var layers: [GridLayerSpec]
+    /// Leading single-step layers (`0 ..< comboPreviewLayers`) are previewed together
+    /// as one multi-character combo grid (e.g. 3 layers -> 8×8 `LUD`, then 4×4 `UD`, then 2×2 `D`).
+    public var comboPreviewLayers: Int
     public var actionCycle: [GridClickAction]
     public var showGrid: Bool
     public var showDiagonals: Bool
@@ -111,6 +130,7 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
 
     public init(
         layers: [GridLayerSpec],
+        comboPreviewLayers: Int = 0,
         actionCycle: [GridClickAction] = [.left, .right, .doubleLeft, .moveOnly, .drag],
         showGrid: Bool = true,
         showDiagonals: Bool = true,
@@ -123,6 +143,7 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
         nextMonitorKey: KeyID = .menu
     ) {
         self.layers = layers
+        self.comboPreviewLayers = max(0, comboPreviewLayers)
         self.actionCycle = actionCycle.isEmpty ? [.left] : actionCycle
         self.showGrid = showGrid
         self.showDiagonals = showDiagonals
@@ -135,9 +156,10 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
         self.nextMonitorKey = nextMonitorKey
     }
 
-    /// Default RC003 single-thumb D-pad `2×2` quadtree (`U / R / L / D`), 5 levels (`1/1024` precision):
-    /// - Top-Left: `U` (`.up`), Top-Right: `R` (`.right`), Bottom-Left: `L` (`.left`), Bottom-Right: `D` (`.down`).
-    /// - Every tap cuts area to 1/4 while preserving exact display aspect ratio; `OK` clicks anytime.
+    /// Default RC003 single-thumb D-pad `2×2` quadtree (`U / R / L / D`), 6 levels (`1/4096` precision):
+    /// - First 3 layers (`0, 1, 2`) render as combo-preview grids: `8×8` (`LUD`) -> `4×4` (`UD`) -> `2×2` (`D`).
+    /// - Last 3 layers (`3, 4, 5`) render step-by-step `2×2` (`U / R / L / D`) down to ~23×15 px.
+    /// - `OK` clicks the center crosshair immediately at any layer.
     public static func rc003Default() -> GridPointerConfig {
         let quadStage = GridStageSpec(
             rows: 2,
@@ -146,7 +168,8 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
             labels: ["U", "R", "L", "D"]
         )
         return GridPointerConfig(
-            layers: Array(repeating: .single(quadStage), count: 5)
+            layers: Array(repeating: .single(quadStage), count: 6),
+            comboPreviewLayers: 3
         )
     }
 }
@@ -220,10 +243,26 @@ public struct GridPointerEngine: Equatable, Sendable {
         guard !isDone, layerIndex < config.layers.count else { return nil }
         switch config.layers[layerIndex] {
         case .single(let spec):
+            let previewLimit = min(config.comboPreviewLayers, config.layers.count)
+            if layerIndex < previewLimit {
+                var depth = 0
+                var stages: [GridStageSpec] = []
+                for idx in layerIndex..<previewLimit {
+                    guard case .single(let s) = config.layers[idx] else { break }
+                    stages.append(s)
+                    depth += 1
+                }
+                if depth > 1 {
+                    return expandMultiLayerPreview(stages: stages, startLayerIndex: layerIndex)
+                }
+            }
             return GridDisplayStep(
                 rows: spec.rows,
                 cols: spec.cols,
                 labels: spec.labels,
+                subGridDepth: 1,
+                baseRows: spec.rows,
+                baseCols: spec.cols,
                 layerIndex: layerIndex,
                 totalLayers: config.layers.count
             )
@@ -239,6 +278,9 @@ public struct GridPointerEngine: Equatable, Sendable {
                     rows: stage1.labels.count,
                     cols: stage0.labels.count,
                     labels: labels,
+                    subGridDepth: 1,
+                    baseRows: stage1.labels.count,
+                    baseCols: stage0.labels.count,
                     layerIndex: layerIndex,
                     totalLayers: config.layers.count
                 )
@@ -247,11 +289,64 @@ public struct GridPointerEngine: Equatable, Sendable {
                     rows: stage1.rows,
                     cols: stage1.cols,
                     labels: stage1.labels,
+                    subGridDepth: 1,
+                    baseRows: stage1.rows,
+                    baseCols: stage1.cols,
                     layerIndex: layerIndex,
                     totalLayers: config.layers.count
                 )
             }
         }
+    }
+
+    private func expandMultiLayerPreview(stages: [GridStageSpec], startLayerIndex: Int) -> GridDisplayStep {
+        var cells: [(row: Int, col: Int, label: String)] = [(0, 0, "")]
+        var totalRows = 1
+        var totalCols = 1
+
+        for spec in stages {
+            let sr = max(1, spec.rows)
+            let sc = max(1, spec.cols)
+            var nextCells: [(row: Int, col: Int, label: String)] = []
+            nextCells.reserveCapacity(cells.count * sr * sc)
+
+            for cell in cells {
+                for r in 0..<sr {
+                    for c in 0..<sc {
+                        let idx = r * sc + c
+                        let piece = idx < spec.labels.count ? spec.labels[idx] : ""
+                        nextCells.append((
+                            row: cell.row * sr + r,
+                            col: cell.col * sc + c,
+                            label: cell.label + piece
+                        ))
+                    }
+                }
+            }
+            cells = nextCells
+            totalRows *= sr
+            totalCols *= sc
+        }
+
+        var ordered = Array(repeating: "", count: totalRows * totalCols)
+        for cell in cells {
+            let flat = cell.row * totalCols + cell.col
+            if flat >= 0 && flat < ordered.count {
+                ordered[flat] = cell.label
+            }
+        }
+
+        let first = stages[0]
+        return GridDisplayStep(
+            rows: totalRows,
+            cols: totalCols,
+            labels: ordered,
+            subGridDepth: stages.count,
+            baseRows: first.rows,
+            baseCols: first.cols,
+            layerIndex: startLayerIndex,
+            totalLayers: config.layers.count
+        )
     }
 
     public mutating func switchToMonitor(index: Int, region newBaseRegion: GridRegion) {

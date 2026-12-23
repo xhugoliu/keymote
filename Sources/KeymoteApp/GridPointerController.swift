@@ -267,25 +267,70 @@ private struct GridPointerOverlayView: View {
                     context.fill(Path(regionRect), with: .color(Color.white.opacity(0.04)))
                 }
 
-                // Grid lines (Clickey 1px white)
+                // Hierarchical grid lines (stronger major quadrant lines on multi-level combo preview)
                 if viewModel.showGrid {
-                    var gridPath = Path()
-                    gridPath.addRect(regionRect)
-                    for col in 1..<cols {
-                        let x = rx + CGFloat(col) * cellW
-                        gridPath.move(to: CGPoint(x: x, y: ry))
-                        gridPath.addLine(to: CGPoint(x: x, y: ry + rh))
+                    if step.subGridDepth > 1 {
+                        // Draw fine -> mid -> major lines for instant visual hierarchy
+                        var finePath = Path()
+                        var midPath = Path()
+                        var majorPath = Path()
+                        majorPath.addRect(regionRect)
+
+                        let majorColStep = max(1, cols / max(1, step.baseCols))
+                        let majorRowStep = max(1, rows / max(1, step.baseRows))
+                        let midColStep = max(1, majorColStep / max(1, step.baseCols))
+                        let midRowStep = max(1, majorRowStep / max(1, step.baseRows))
+
+                        for col in 1..<cols {
+                            let x = rx + CGFloat(col) * cellW
+                            let p1 = CGPoint(x: x, y: ry)
+                            let p2 = CGPoint(x: x, y: ry + rh)
+                            if col % majorColStep == 0 {
+                                majorPath.move(to: p1); majorPath.addLine(to: p2)
+                            } else if step.subGridDepth >= 3 && col % midColStep == 0 {
+                                midPath.move(to: p1); midPath.addLine(to: p2)
+                            } else {
+                                finePath.move(to: p1); finePath.addLine(to: p2)
+                            }
+                        }
+                        for row in 1..<rows {
+                            let y = ry + CGFloat(row) * cellH
+                            let p1 = CGPoint(x: rx, y: y)
+                            let p2 = CGPoint(x: rx + rw, y: y)
+                            if row % majorRowStep == 0 {
+                                majorPath.move(to: p1); majorPath.addLine(to: p2)
+                            } else if step.subGridDepth >= 3 && row % midRowStep == 0 {
+                                midPath.move(to: p1); midPath.addLine(to: p2)
+                            } else {
+                                finePath.move(to: p1); finePath.addLine(to: p2)
+                            }
+                        }
+
+                        let fineOpacity = step.subGridDepth >= 3 ? 0.24 : 0.42
+                        context.stroke(finePath, with: .color(Color.white.opacity(fineOpacity)), lineWidth: 0.75)
+                        if step.subGridDepth >= 3 {
+                            context.stroke(midPath, with: .color(Color.white.opacity(0.46)), lineWidth: 0.9)
+                        }
+                        context.stroke(majorPath, with: .color(Color.white.opacity(0.92)), lineWidth: 1.2)
+                    } else {
+                        var gridPath = Path()
+                        gridPath.addRect(regionRect)
+                        for col in 1..<cols {
+                            let x = rx + CGFloat(col) * cellW
+                            gridPath.move(to: CGPoint(x: x, y: ry))
+                            gridPath.addLine(to: CGPoint(x: x, y: ry + rh))
+                        }
+                        for row in 1..<rows {
+                            let y = ry + CGFloat(row) * cellH
+                            gridPath.move(to: CGPoint(x: rx, y: y))
+                            gridPath.addLine(to: CGPoint(x: rx + rw, y: y))
+                        }
+                        context.stroke(gridPath, with: .color(Color.white.opacity(0.90)), lineWidth: 1.0)
                     }
-                    for row in 1..<rows {
-                        let y = ry + CGFloat(row) * cellH
-                        gridPath.move(to: CGPoint(x: rx, y: y))
-                        gridPath.addLine(to: CGPoint(x: rx + rw, y: y))
-                    }
-                    context.stroke(gridPath, with: .color(Color.white.opacity(0.90)), lineWidth: 1.0)
                 }
 
-                // Subtle diagonals (Clickey showDiagonals)
-                if viewModel.showDiagonals {
+                // Subtle diagonals on single-step layers so 8×8 / 4×4 combo grids stay crisp and uncluttered
+                if viewModel.showDiagonals && step.subGridDepth == 1 {
                     var diagPath = Path()
                     diagPath.move(to: CGPoint(x: rx, y: ry))
                     diagPath.addLine(to: CGPoint(x: rx + rw, y: ry + rh))
@@ -319,10 +364,12 @@ private struct GridPointerOverlayView: View {
                     context.stroke(dot, with: .color(Color.black.opacity(0.60)), lineWidth: 1.2)
                 }
 
-                // Adaptive bold white U / R / L / D cell labels with Clickey dark shadow
-                let minDim = min(cellW, cellH)
-                let fontSize = min(38, max(11, minDim * 0.24))
-                let font = Font.system(size: fontSize, weight: .semibold, design: .rounded)
+                // Adaptive bold white cell labels (fits 3-char "LUD", 2-char "UD", or 1-char "D" cleanly)
+                let charLen = max(1, step.labels.first?.count ?? 1)
+                let widthBound = cellW / max(1.6, CGFloat(charLen) * 0.82)
+                let heightBound = cellH * (charLen > 1 ? 0.30 : 0.28)
+                let fontSize = min(36, max(10, min(widthBound, heightBound)))
+                let font = Font.system(size: fontSize, weight: .semibold, design: charLen > 1 ? .monospaced : .rounded)
 
                 for (index, label) in step.labels.enumerated() {
                     let row = index / cols
@@ -369,7 +416,7 @@ private struct GridPointerOverlayView: View {
 
     private var bottomLegend: some View {
         let stepNum = (viewModel.displayStep?.layerIndex ?? 0) + 1
-        let totalSteps = viewModel.displayStep?.totalLayers ?? 5
+        let totalSteps = viewModel.displayStep?.totalLayers ?? 6
         let actionText = viewModel.clickAction.displayLabel(dragStartPicked: viewModel.dragStartPoint != nil)
 
         return HStack(spacing: 12) {

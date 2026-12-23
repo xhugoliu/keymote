@@ -7,7 +7,13 @@ struct KeymoteEngineTests {
 
     @Test("纯单击键在 keyDown 0ms 立即触发，松手不重复")
     func pureTapFiresImmediatelyOnKeyDown() {
-        var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+        let keymap = Keymap(
+            baseLayerID: .base,
+            layers: [
+                .base: Layer(id: .base, name: "默认", bindings: [.ok: KeyBehavior(tap: .mouseClick(.left))]),
+            ]
+        )
+        var engine = KeymoteEngine(keymap: keymap)
 
         let downOut = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(100))))
         #expect(downOut.effects == [.performAction(.mouseClick(.left))])
@@ -16,6 +22,26 @@ struct KeymoteEngineTests {
         let upOut = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(150))))
         #expect(upOut.effects.isEmpty)
         #expect(upOut.hud.pressedKey == nil)
+    }
+
+    @Test("默认层 OK 短按发左键、长按打开网格指针并吞掉松手")
+    func defaultOKTapClicksAndHoldOpensGridPointer() {
+        var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+
+        // Short tap -> left click on up
+        let tapDown = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(100))))
+        #expect(tapDown.effects == [.scheduleTimer(.hold, fireAtNs: ms(340))])
+        let tapUp = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(180))))
+        #expect(tapUp.effects == [.cancelTimer(.hold), .performAction(.mouseClick(.left))])
+
+        // Hold >= 240ms -> opens Grid Pointer, and releasing OK does NOT leak into the tool
+        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(400))))
+        let holdOut = engine.handle(.timerFired(.hold, atNs: ms(640)))
+        #expect(holdOut.effects == [.openTool(.gridPointer)])
+        #expect(holdOut.hud.activeToolID == .gridPointer)
+
+        let holdUp = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(800))))
+        #expect(holdUp.effects.isEmpty)
     }
 
     @Test("纯持续按住键（方向键指针/音量滚轮）0ms 启动、松手必停")

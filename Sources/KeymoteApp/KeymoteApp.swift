@@ -60,14 +60,18 @@ enum KeymoteSelfTest {
             return 1
         }
 
-        // 2. Core engine smoke test (D-pad continuous pointer, OK left click, Voice tap/hold WeType)
+        // 2. Core engine smoke test (OK tap left-click / hold Grid Pointer, D-pad continuous pointer)
         var engine = KeymoteEngine(keymap: keymap)
-        let okOut = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: 10_000_000)))
-        guard okOut.effects == [.performAction(.mouseClick(.left))] else {
+        let okDown = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: 10_000_000)))
+        guard okDown.effects == [.scheduleTimer(.hold, fireAtNs: 250_000_000)] else {
+            fputs("Self-test failed: OK down schedule mismatch\n", stderr)
+            return 1
+        }
+        let okUp = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: 60_000_000)))
+        guard okUp.effects == [.cancelTimer(.hold), .performAction(.mouseClick(.left))] else {
             fputs("Self-test failed: OK tap mismatch\n", stderr)
             return 1
         }
-        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: 40_000_000)))
 
         let upOut = engine.handle(.keyEdge(.init(key: .up, kind: .down, timestampNs: 100_000_000)))
         guard upOut.effects == [.beginContinuous(.movePointer(.up))] else {
@@ -88,15 +92,19 @@ enum KeymoteSelfTest {
             return 1
         }
 
-        // 4. Verify GridPointerEngine 5-level 2x2 quadtree crop + auto-click
+        // 4. Verify GridPointerEngine 6-level quadtree (3-layer combo preview + 3-layer step)
         var grid = GridPointerEngine(initialRegion: GridRegion(x: 0, y: 0, width: 1600, height: 1000))
-        _ = grid.handleKeyDown(.right)
+        guard grid.currentDisplayStep?.rows == 8, grid.currentDisplayStep?.cols == 8 else {
+            fputs("Self-test failed: GridPointerEngine 8x8 combo preview mismatch\n", stderr)
+            return 1
+        }
         _ = grid.handleKeyDown(.left)
         _ = grid.handleKeyDown(.up)
         _ = grid.handleKeyDown(.down)
-        guard case .execute(let pt, .left, nil) = grid.handleKeyDown(.up),
-              pt == GridPoint(x: 925, y: 328) else {
-            fputs("Self-test failed: GridPointerEngine 5-level crop mismatch\n", stderr)
+        _ = grid.handleKeyDown(.right)
+        _ = grid.handleKeyDown(.left)
+        guard case .execute(_, .left, nil) = grid.handleKeyDown(.up) else {
+            fputs("Self-test failed: GridPointerEngine 6-level leaf execute mismatch\n", stderr)
             return 1
         }
 

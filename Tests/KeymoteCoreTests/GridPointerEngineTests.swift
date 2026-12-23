@@ -5,29 +5,54 @@ import Testing
 struct GridPointerEngineTests {
     private let screen = GridRegion(x: 0, y: 0, width: 1600, height: 1000)
 
-    @Test("默认 5 层 2×2 四叉树（U/R/L/D）裁剪坐标与末层自动点击")
-    func fiveLevelQuadtreeCropsAndAutoClicks() {
+    @Test("默认 6 层四叉树：前三层组合预览（8×8 LUD → 4×4 UD → 2×2 D），后三层逐层至 1/4096 自动点击")
+    func sixLevelQuadtreeWithThreeLayerComboPreview() {
         var engine = GridPointerEngine(initialRegion: screen)
 
-        // Step 1: R (top-right -> x: 800..1600, y: 0..500)
-        #expect(engine.handleKeyDown(.right) == .updated(showActionHint: false))
-        #expect(engine.region == GridRegion(x: 800, y: 0, width: 800, height: 500))
+        // Layer 0: 8×8 combo preview (64 cells, 3-char labels)
+        let step0 = engine.currentDisplayStep
+        #expect(step0?.rows == 8)
+        #expect(step0?.cols == 8)
+        #expect(step0?.subGridDepth == 3)
+        #expect(step0?.labels.count == 64)
+        // Verify "LUD" lands at exact row=5, col=1 (L: rows 4..7 cols 0..3 -> U: rows 4..5 cols 0..1 -> D: row 5 col 1)
+        #expect(step0?.labels[5 * 8 + 1] == "LUD")
 
-        // Step 2: L (bottom-left -> x: 800..1200, y: 250..500)
+        // Tap 1: L -> Layer 1 shows 4×4 combo preview (16 cells, 2-char labels)
         #expect(engine.handleKeyDown(.left) == .updated(showActionHint: false))
-        #expect(engine.region == GridRegion(x: 800, y: 250, width: 400, height: 250))
+        #expect(engine.region == GridRegion(x: 0, y: 500, width: 800, height: 500))
+        let step1 = engine.currentDisplayStep
+        #expect(step1?.rows == 4)
+        #expect(step1?.cols == 4)
+        #expect(step1?.subGridDepth == 2)
+        #expect(step1?.labels[1 * 4 + 1] == "UD")
 
-        // Step 3: U (top-left -> x: 800..1000, y: 250..375)
+        // Tap 2: U -> Layer 2 shows 2×2 (4 cells, 1-char labels)
         #expect(engine.handleKeyDown(.up) == .updated(showActionHint: false))
-        #expect(engine.region == GridRegion(x: 800, y: 250, width: 200, height: 125))
+        #expect(engine.region == GridRegion(x: 0, y: 500, width: 400, height: 250))
+        let step2 = engine.currentDisplayStep
+        #expect(step2?.rows == 2)
+        #expect(step2?.cols == 2)
+        #expect(step2?.subGridDepth == 1)
+        #expect(step2?.labels == ["U", "R", "L", "D"])
 
-        // Step 4: D (bottom-right -> x: 900..1000, y: 312.5..375)
+        // Tap 3: D -> enters exact cell (row 5, col 1 of 8×8: x 200..400, y 625..750); Layer 3 is single 2×2
         #expect(engine.handleKeyDown(.down) == .updated(showActionHint: false))
-        #expect(engine.region == GridRegion(x: 900, y: 312.5, width: 100, height: 62.5))
+        #expect(engine.region == GridRegion(x: 200, y: 625, width: 200, height: 125))
+        #expect(engine.currentDisplayStep?.rows == 2)
+        #expect(engine.currentDisplayStep?.subGridDepth == 1)
 
-        // Step 5 (leaf): U (top-left -> x: 900..950, y: 312.5..343.75 -> center (925, 328))
+        // Tap 4: R -> x 300..400, y 625..687.5
+        #expect(engine.handleKeyDown(.right) == .updated(showActionHint: false))
+        #expect(engine.region == GridRegion(x: 300, y: 625, width: 100, height: 62.5))
+
+        // Tap 5: L -> x 300..350, y 656.25..687.5
+        #expect(engine.handleKeyDown(.left) == .updated(showActionHint: false))
+        #expect(engine.region == GridRegion(x: 300, y: 656.25, width: 50, height: 31.25))
+
+        // Tap 6 (leaf): U -> x 300..325, y 656.25..671.875 (1/4096) -> center (313, 664)
         let leaf = engine.handleKeyDown(.up)
-        #expect(leaf == .execute(point: GridPoint(x: 925, y: 328), action: .left, dragStart: nil))
+        #expect(leaf == .execute(point: GridPoint(x: 313, y: 664), action: .left, dragStart: nil))
         #expect(engine.isDone)
     }
 
