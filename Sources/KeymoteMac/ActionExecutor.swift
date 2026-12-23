@@ -2,19 +2,20 @@ import AppKit
 import Foundation
 import KeymoteCore
 
-/// Extension hook reserved for Phase 2/3 interactive overlays (OSK, tool palette, grid pointer).
-public protocol OverlayRouter: AnyObject, Sendable {
-    func openOverlay(id: String)
-    func closeOverlay(id: String)
-    func handleOverlayKeyEdge(overlayID: String, edge: PhysicalKeyEdge)
+/// Protocol for built-in interactive tools (Grid Pointer, future OSK / Tool Palette)
+/// that temporarily take over physical remote keys while active.
+public protocol ToolRouter: AnyObject, Sendable {
+    func openTool(id: ToolID)
+    func closeTool(id: ToolID)
+    func handleToolKeyEdge(toolID: ToolID, edge: PhysicalKeyEdge)
 }
 
 /// Executes non-timer `EngineEffect` outputs against macOS input & workspace APIs.
 public final class ActionExecutor: @unchecked Sendable {
-    private let synthesizer: CGEventKeySynthesizer
+    public let synthesizer: CGEventKeySynthesizer
     private let motionDriver: ContinuousMotionDriver
     private let commandQueue = DispatchQueue(label: "keymote.command.runner", qos: .userInitiated)
-    public weak var overlayRouter: OverlayRouter?
+    public weak var toolRouter: ToolRouter?
 
     public init(
         synthesizer: CGEventKeySynthesizer = CGEventKeySynthesizer(),
@@ -51,14 +52,14 @@ public final class ActionExecutor: @unchecked Sendable {
                 break
             }
 
-        case .openOverlay(let id):
-            overlayRouter?.openOverlay(id: id)
+        case .openTool(let id):
+            toolRouter?.openTool(id: id)
 
-        case .closeOverlay(let id):
-            overlayRouter?.closeOverlay(id: id)
+        case .closeTool(let id):
+            toolRouter?.closeTool(id: id)
 
-        case .forwardToOverlay(let overlayID, let edge):
-            overlayRouter?.handleOverlayKeyEdge(overlayID: overlayID, edge: edge)
+        case .forwardToTool(let toolID, let edge):
+            toolRouter?.handleToolKeyEdge(toolID: toolID, edge: edge)
 
         case .scheduleTimer, .cancelTimer:
             break
@@ -96,7 +97,7 @@ public final class ActionExecutor: @unchecked Sendable {
                 }
             }
 
-        case .setLayer, .toggleLayer, .cycleLayer, .clearLockedLayer, .pushTransient, .popTransient, .resetAll, .openOverlay:
+        case .setLayer, .toggleLayer, .cycleLayer, .clearLockedLayer, .pushTransient, .popTransient, .resetAll, .openTool:
             break
         }
     }

@@ -9,6 +9,7 @@ final class KeymoteAppDelegate: NSObject, NSApplicationDelegate {
     private let viewModel = AppViewModel()
     private var statusBarController: StatusBarController?
     private var hudController: HUDWindowController?
+    private var gridPointerController: GridPointerController?
     private var signalSources: [DispatchSourceSignal] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -16,6 +17,9 @@ final class KeymoteAppDelegate: NSObject, NSApplicationDelegate {
 
         statusBarController = StatusBarController(viewModel: viewModel)
         hudController = HUDWindowController(viewModel: viewModel)
+        let gridTool = GridPointerController(runtime: viewModel.runtime)
+        gridPointerController = gridTool
+        viewModel.runtime.setToolRouter(gridTool)
         installSignalHandlers()
 
         viewModel.start()
@@ -81,6 +85,18 @@ enum KeymoteSelfTest {
         let rightFlags = CGEventKeySynthesizer.cgEventFlags(for: DefaultKeymap.weTypePushToTalkChord.modifiers)
         guard leftFlags.rawValue != rightFlags.rawValue else {
             fputs("Self-test failed: Left/Right WeType modifier masks must differ\n", stderr)
+            return 1
+        }
+
+        // 4. Verify GridPointerEngine 5-level 2x2 quadtree crop + auto-click
+        var grid = GridPointerEngine(initialRegion: GridRegion(x: 0, y: 0, width: 1600, height: 1000))
+        _ = grid.handleKeyDown(.right)
+        _ = grid.handleKeyDown(.left)
+        _ = grid.handleKeyDown(.up)
+        _ = grid.handleKeyDown(.down)
+        guard case .execute(let pt, .left, nil) = grid.handleKeyDown(.up),
+              pt == GridPoint(x: 925, y: 328) else {
+            fputs("Self-test failed: GridPointerEngine 5-level crop mismatch\n", stderr)
             return 1
         }
 

@@ -27,7 +27,7 @@ public struct KeymoteEngine: Sendable {
     public private(set) var keymap: Keymap
     public private(set) var frontmostBundleID: String?
     public private(set) var lockedLayerID: LayerID?
-    public private(set) var activeOverlayID: String?
+    public private(set) var activeToolID: ToolID?
 
     private var transientStack: [TransientFrame] = []
     private var pressState: PressState = .idle
@@ -81,10 +81,10 @@ public struct KeymoteEngine: Sendable {
                 lockedLayerID = nil
             }
 
-        case .closeOverlay:
-            if let overlayID = activeOverlayID {
-                activeOverlayID = nil
-                effects.append(.closeOverlay(overlayID))
+        case .closeTool:
+            if let toolID = activeToolID {
+                activeToolID = nil
+                effects.append(.closeTool(toolID))
             }
 
         case .resetAll:
@@ -97,8 +97,8 @@ public struct KeymoteEngine: Sendable {
     // MARK: - Key Down / Up
 
     private mutating func handleKeyDown(_ edge: PhysicalKeyEdge, effects: inout [EngineEffect]) {
-        if let overlayID = activeOverlayID {
-            effects.append(.forwardToOverlay(overlayID: overlayID, edge: edge))
+        if let toolID = activeToolID {
+            effects.append(.forwardToTool(toolID: toolID, edge: edge))
             return
         }
 
@@ -178,8 +178,14 @@ public struct KeymoteEngine: Sendable {
     }
 
     private mutating func handleKeyUp(_ edge: PhysicalKeyEdge, effects: inout [EngineEffect]) {
-        if let overlayID = activeOverlayID {
-            effects.append(.forwardToOverlay(overlayID: overlayID, edge: edge))
+        if let toolID = activeToolID {
+            // If this keyUp is the release of the key that just opened the tool, swallow it cleanly
+            // instead of forwarding a stray release into the newly opened tool.
+            if case .holdingConsumed(let k) = pressState, k == edge.key {
+                pressState = .idle
+                return
+            }
+            effects.append(.forwardToTool(toolID: toolID, edge: edge))
             return
         }
 
@@ -347,13 +353,13 @@ public struct KeymoteEngine: Sendable {
             clearTransientStack(effects: &effects)
             lockedLayerID = nil
 
-        case .openOverlay(let overlayID):
+        case .openTool(let toolID):
             clearTransientStack(effects: &effects)
-            if let existing = activeOverlayID, existing != overlayID {
-                effects.append(.closeOverlay(existing))
+            if let existing = activeToolID, existing != toolID {
+                effects.append(.closeTool(existing))
             }
-            activeOverlayID = overlayID
-            effects.append(.openOverlay(overlayID))
+            activeToolID = toolID
+            effects.append(.openTool(toolID))
 
         case .keyChord, .mouseClick, .scrollStep, .systemMedia, .runCommand, .activateApp:
             if !transientStack.isEmpty {
@@ -367,9 +373,9 @@ public struct KeymoteEngine: Sendable {
         cleanupActivePressAndPending(effects: &effects)
         clearTransientStack(effects: &effects)
         lockedLayerID = nil
-        if let overlayID = activeOverlayID {
-            activeOverlayID = nil
-            effects.append(.closeOverlay(overlayID))
+        if let toolID = activeToolID {
+            activeToolID = nil
+            effects.append(.closeTool(toolID))
         }
     }
 
@@ -486,7 +492,7 @@ public struct KeymoteEngine: Sendable {
             activeLayerName: layer.name,
             activeLayerAccentHex: layer.accentHex,
             source: source,
-            activeOverlayID: activeOverlayID,
+            activeToolID: activeToolID,
             showWhichKeyCard: (transientStack.last?.whichKeyVisible ?? false) || isPeekingCard,
             pressedKey: pressedKey,
             activeContinuousLabel: activeContinuousLabel,

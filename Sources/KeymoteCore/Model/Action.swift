@@ -258,8 +258,8 @@ public enum Action: Codable, Equatable, Hashable, Sendable {
     case runCommand(CommandSpec)
     case activateApp(bundleID: String)
 
-    // Phase 2/3 extension hook (virtual keyboard, tool palette, grid pointer)
-    case openOverlay(String)
+    // Built-in interactive tools (temporarily take over remote keys until completed or dismissed)
+    case openTool(ToolID)
 
     public var defaultHUDLabel: String {
         switch self {
@@ -276,7 +276,7 @@ public enum Action: Codable, Equatable, Hashable, Sendable {
         case .systemMedia(let media): return media.displayLabel
         case .runCommand(let spec): return spec.label ?? URL(fileURLWithPath: spec.executable).lastPathComponent
         case .activateApp(let bundleID): return bundleID.split(separator: ".").last.map(String.init) ?? bundleID
-        case .openOverlay(let id): return "工具:\(id)"
+        case .openTool(let id): return id.displayName
         }
     }
 }

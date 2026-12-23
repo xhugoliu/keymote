@@ -51,6 +51,31 @@ public struct LayerID: RawRepresentable, Codable, Hashable, Sendable, CustomStri
     public static let layer3 = LayerID("layer3")
 }
 
+/// Interactive tool identifier for built-in full-screen / floating tools that temporarily
+/// take over physical remote keys while active (e.g. Grid Pointer, future OSK / Palette).
+public struct ToolID: RawRepresentable, Codable, Hashable, Sendable, CustomStringConvertible {
+    public let rawValue: String
+
+    public init(rawValue: String) {
+        self.rawValue = rawValue
+    }
+
+    public init(_ rawValue: String) {
+        self.rawValue = rawValue
+    }
+
+    public var description: String { rawValue }
+
+    public static let gridPointer = ToolID("gridPointer")
+
+    public var displayName: String {
+        switch self {
+        case .gridPointer: return "网格指针"
+        default: return rawValue
+        }
+    }
+}
+
 /// Static hardware metadata for Xiaomi Bluetooth Remote 2 Pro (`RC003`, VID 0x2717 / PID 0x32B8).
 public struct RC003KeyDescriptor: Equatable, Hashable, Sendable {
     public let key: KeyID

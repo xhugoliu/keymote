@@ -58,6 +58,12 @@ public enum DefaultKeymap {
                     hudLabel: "左键"
                 ),
 
+                // Home: open built-in Grid Pointer tool (temporarily takes over remote keys)
+                .home: KeyBehavior(
+                    tap: .openTool(.gridPointer),
+                    hudLabel: "网格指针"
+                ),
+
                 // Volume rocker: 0ms continuous smooth scroll
                 .volUp: KeyBehavior(
                     hold: .continuous(.smoothScroll(.up)),

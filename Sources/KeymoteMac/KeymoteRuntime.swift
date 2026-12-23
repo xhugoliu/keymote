@@ -196,6 +196,21 @@ public final class KeymoteRuntime: @unchecked Sendable {
         }
     }
 
+    public func setToolRouter(_ router: ToolRouter?) {
+        executor.toolRouter = router
+    }
+
+    public func closeActiveTool() {
+        engineQueue.async { [weak self] in
+            guard let self else { return }
+            self.processLocked(.closeTool(atNs: MonotonicClock.nowNanoseconds()))
+        }
+    }
+
+    public func performGridAction(at point: CGPoint, action: GridClickAction, dragStart: CGPoint? = nil) {
+        executor.synthesizer.performGridAction(at: point, action: action, dragStart: dragStart)
+    }
+
     // MARK: - Internal Engine Dispatch (always on `engineQueue`)
 
     private func processLocked(_ input: EngineInput) {

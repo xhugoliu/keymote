@@ -79,6 +79,13 @@ final class HUDWindowController {
     }
 
     private func updatePanels(snapshot: RuntimeStateSnapshot) {
+        // When an interactive Tool (e.g., Grid Pointer) has taken over the screen, keep HUD quiet.
+        if snapshot.hud.activeToolID != nil {
+            pillPanel.orderOut(nil)
+            overlayPanel.orderOut(nil)
+            return
+        }
+
         let screen = activeMouseScreen()
 
         if snapshot.hud.showWhichKeyCard {

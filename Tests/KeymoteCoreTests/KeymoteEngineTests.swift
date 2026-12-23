@@ -276,31 +276,35 @@ struct KeymoteEngineTests {
         #expect(disconnect.hud.activeContinuousLabel == nil)
     }
 
-    @Test("Phase 2/3 Overlay 预留拦截口正常转发并退出")
-    func overlayInterceptsKeyEdgesUntilClosed() {
+    @Test("交互工具（Tool）接管物理按键并吞掉入口键释放，关闭后恢复正常层")
+    func toolInterceptsKeyEdgesUntilClosed() {
         let keymap = Keymap(
             baseLayerID: .base,
             layers: [
                 .base: Layer(
                     id: .base,
                     name: "默认",
-                    bindings: [.tv: KeyBehavior(tap: .openOverlay("osk"))]
+                    bindings: [.home: KeyBehavior(tap: .openTool(.gridPointer))]
                 ),
             ]
         )
 
         var engine = KeymoteEngine(keymap: keymap)
-        let openOut = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(10))))
-        #expect(openOut.effects == [.openOverlay("osk")])
-        #expect(openOut.hud.activeOverlayID == "osk")
+        let openOut = engine.handle(.keyEdge(.init(key: .home, kind: .down, timestampNs: ms(10))))
+        #expect(openOut.effects == [.openTool(.gridPointer)])
+        #expect(openOut.hud.activeToolID == .gridPointer)
+
+        // Release of the entry key itself must NOT leak into the tool
+        let entryUp = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(30))))
+        #expect(entryUp.effects.isEmpty)
 
         let edge = PhysicalKeyEdge(key: .up, kind: .down, timestampNs: ms(50))
         let fwdOut = engine.handle(.keyEdge(edge))
-        #expect(fwdOut.effects == [.forwardToOverlay(overlayID: "osk", edge: edge)])
+        #expect(fwdOut.effects == [.forwardToTool(toolID: .gridPointer, edge: edge)])
 
-        let closeOut = engine.handle(.closeOverlay(atNs: ms(100)))
-        #expect(closeOut.effects == [.closeOverlay("osk")])
-        #expect(closeOut.hud.activeOverlayID == nil)
+        let closeOut = engine.handle(.closeTool(atNs: ms(100)))
+        #expect(closeOut.effects == [.closeTool(.gridPointer)])
+        #expect(closeOut.hud.activeToolID == nil)
     }
 
     @Test("电源键单击正向循环切层（默认→层2→层3→默认），双击逆向循环切层")

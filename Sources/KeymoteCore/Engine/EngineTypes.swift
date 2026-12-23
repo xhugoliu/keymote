@@ -32,7 +32,7 @@ public enum EngineInput: Equatable, Sendable {
     case deviceDisconnected(atNs: UInt64)
     case reloadKeymap(Keymap, atNs: UInt64)
     case selectLockedLayer(LayerID?, atNs: UInt64)
-    case closeOverlay(atNs: UInt64)
+    case closeTool(atNs: UInt64)
     case resetAll(atNs: UInt64)
 }
 
@@ -42,9 +42,9 @@ public enum EngineEffect: Equatable, Sendable {
     case endContinuous(ContinuousAction)
     case scheduleTimer(TimerKind, fireAtNs: UInt64)
     case cancelTimer(TimerKind)
-    case openOverlay(String)
-    case closeOverlay(String)
-    case forwardToOverlay(overlayID: String, edge: PhysicalKeyEdge)
+    case openTool(ToolID)
+    case closeTool(ToolID)
+    case forwardToTool(toolID: ToolID, edge: PhysicalKeyEdge)
 }
 
 public enum ActiveLayerSource: Equatable, Sendable {
@@ -124,7 +124,7 @@ public struct HUDSnapshot: Equatable, Sendable {
     public let activeLayerName: String
     public let activeLayerAccentHex: String?
     public let source: ActiveLayerSource
-    public let activeOverlayID: String?
+    public let activeToolID: ToolID?
     public let showWhichKeyCard: Bool
     public let pressedKey: KeyID?
     public let activeContinuousLabel: String?
@@ -136,7 +136,7 @@ public struct HUDSnapshot: Equatable, Sendable {
         activeLayerName: String,
         activeLayerAccentHex: String?,
         source: ActiveLayerSource,
-        activeOverlayID: String?,
+        activeToolID: ToolID?,
         showWhichKeyCard: Bool,
         pressedKey: KeyID?,
         activeContinuousLabel: String?,
@@ -147,7 +147,7 @@ public struct HUDSnapshot: Equatable, Sendable {
         self.activeLayerName = activeLayerName
         self.activeLayerAccentHex = activeLayerAccentHex
         self.source = source
-        self.activeOverlayID = activeOverlayID
+        self.activeToolID = activeToolID
         self.showWhichKeyCard = showWhichKeyCard
         self.pressedKey = pressedKey
         self.activeContinuousLabel = activeContinuousLabel

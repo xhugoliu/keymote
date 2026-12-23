@@ -107,6 +107,94 @@ public final class CGEventKeySynthesizer: @unchecked Sendable {
         }
     }
 
+    /// Executes a Grid Pointer terminal action at exact global Quartz screen coordinates.
+    public func performGridAction(at point: CGPoint, action: GridClickAction, dragStart: CGPoint? = nil) {
+        queue.async { [weak self] in
+            guard let self else { return }
+            switch action {
+            case .moveOnly:
+                self.postMouseMoveSync(to: point)
+
+            case .left:
+                self.postMouseMoveSync(to: point)
+                usleep(8_000)
+                self.postSingleClickSync(button: .left, at: point, clickState: 1)
+
+            case .right:
+                self.postMouseMoveSync(to: point)
+                usleep(8_000)
+                self.postSingleClickSync(button: .right, at: point, clickState: 1)
+
+            case .doubleLeft:
+                self.postMouseMoveSync(to: point)
+                usleep(8_000)
+                self.postSingleClickSync(button: .left, at: point, clickState: 1)
+                usleep(28_000)
+                self.postSingleClickSync(button: .left, at: point, clickState: 2)
+
+            case .drag:
+                let start = dragStart ?? (CGEvent(source: nil)?.location ?? point)
+                self.postMouseMoveSync(to: start)
+                usleep(12_000)
+                if let down = CGEvent(mouseEventSource: self.eventSource, mouseType: .leftMouseDown, mouseCursorPosition: start, mouseButton: .left) {
+                    down.setIntegerValueField(.mouseEventClickState, value: 1)
+                    down.post(tap: .cghidEventTap)
+                }
+                usleep(24_000)
+
+                // Interpolate intermediate `.leftMouseDragged` frames so macOS window bars,
+                // text selections, and drag-and-drop targets engage reliably.
+                let steps = 14
+                var prev = start
+                for step in 1...steps {
+                    let t = Double(step) / Double(steps)
+                    let cur = CGPoint(
+                        x: start.x + (point.x - start.x) * t,
+                        y: start.y + (point.y - start.y) * t
+                    )
+                    if let drag = CGEvent(mouseEventSource: self.eventSource, mouseType: .leftMouseDragged, mouseCursorPosition: cur, mouseButton: .left) {
+                        drag.setDoubleValueField(.mouseEventDeltaX, value: cur.x - prev.x)
+                        drag.setDoubleValueField(.mouseEventDeltaY, value: cur.y - prev.y)
+                        drag.post(tap: .cghidEventTap)
+                    }
+                    prev = cur
+                    usleep(8_000)
+                }
+
+                usleep(16_000)
+                if let up = CGEvent(mouseEventSource: self.eventSource, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left) {
+                    up.setIntegerValueField(.mouseEventClickState, value: 1)
+                    up.post(tap: .cghidEventTap)
+                }
+            }
+        }
+    }
+
+    private func postMouseMoveSync(to point: CGPoint) {
+        let current = CGEvent(source: nil)?.location ?? point
+        if let move = CGEvent(mouseEventSource: eventSource, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left) {
+            move.setDoubleValueField(.mouseEventDeltaX, value: point.x - current.x)
+            move.setDoubleValueField(.mouseEventDeltaY, value: point.y - current.y)
+            move.post(tap: .cghidEventTap)
+        }
+    }
+
+    private func postSingleClickSync(button: MouseButton, at point: CGPoint, clickState: Int64) {
+        let (downType, upType, cgButton): (CGEventType, CGEventType, CGMouseButton) = switch button {
+        case .left: (.leftMouseDown, .leftMouseUp, .left)
+        case .right: (.rightMouseDown, .rightMouseUp, .right)
+        case .middle: (.otherMouseDown, .otherMouseUp, .center)
+        }
+        if let down = CGEvent(mouseEventSource: eventSource, mouseType: downType, mouseCursorPosition: point, mouseButton: cgButton) {
+            down.setIntegerValueField(.mouseEventClickState, value: clickState)
+            down.post(tap: .cghidEventTap)
+        }
+        if let up = CGEvent(mouseEventSource: eventSource, mouseType: upType, mouseCursorPosition: point, mouseButton: cgButton) {
+            up.setIntegerValueField(.mouseEventClickState, value: clickState)
+            up.post(tap: .cghidEventTap)
+        }
+    }
+
     // MARK: - Discrete Scroll Step
 
     public func scrollStep(direction: ScrollDirection, pixels: Int) {

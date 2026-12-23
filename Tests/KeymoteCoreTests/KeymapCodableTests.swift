@@ -43,7 +43,7 @@ struct KeymapCodableTests {
                         ),
                         .home: KeyBehavior(tap: .runCommand(CommandSpec(executable: "/usr/local/bin/filmwmctl", arguments: ["focus", "left"], label: "左窗"))),
                         .power: KeyBehavior(tap: .cycleLayer(step: 1), doubleTap: .cycleLayer(step: -1), hold: .continuous(.peekWhichKeyCard)),
-                        .tv: KeyBehavior(tap: .openOverlay("osk")),
+                        .tv: KeyBehavior(tap: .openTool(.gridPointer)),
                     ]
                 ),
             ],
