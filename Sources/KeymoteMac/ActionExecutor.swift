@@ -10,11 +10,13 @@ public protocol ToolRouter: AnyObject, Sendable {
     func handleToolKeyEdge(toolID: ToolID, edge: PhysicalKeyEdge)
 }
 
-/// Executes non-timer `EngineEffect` outputs against macOS input & workspace APIs.
+/// Executes non-timer `EngineEffect` outputs against macOS HID, Workspace, Carbon TIS, and Process APIs.
+/// Cleanly separates synthesized input (`InputAction`), direct macOS APIs (`OSAction`), and ordered macros (`MacroAction`).
 public final class ActionExecutor: @unchecked Sendable {
     public let synthesizer: CGEventKeySynthesizer
     private let motionDriver: ContinuousMotionDriver
     private let commandQueue = DispatchQueue(label: "keymote.command.runner", qos: .userInitiated)
+    private let macroQueue = DispatchQueue(label: "keymote.macro.runner", qos: .userInteractive)
     public weak var toolRouter: ToolRouter?
 
     public init(
@@ -28,7 +30,7 @@ public final class ActionExecutor: @unchecked Sendable {
     public func execute(_ effect: EngineEffect) {
         switch effect {
         case .performAction(let action):
-            performDiscreteAction(action)
+            performAction(action)
 
         case .beginContinuous(let continuous):
             switch continuous {
@@ -71,7 +73,27 @@ public final class ActionExecutor: @unchecked Sendable {
         synthesizer.releaseAllHeld()
     }
 
-    private func performDiscreteAction(_ action: Action) {
+    /// Dispatches any host-executable `Action` by category (`InputAction`, `OSAction`, `MacroAction`).
+    /// `EngineAction` is resolved internally by `KeymoteEngine` / `KeymoteRuntime`.
+    public func performAction(_ action: Action) {
+        switch action {
+        case .input(let inputAction):
+            performInputAction(inputAction)
+
+        case .os(let osAction):
+            performOSAction(osAction)
+
+        case .macro(let macro):
+            performMacroAction(macro)
+
+        case .engine:
+            break
+        }
+    }
+
+    // MARK: - 1. Pure HID Input Synthesis (`InputAction`)
+
+    private func performInputAction(_ action: InputAction) {
         switch action {
         case .keyChord(let chord):
             synthesizer.tapChord(chord)
@@ -82,14 +104,54 @@ public final class ActionExecutor: @unchecked Sendable {
         case .scrollStep(let direction, let pixels):
             synthesizer.scrollStep(direction: direction, pixels: pixels)
 
-        case .systemMedia(let mediaKey):
+        case .mediaKey(let mediaKey):
             synthesizer.sendMediaKey(mediaKey)
+        }
+    }
 
-        case .systemAction(let sysAction):
-            performSystemAction(sysAction)
+    // MARK: - 2. Native macOS OS / Workspace / Carbon TIS APIs (`OSAction`)
 
-        case .runCommand(let spec):
-            runCommandAsync(spec)
+    private func performOSAction(_ action: OSAction) {
+        switch action {
+        case .missionControl:
+            // Launch via LaunchServices (`NSWorkspace`) so macOS 27 AMFI Launch Constraints are satisfied.
+            openMissionControlDocklet(arguments: [])
+
+        case .showDesktop:
+            openMissionControlDocklet(arguments: ["1"])
+
+        case .appExpose:
+            openMissionControlDocklet(arguments: ["2"])
+
+        case .launchpad:
+            let candidates = ["/System/Applications/Apps.app", "/System/Applications/Launchpad.app"]
+            if let path = candidates.first(where: { FileManager.default.fileExists(atPath: $0) }) {
+                let url = URL(fileURLWithPath: path)
+                DispatchQueue.main.async {
+                    let config = NSWorkspace.OpenConfiguration()
+                    config.addsToRecentItems = false
+                    NSWorkspace.shared.openApplication(at: url, configuration: config)
+                }
+            }
+
+        case .screenshotToolbar:
+            let url = URL(fileURLWithPath: "/System/Applications/Utilities/Screenshot.app")
+            DispatchQueue.main.async {
+                let config = NSWorkspace.OpenConfiguration()
+                config.addsToRecentItems = false
+                NSWorkspace.shared.openApplication(at: url, configuration: config)
+            }
+
+        case .switchInputSource:
+            if Thread.isMainThread {
+                MainActor.assumeIsolated {
+                    _ = InputSourceManager.switchToNextInputSource()
+                }
+            } else {
+                DispatchQueue.main.async {
+                    _ = InputSourceManager.switchToNextInputSource()
+                }
+            }
 
         case .activateApp(let bundleID):
             DispatchQueue.main.async {
@@ -100,46 +162,55 @@ public final class ActionExecutor: @unchecked Sendable {
                 }
             }
 
-        case .setLayer, .toggleLayer, .cycleLayer, .clearLockedLayer, .pushTransient, .popTransient, .toggleOverview, .resetAll, .openTool:
-            break
+        case .runCommand(let spec):
+            runCommandAsync(spec)
         }
     }
 
-    private func performSystemAction(_ action: SystemAction) {
-        let missionControlBinary = "/System/Applications/Mission Control.app/Contents/MacOS/Mission Control"
-        switch action {
-        case .missionControl:
-            // Native Mission Control Docklet (`com.apple.expose.awake`), independent of keyboard shortcut settings.
-            runCommandAsync(CommandSpec(executable: missionControlBinary, arguments: []))
+    // MARK: - 3. Ordered Multi-Step Macros (`MacroAction`)
 
-        case .showDesktop:
-            // Native Show Desktop Docklet (`com.apple.showdesktop.awake`), independent of keyboard shortcut settings.
-            runCommandAsync(CommandSpec(executable: missionControlBinary, arguments: ["1"]))
+    private func performMacroAction(_ macro: MacroAction) {
+        guard !macro.steps.isEmpty else { return }
+        macroQueue.async { [weak self] in
+            guard let self else { return }
+            let defaultDelayUs = useconds_t(max(0, macro.defaultDelayMs) * 1000)
+            var previousWasExecutable = false
 
-        case .appExpose:
-            // Native App Exposé Docklet (`com.apple.expose.front.awake`), independent of keyboard shortcut settings.
-            runCommandAsync(CommandSpec(executable: missionControlBinary, arguments: ["2"]))
+            for step in macro.steps {
+                switch step {
+                case .delay(let ms):
+                    let us = useconds_t(max(0, ms) * 1000)
+                    if us > 0 { usleep(us) }
+                    previousWasExecutable = false
 
-        case .launchpad:
-            let candidates = ["/System/Applications/Apps.app", "/System/Applications/Launchpad.app"]
-            if let path = candidates.first(where: { FileManager.default.fileExists(atPath: $0) }) {
-                let url = URL(fileURLWithPath: path)
-                DispatchQueue.main.async {
-                    NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+                case .input(let inputAction):
+                    if previousWasExecutable && defaultDelayUs > 0 {
+                        usleep(defaultDelayUs)
+                    }
+                    self.performInputAction(inputAction)
+                    self.synthesizer.flush()
+                    previousWasExecutable = true
+
+                case .os(let osAction):
+                    if previousWasExecutable && defaultDelayUs > 0 {
+                        usleep(defaultDelayUs)
+                    }
+                    self.performOSAction(osAction)
+                    previousWasExecutable = true
                 }
             }
+        }
+    }
 
-        case .screenshotToolbar:
-            let url = URL(fileURLWithPath: "/System/Applications/Utilities/Screenshot.app")
-            DispatchQueue.main.async {
-                NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
-            }
-
-        case .lockScreen:
-            synthesizer.tapChord(KeyChord(modifiers: [.leftControl, .leftCommand], key: .q))
-
-        case .forceQuitDialog:
-            synthesizer.tapChord(KeyChord(modifiers: [.leftOption, .leftCommand], key: .escape))
+    private func openMissionControlDocklet(arguments: [String]) {
+        let url = URL(fileURLWithPath: "/System/Applications/Mission Control.app")
+        DispatchQueue.main.async {
+            let config = NSWorkspace.OpenConfiguration()
+            config.arguments = arguments
+            config.createsNewApplicationInstance = true
+            config.activates = false
+            config.addsToRecentItems = false
+            NSWorkspace.shared.openApplication(at: url, configuration: config)
         }
     }
 

@@ -98,16 +98,16 @@ public enum DefaultKeymap {
                 .home: KeyBehavior(
                     tap: .keyChord(KeyChord(modifiers: [.leftControl, .leftOption], key: .n)),
                     doubleTap: .keyChord(KeyChord(modifiers: [.leftControl, .leftOption], key: .b)),
-                    hold: .trigger(.systemAction(.missionControl)),
+                    hold: .trigger(.os(.missionControl)),
                     timing: TimingOverride(holdMs: 280),
                     hudLabel: "导航"
                 ),
 
                 // Menu: media playback controls (tap -> next track, doubleTap -> previous track, hold -> play/pause)
                 .menu: KeyBehavior(
-                    tap: .systemMedia(.nextTrack),
-                    doubleTap: .systemMedia(.previousTrack),
-                    hold: .trigger(.systemMedia(.playPause)),
+                    tap: .mediaKey(.nextTrack),
+                    doubleTap: .mediaKey(.previousTrack),
+                    hold: .trigger(.mediaKey(.playPause)),
                     timing: TimingOverride(holdMs: 260),
                     hudLabel: "媒体"
                 ),

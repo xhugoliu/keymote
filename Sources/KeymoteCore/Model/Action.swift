@@ -183,26 +183,160 @@ public enum MediaKey: String, Codable, Equatable, Hashable, Sendable {
     }
 }
 
-/// Built-in macOS desktop / window-management system actions invoked directly via macOS system apps where possible.
-public enum SystemAction: String, Codable, Equatable, Hashable, Sendable {
+/// High-level classification of global reusable `Action` values (useful for future config UI & schemas).
+public enum ActionCategory: String, Codable, CaseIterable, Hashable, Sendable {
+    /// Engine-internal layer / overview / tool orchestration.
+    case engine
+    /// Pure HID event synthesis (keyboard chords, mouse clicks, scroll steps, media keys).
+    case input
+    /// Direct native macOS OS API / Workspace / Carbon TIS / process invocation.
+    case os
+    /// Ordered multi-step macro sequence.
+    case macro
+
+    public var displayName: String {
+        switch self {
+        case .engine: return "引擎调度"
+        case .input: return "键鼠输入"
+        case .os: return "系统调用"
+        case .macro: return "序列宏"
+        }
+    }
+}
+
+/// Engine-internal orchestration actions (layer stack, overview, tool launch, reset).
+/// Resolved purely inside `KeymoteEngine` without directly calling OS APIs.
+public enum EngineAction: Codable, Equatable, Hashable, Sendable {
+    case setLayer(LayerID)
+    case toggleLayer(LayerID)
+    case cycleLayer(step: Int)
+    case clearLockedLayer
+    case pushTransient(LayerID, timeoutMs: Int? = nil)
+    case popTransient
+    case toggleOverview
+    case openTool(ToolID)
+    case resetAll
+
+    public var defaultHUDLabel: String {
+        switch self {
+        case .setLayer(let id): return "切层:\(id.rawValue)"
+        case .toggleLayer(let id): return "锁层:\(id.rawValue)"
+        case .cycleLayer(let step): return step >= 0 ? "下一层" : "上一层"
+        case .clearLockedLayer: return "回默认"
+        case .pushTransient(let id, _): return "前缀:\(id.rawValue)"
+        case .popTransient: return "退回"
+        case .toggleOverview: return "总览"
+        case .openTool(let id): return id.displayName
+        case .resetAll: return "复位"
+        }
+    }
+}
+
+/// Pure HID-synthesized input actions (keyboard events, mouse clicks, discrete scroll, media keys).
+/// Independent of macOS app/workspace APIs.
+public enum InputAction: Codable, Equatable, Hashable, Sendable {
+    case keyChord(KeyChord)
+    case mouseClick(MouseButton)
+    case scrollStep(ScrollDirection, pixels: Int)
+    case mediaKey(MediaKey)
+
+    public var defaultHUDLabel: String {
+        switch self {
+        case .keyChord(let chord): return chord.displayLabel
+        case .mouseClick(let btn): return btn.displayLabel
+        case .scrollStep(let dir, _): return dir.displayLabel
+        case .mediaKey(let media): return media.displayLabel
+        }
+    }
+}
+
+/// Direct native macOS system / Workspace / Carbon TIS / CLI process API actions.
+/// Unlike `InputAction`, these invoke OS APIs or system services directly rather than faking shortcuts.
+public enum OSAction: Codable, Equatable, Hashable, Sendable {
     case missionControl
     case showDesktop
     case appExpose
     case launchpad
     case screenshotToolbar
-    case lockScreen
-    case forceQuitDialog
+    case switchInputSource
+    case activateApp(bundleID: String)
+    case runCommand(CommandSpec)
 
-    public var displayLabel: String {
+    public var defaultHUDLabel: String {
         switch self {
         case .missionControl: return "调度中心"
         case .showDesktop: return "显示桌面"
         case .appExpose: return "应用窗口"
         case .launchpad: return "应用启动台"
         case .screenshotToolbar: return "截屏工具"
-        case .lockScreen: return "锁定屏幕"
-        case .forceQuitDialog: return "强制退出"
+        case .switchInputSource: return "切换输入法"
+        case .activateApp(let bundleID): return bundleID.split(separator: ".").last.map(String.init) ?? bundleID
+        case .runCommand(let spec): return spec.label ?? URL(fileURLWithPath: spec.executable).lastPathComponent
         }
+    }
+}
+
+/// One atomic non-recursive step inside a `MacroAction`.
+public enum MacroStep: Codable, Equatable, Hashable, Sendable {
+    case input(InputAction)
+    case os(OSAction)
+    case delay(ms: Int)
+
+    public static func keyChord(_ chord: KeyChord) -> MacroStep {
+        .input(.keyChord(chord))
+    }
+
+    public static func mouseClick(_ button: MouseButton) -> MacroStep {
+        .input(.mouseClick(button))
+    }
+
+    public static func mediaKey(_ key: MediaKey) -> MacroStep {
+        .input(.mediaKey(key))
+    }
+}
+
+/// Ordered multi-step sequence macro (e.g., paired auto-centering symbols, window screenshot, or app+shortcut chains).
+/// Non-recursive by construction so serialization and execution cannot loop.
+public struct MacroAction: Codable, Equatable, Hashable, Sendable {
+    public var steps: [MacroStep]
+    /// Default inter-step pause (ms) inserted automatically between consecutive non-delay steps.
+    public var defaultDelayMs: Int
+    public var label: String?
+
+    public init(steps: [MacroStep], defaultDelayMs: Int = 16, label: String? = nil) {
+        self.steps = steps
+        self.defaultDelayMs = max(0, defaultDelayMs)
+        self.label = label
+    }
+
+    /// Convenience builder for a pure keyboard chord sequence macro.
+    public static func chordSequence(
+        _ chords: [KeyChord],
+        stepDelayMs: Int = 16,
+        label: String? = nil
+    ) -> MacroAction {
+        MacroAction(
+            steps: chords.map { .keyChord($0) },
+            defaultDelayMs: stepDelayMs,
+            label: label
+        )
+    }
+
+    /// Returns true when the macro represents a 3-step paired symbol auto-center pattern (`open`, `close`, `←`).
+    public var isAutoCenterPair: Bool {
+        guard steps.count == 3,
+              case .input(.keyChord) = steps[0],
+              case .input(.keyChord) = steps[1],
+              case .input(.keyChord(let last)) = steps[2],
+              last.key == .leftArrow, last.modifiers.isEmpty else {
+            return false
+        }
+        return true
+    }
+
+    public var defaultHUDLabel: String {
+        if let label, !label.isEmpty { return label }
+        return "宏(\(steps.count)步)"
     }
 }
 
@@ -280,49 +414,61 @@ public struct ScrollSpeedProfile: Codable, Equatable, Hashable, Sendable {
     public static let `default` = ScrollSpeedProfile()
 }
 
-/// Discrete one-shot action bound to `tap`, `doubleTap`, `hold(.trigger)`, or `hold(.repeat)`.
+/// Unified discrete action bound anywhere across physical remote layers, Virtual Keyboard cells, or future tools.
+/// Cleanly categorized into:
+/// - `.engine(EngineAction)`: internal layer / overview / tool orchestration
+/// - `.input(InputAction)`: pure HID keyboard / mouse / scroll / media synthesis
+/// - `.os(OSAction)`: direct macOS OS / Workspace / Carbon TIS / CLI APIs
+/// - `.macro(MacroAction)`: ordered multi-step macro sequences
+///
+/// Tool-private UI mechanics (e.g. OSK modifier latches, dock cycling, Grid quadtree steps)
+/// are intentionally excluded from `Action` and live in each tool's private control type.
 public enum Action: Codable, Equatable, Hashable, Sendable {
-    // Engine-internal layer navigation
-    case setLayer(LayerID)
-    case toggleLayer(LayerID)
-    case cycleLayer(step: Int)
-    case clearLockedLayer
-    case pushTransient(LayerID, timeoutMs: Int? = nil)
-    case popTransient
-    case toggleOverview
-    case resetAll
+    case engine(EngineAction)
+    case input(InputAction)
+    case os(OSAction)
+    case macro(MacroAction)
 
-    // OS input / system / external drivers
-    case keyChord(KeyChord)
-    case mouseClick(MouseButton)
-    case scrollStep(ScrollDirection, pixels: Int)
-    case systemMedia(MediaKey)
-    case systemAction(SystemAction)
-    case runCommand(CommandSpec)
-    case activateApp(bundleID: String)
-
-    // Built-in interactive tools (temporarily take over remote keys until completed or dismissed)
-    case openTool(ToolID)
+    public var category: ActionCategory {
+        switch self {
+        case .engine: return .engine
+        case .input: return .input
+        case .os: return .os
+        case .macro: return .macro
+        }
+    }
 
     public var defaultHUDLabel: String {
         switch self {
-        case .setLayer(let id): return "切层:\(id.rawValue)"
-        case .toggleLayer(let id): return "锁层:\(id.rawValue)"
-        case .cycleLayer(let step): return step >= 0 ? "下一层" : "上一层"
-        case .clearLockedLayer: return "回默认"
-        case .pushTransient(let id, _): return "前缀:\(id.rawValue)"
-        case .popTransient: return "退回"
-        case .toggleOverview: return "总览"
-        case .resetAll: return "复位"
-        case .keyChord(let chord): return chord.displayLabel
-        case .mouseClick(let btn): return btn.displayLabel
-        case .scrollStep(let dir, _): return dir.displayLabel
-        case .systemMedia(let media): return media.displayLabel
-        case .systemAction(let sys): return sys.displayLabel
-        case .runCommand(let spec): return spec.label ?? URL(fileURLWithPath: spec.executable).lastPathComponent
-        case .activateApp(let bundleID): return bundleID.split(separator: ".").last.map(String.init) ?? bundleID
-        case .openTool(let id): return id.displayName
+        case .engine(let action): return action.defaultHUDLabel
+        case .input(let action): return action.defaultHUDLabel
+        case .os(let action): return action.defaultHUDLabel
+        case .macro(let action): return action.defaultHUDLabel
         }
+    }
+
+    // MARK: - Ergonomic Static Constructors (Swift DSL)
+
+    public static func setLayer(_ id: LayerID) -> Action { .engine(.setLayer(id)) }
+    public static func toggleLayer(_ id: LayerID) -> Action { .engine(.toggleLayer(id)) }
+    public static func cycleLayer(step: Int) -> Action { .engine(.cycleLayer(step: step)) }
+    public static var clearLockedLayer: Action { .engine(.clearLockedLayer) }
+    public static func pushTransient(_ id: LayerID, timeoutMs: Int? = nil) -> Action { .engine(.pushTransient(id, timeoutMs: timeoutMs)) }
+    public static var popTransient: Action { .engine(.popTransient) }
+    public static var toggleOverview: Action { .engine(.toggleOverview) }
+    public static func openTool(_ id: ToolID) -> Action { .engine(.openTool(id)) }
+    public static var resetAll: Action { .engine(.resetAll) }
+
+    public static func keyChord(_ chord: KeyChord) -> Action { .input(.keyChord(chord)) }
+    public static func mouseClick(_ button: MouseButton) -> Action { .input(.mouseClick(button)) }
+    public static func scrollStep(_ direction: ScrollDirection, pixels: Int) -> Action { .input(.scrollStep(direction, pixels: pixels)) }
+    public static func mediaKey(_ key: MediaKey) -> Action { .input(.mediaKey(key)) }
+
+    public static func activateApp(bundleID: String) -> Action { .os(.activateApp(bundleID: bundleID)) }
+    public static func runCommand(_ spec: CommandSpec) -> Action { .os(.runCommand(spec)) }
+
+    public static func chordSequence(_ chords: [KeyChord], stepDelayMs: Int = 16, label: String? = nil) -> Action {
+        .macro(.chordSequence(chords, stepDelayMs: stepDelayMs, label: label))
     }
 }
 

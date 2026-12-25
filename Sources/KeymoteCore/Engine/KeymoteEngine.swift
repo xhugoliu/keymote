@@ -104,6 +104,9 @@ public struct KeymoteEngine: Sendable {
                 lockedLayerID = nil
             }
 
+        case .performEngineAction(let engineAction, let nowNs):
+            executeEngineAction(engineAction, nowNs: nowNs, effects: &effects)
+
         case .closeTool:
             if let toolID = activeToolID {
                 activeToolID = nil
@@ -410,6 +413,7 @@ public struct KeymoteEngine: Sendable {
         case .deviceDisconnected(let atNs): return atNs
         case .reloadKeymap(_, let atNs): return atNs
         case .selectLockedLayer(_, let atNs): return atNs
+        case .performEngineAction(_, let atNs): return atNs
         case .closeTool(let atNs): return atNs
         case .resetAll(let atNs): return atNs
         }
@@ -418,6 +422,19 @@ public struct KeymoteEngine: Sendable {
     // MARK: - Action Execution & Layer Stack
 
     private mutating func executeAction(_ action: Action, nowNs: UInt64, effects: inout [EngineEffect]) {
+        switch action {
+        case .engine(let engineAction):
+            executeEngineAction(engineAction, nowNs: nowNs, effects: &effects)
+
+        case .input, .os, .macro:
+            if !transientStack.isEmpty {
+                clearTransientStack(effects: &effects)
+            }
+            effects.append(.performAction(action))
+        }
+    }
+
+    private mutating func executeEngineAction(_ action: EngineAction, nowNs: UInt64, effects: inout [EngineEffect]) {
         switch action {
         case .pushTransient(let targetLayerID, let timeoutMs):
             guard keymap.layers[targetLayerID] != nil else { return }
@@ -511,12 +528,6 @@ public struct KeymoteEngine: Sendable {
             }
             activeToolID = toolID
             effects.append(.openTool(toolID))
-
-        case .keyChord, .mouseClick, .scrollStep, .systemMedia, .systemAction, .runCommand, .activateApp:
-            if !transientStack.isEmpty {
-                clearTransientStack(effects: &effects)
-            }
-            effects.append(.performAction(action))
         }
     }
 

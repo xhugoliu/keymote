@@ -211,16 +211,17 @@ public final class KeymoteRuntime: @unchecked Sendable {
         executor.synthesizer.performGridAction(at: point, action: action, dragStart: dragStart)
     }
 
-    public func tapKeyChord(_ chord: KeyChord) {
-        executor.synthesizer.tapChord(chord)
-    }
-
-    public func tapKeyChordSequence(_ chords: [KeyChord], stepDelayMs: Int = 16) {
-        executor.synthesizer.tapChordSequence(chords, stepDelayMs: stepDelayMs)
-    }
-
+    /// Unified entry point for executing any `Action` from built-in tools (Virtual Keyboard, future Palette).
+    /// Routes `.engine` actions into `KeymoteEngine` and `.input` / `.os` / `.macro` actions into `ActionExecutor`.
     public func performAction(_ action: Action) {
-        executor.execute(.performAction(action))
+        if case .engine(let engineAction) = action {
+            engineQueue.async { [weak self] in
+                guard let self else { return }
+                self.processLocked(.performEngineAction(engineAction, atNs: MonotonicClock.nowNanoseconds()))
+            }
+            return
+        }
+        executor.performAction(action)
     }
 
     // MARK: - Internal Engine Dispatch (always on `engineQueue`)

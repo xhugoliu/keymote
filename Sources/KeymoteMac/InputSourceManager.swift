@@ -24,6 +24,9 @@ public enum InputSourceManager {
         Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String)
     }
 
+    /// Last badge requested via `switchToNextInputSource()` (covers brief async commit delay in Carbon TIS).
+    public private(set) static var lastSwitchedBadge: InputSourceBadge?
+
     public static func currentBadge() -> InputSourceBadge {
         guard let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue() else {
             return InputSourceBadge(sourceID: "", localizedName: "ABC", shortLabel: "ABC", isChinese: false)
@@ -42,7 +45,9 @@ public enum InputSourceManager {
         guard let listRef = TISCreateInputSourceList(filter as CFDictionary, false)?.takeRetainedValue(),
               let rawList = listRef as? [TISInputSource],
               !rawList.isEmpty else {
-            return currentBadge()
+            let current = currentBadge()
+            lastSwitchedBadge = current
+            return current
         }
 
         // Filter to concrete selectable keyboard layouts / input modes (skip parent IME containers when sub-modes exist).
@@ -52,7 +57,9 @@ public enum InputSourceManager {
         }
         let candidates = sources.isEmpty ? rawList : sources
         guard candidates.count > 1 else {
-            return currentBadge()
+            let current = currentBadge()
+            lastSwitchedBadge = current
+            return current
         }
 
         let currentID = currentBadge().sourceID
@@ -61,7 +68,9 @@ public enum InputSourceManager {
         let targetBadge = badge(for: nextSource)
         TISSelectInputSource(nextSource)
         let liveBadge = currentBadge()
-        return liveBadge.sourceID == targetBadge.sourceID ? liveBadge : targetBadge
+        let resolved = liveBadge.sourceID == targetBadge.sourceID ? liveBadge : targetBadge
+        lastSwitchedBadge = resolved
+        return resolved
     }
 
     private static func badge(for source: TISInputSource) -> InputSourceBadge {

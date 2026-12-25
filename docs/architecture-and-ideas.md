@@ -92,7 +92,7 @@
    - Clickey 风格全屏 **总览 (`Overview`)**（长按电源全量接管浏览全部层与工具并支持 `OK` 切层/直启工具）+ 内置 `3+2+1` 6 级矢量箭头网格指针工具；
    - 本机固定自签证书 + `/Applications/Keymote.app` 一键测试安装脚本。
 2. **Phase 2 — 虚拟键盘、外部配置热重载与微工具（进行中）**：
-   - ✅ 内置无焦点 D-Pad 虚拟键盘（`ToolID.virtualKeyboard`，5 页 10×5 正交布局含留白跳空 + 中英文条件标点渲染 + 顶排标准数字 `1–0` + 成对自动置中符号宏 + 独立 `Keypad` 小键盘 + 常用编辑快捷 + `F1–F20` 与原生 macOS 系统合并页 + `p31n` 风格左右可叠加粘滞/锁定修饰键 + `返/主/音±` 长按快切左修饰 + `菜单` 长按 Carbon 中英切换）；
+   - ✅ 内置无焦点 D-Pad 虚拟键盘（`ToolID.virtualKeyboard`，5 页 10×5 正交布局含留白跳空 + 中英文条件标点渲染 + 顶排标准数字 `1–0` + 成对自动置中符号宏 + 独立 `Keypad` 小键盘 + 常用编辑快捷 + `F1–F20` 与原生 macOS 系统合并页 + `p31n` 风格左右可叠加粘滞/锁定修饰键 + `返/主/音±` 长按快切左修饰 + `菜单` 长按 Carbon 中英切换；与物理层彻底共用统一 `Action` 四分类抽象 `EngineAction / InputAction / OSAction / MacroAction`，工具内部控制隔离于 `VirtualKeyboardControl`）；
    - ⏳ JSON / TOML 声明式配置热重载与 App-Aware 场景层细化（浏览器 / AI 对话 / `filmwmctl` 窗口层）；
    - ⏳ 方向键快捷工具盘（切 App / 系统控制 / 自定义动作）。
 3. **Phase 3 — 可选 BLE 扩展**：

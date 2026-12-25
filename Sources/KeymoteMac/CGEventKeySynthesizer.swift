@@ -34,20 +34,10 @@ public final class CGEventKeySynthesizer: @unchecked Sendable {
         }
     }
 
-    /// Synthesizes an ordered macro sequence of key chords (e.g., paired symbols `()` + `←` or `⇧⌘4` + `Space`)
-    /// sequentially on the synthesizer queue so steps never race or reorder.
-    public func tapChordSequence(_ chords: [KeyChord], stepDelayMs: Int = 16) {
-        guard !chords.isEmpty else { return }
-        let delayUs = useconds_t(max(0, stepDelayMs) * 1_000)
-        queue.async { [weak self] in
-            guard let self else { return }
-            for (idx, chord) in chords.enumerated() {
-                self.performTapChordSync(chord)
-                if idx + 1 < chords.count, delayUs > 0 {
-                    usleep(delayUs)
-                }
-            }
-        }
+    /// Waits for previously enqueued HID synthesis work on the serial queue to complete
+    /// (used by `ActionExecutor`'s macro runner to keep inter-step delays exact).
+    public func flush() {
+        queue.sync {}
     }
 
     public func beginHoldChord(_ chord: KeyChord) {

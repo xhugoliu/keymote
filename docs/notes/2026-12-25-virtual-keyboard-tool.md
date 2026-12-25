@@ -28,4 +28,5 @@
   - **`总览` (`Overview`)**：替换全部旧称 `键位卡 / 键位遮罩 / WhichKeyCard`（临时前缀犹豫提示改称 `prefixHint`）；
   - **`页` (`Page`)**：用于虚拟键盘内部 5 页键面（`VirtualKeyboardPageSpec` / `pageIndex` / `音± 切页`）；
   - **`级` (`Level`)**：用于网格指针 6 级四叉树递归深度（`GridLevelSpec` / `levelIndex` / `第 1/6 级`）。
-- **验证**：全量 **34 项 Swift Testing 单测（5 Suites）**、打包 `--self-test` 及实机双拼打字与总览切换均通过。
+- **全局 `Action` 四分类抽象与工具私有控制解耦**：将全局可复用的 `Action` 收口为四大正交子类型——`EngineAction`（引擎切层/总览/工具调度）、`InputAction`（纯 HID 键鼠滚轮媒体合成）、`OSAction`（直接调用原生 macOS 服务/Workspace/Carbon TIS 切中英/外部 CLI，剔除原先混入其中的快捷键 `⌃⌘Q`/`⌥⌘Esc`）与 `MacroAction`（由 `.input`/`.os`/`.delay` 组成的非递归多步序列宏，独立串行 `macroQueue` 执行）；虚拟键盘格子彻底统一为 `.action(Action, absorbsModifiers:)` + 工具私有 `.control(VirtualKeyboardControl)`，物理层与虚拟键盘完全共享同一套动作词典和 `ActionExecutor` 执行管线。
+- **验证**：全量 **36 项 Swift Testing 单测（5 Suites）**、打包 `--self-test` 及实机双拼打字与总览切换均通过。

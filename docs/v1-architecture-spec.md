@@ -12,7 +12,7 @@
 | `KeymoteCore` | 仅 `Foundation`（**禁止 `AppKit`/`IOKit`/`CoreGraphics`**） | 纯值类型配置模型（`Codable & Sendable`）、RC003 原始报文解析与边沿差分、虚拟时钟驱动的纯状态机 `KeymoteEngine`、内置网格指针引擎 `GridPointerEngine`、内置正交虚拟键盘引擎 `VirtualKeyboardEngine`、v1 硬编码默认键位实例 `DefaultKeymap` |
 | `KeymoteMac` | `KeymoteCore` + `IOKit` + `CoreGraphics` + `AppKit` + `Carbon` | 权限检查、`NativeKeyShield`（`hidutil`）、`RC003HIDSource`（`device+manager` 双路回调去重）、前台应用监听、`CGEvent` 键鼠合成（支持左右纯修饰键、`F1–F20`、系统音量/亮度/媒体键、定点双击、多帧拖拽）、120 Hz 平滑指针与带 `CGScrollPhase` 的平滑滚轮驱动、Carbon 输入法状态读取与切换 `InputSourceManager`、`ToolRouter` 协议、运行时总控 `KeymoteRuntime` |
 | `KeymoteApp` | `KeymoteCore` + `KeymoteMac` + `SwiftUI` + `AppKit` | 菜单栏控制中心（连接/权限/当前层/JSON 导出/复位/退出自动恢复屏蔽）、底部轻角标 + Clickey 风格全屏 **总览 (`OverviewOverlayView`)**（SayAll 展开式 13 键三手势 + 贝塞尔引线，统一纳管所有层与工具）、多工具路由 `ToolCoordinator`、内置全屏网格指针工具 `GridPointerController`、内置无焦点悬浮虚拟键盘 `VirtualKeyboardController` |
-| `KeymoteCoreTests` | `KeymoteCore` + `Testing`（Swift Testing） | 34 项确定性单测（5 个 Suite）：虚拟时钟状态机、总览全量接管与 30 秒统一超时自动退出、网格指针 `3+2+1` 6 级裁剪与拖拽、虚拟键盘 5 页 10×5 正交布局、中英文条件标点渲染、物理长按左修饰/切中英与左右修饰键三态叠加、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
+| `KeymoteCoreTests` | `KeymoteCore` + `Testing`（Swift Testing） | 36 项确定性单测（5 个 Suite）：虚拟时钟状态机、统一 `Action` 四分类抽象与总览全量接管、30 秒统一超时自动退出、网格指针 `3+2+1` 6 级裁剪与拖拽、虚拟键盘 5 页 10×5 正交布局与通用 `Action`/专有控制解耦、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
 
 **核心迭代原则**：v1 只在 `DefaultKeymap.swift` 里写死**配置数据实例**，引擎和驱动绝不硬编码任何具体按键规则。后续接入 JSON/TOML 热重载、配置 GUI、虚拟键盘/工具盘或新遥控器硬件时，`KeymoteCore` 零重写。
 
@@ -24,14 +24,14 @@
 
 - **物理按键 (`KeyID`)**：开放字符串包装类型（`RawRepresentable, Codable, Hashable, Sendable`），提供 RC003 13 键静态常量（`.power`, `.voice`, `.up`, `.down`, `.left`, `.right`, `.ok`, `.back`, `.home`, `.menu`, `.volUp`, `.volDown`, `.tv`），与底层 HID Usage 彻底解耦。
 - **层 (`Layer`)**：**仅指遥控器 13 键主映射**。各层完全独立，不做跨层继承或按键穿透；每层持有一张 `bindings: [KeyID: KeyBehavior]`，未出现的键与未填写的手势默认均为空（无动作）。
-- **动作 (`Action` / `KeyBehavior`)**：描述单颗键在某一层下的 3 种手势绑定：
-  - `tap: Action?` — 单击
-  - `doubleTap: Action?` — 双击
-  - `hold: HoldAction?` — 按住行为（三选一互斥）：
-    - `.trigger(Action)` — 达长按阈值触发一次
-    - `.repeat(Action, fireOnDown:delayMs:intervalMs:)` — 按住周期连发，松手即停
-    - `.continuous(ContinuousAction)` — 按下开始、松手或断连必结束的持续态（如 PTT 按住说话、平滑移动光标、平滑滚轮、长按预览总览）
-- **工具 (`ToolID` / `Action.openTool`)**：区别于静态层与普通动作的内置交互微应用（已落地 `ToolID.gridPointer` 网格指针与 `ToolID.virtualKeyboard` 虚拟键盘，后续可扩展工具盘）。打开后全量接管全部 13 颗物理按键并展示专属界面，完成、取消或蓝牙断连/休眠后自动关闭并归还控制权。
+- **动作 (`Action` / `KeyBehavior`)**：全局唯一、可复用于物理层按键与虚拟键盘（及后续工具盘）的离散动作词典，按底层机制严格拆分为 4 个一等子类型（`ActionCategory`）：
+  1. **`EngineAction`（引擎调度 `.engine`）**：切层、锁层、临时前缀、总览、打开工具、复位（引擎内部闭环，不触及 OS API）；
+  2. **`InputAction`（纯输入合成 `.input`）**：键码/快捷键组合（`KeyChord`）、鼠标点击、离散滚轮、硬件媒体键（纯 HID/`CGEvent` 合成）；
+  3. **`OSAction`（原生系统调用 `.os`）**：直接调用 macOS 系统服务/API——调度中心、显示桌面、应用窗口、启动台、截屏工具、Carbon 输入法切换（`switchInputSource`）、激活应用、运行外部 CLI 命令（不伪装键盘快捷键）；
+  4. **`MacroAction`（序列宏 `.macro`）**：由 `MacroStep`（`.input` / `.os` / `.delay(ms:)`）组成的非递归有序多步编排（如成对自动置中符号、`截窗`、应用+快捷键组合），在独立串行 `macroQueue` 执行不阻塞主线程。
+  - 单颗物理键的 `KeyBehavior` 绑定 3 种手势：`tap: Action?`、`doubleTap: Action?`、`hold: HoldAction?`（`.trigger(Action)` / `.repeat(Action, ...)` / `.continuous(ContinuousAction)`）。
+- **工具 (`ToolID` / `EngineAction.openTool`)**：区别于静态层与普通动作的内置交互微应用（已落地 `ToolID.gridPointer` 网格指针与 `ToolID.virtualKeyboard` 虚拟键盘，后续可扩展工具盘）。打开后全量接管全部 13 颗物理按键并展示专属界面，完成、取消、空闲 30 秒或蓝牙断连/休眠后自动关闭并归还控制权。
+  - **工具内专有控制与全局 `Action` 严格解耦**：例如虚拟键盘格子分为通用 `.action(Action, absorbsModifiers:)`（与物理层共享同一套 `Action` 与 `ActionExecutor`）与工具私有 `.control(VirtualKeyboardControl)`（留白、修饰键三态、清饰、移位、切屏、退出，不进入全局动作词典）；
   - 网格指针内的四叉树递归深度统一称为 **级 (`Level` / `GridLevelSpec`)**（共 6 级，不再称“层”）；
   - 虚拟键盘内的字符分组统一称为 **页 (`Page` / `VirtualKeyboardPageSpec`)**（共 5 页，不再称“层”）。
 - **总览 (`Overview` / `Action.toggleOverview`)**：长按 `Power` 主动打开的全屏接管视图（`OverviewOverlayView`），统一展示全部 **层**（`默认 / 层 2 / 层 3`）与 **工具**（`网格指针 / 虚拟键盘`）的 13 键三手势说明；打开后全量接管物理按键，支持 `←/→`（或 `音±`）切换、`↑/↓` 在层组与工具组间快跳、`OK` 直接切入该层或启动该工具、`返回/电源` 纯关闭不漏键。
@@ -112,4 +112,4 @@
 
 ## 8. 构建、签名与安装
 
-- **持久化签名与安装**：运行 `./scripts/setup-codesign.sh` 生成本机 10 年期自签证书 `Keymote Local Dev`，随后用 `./scripts/build-app.sh --install --launch` 自动跑 34 项单测、release 编译、固定 Designated Requirement 签名并覆盖安装到 `/Applications/Keymote.app`，跨版本重编不掉 TCC 权限。
+- **持久化签名与安装**：运行 `./scripts/setup-codesign.sh` 生成本机 10 年期自签证书 `Keymote Local Dev`，随后用 `./scripts/build-app.sh --install --launch` 自动跑 36 项单测、release 编译、固定 Designated Requirement 签名并覆盖安装到 `/Applications/Keymote.app`，跨版本重编不掉 TCC 权限。

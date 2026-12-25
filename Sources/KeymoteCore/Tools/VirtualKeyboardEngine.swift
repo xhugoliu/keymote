@@ -72,32 +72,34 @@ public struct VirtualKeyboardModifierBadge: Equatable, Hashable, Sendable, Ident
     }
 }
 
-/// Semantic behavior of a single keycap inside a Virtual Keyboard orthographic grid.
-public enum VirtualKeyboardKeyKind: Codable, Equatable, Hashable, Sendable {
+/// Tool-private controls specific to the Virtual Keyboard UI & modifier latch state.
+/// Intentionally decoupled from global user-configurable `Action` so tool-internal
+/// mechanics are never mixed into general action pickers or layer bindings.
+public enum VirtualKeyboardControl: Codable, Equatable, Hashable, Sendable {
     /// Intentional empty layout spacer (rendered blank and automatically skipped by D-pad navigation).
     case empty
-    /// Standard ANSI or Keypad logical key; merged with any active user modifiers.
-    case key(KeyboardKey)
-    /// Pre-composed symbol or shortcut chord (e.g., `!` = Shift+1, `复制` = ⌘C), merged with active user modifiers.
-    case chord(KeyChord)
-    /// Ordered multi-step key macro (e.g., paired `()` + `←` cursor centering, or `⇧⌘4` + `Space` window capture).
-    case chordSequence([KeyChord], stepDelayMs: Int = 16)
     /// Independent left/right modifier latch (`off -> sticky -> locked -> off`).
     case modifier(ModifierKey)
-    /// System media / volume / brightness key (supports hold-repeat for volume/brightness).
-    case media(MediaKey)
-    /// Built-in macOS system action (e.g., Mission Control).
-    case systemAction(SystemAction)
     /// Clears all sticky and locked modifiers at once.
     case clearModifiers
-    /// Switches macOS keyboard input source (e.g., ABC <-> WeType/Pinyin).
-    case switchInputSource
     /// Cycles floating dock alignment across bottom -> top -> left -> right.
     case cycleDockPosition
     /// Moves floating keyboard to the next online display when multi-monitor is active.
     case switchMonitor
     /// Closes the Virtual Keyboard tool.
     case dismiss
+}
+
+/// Semantic behavior of a single keycap inside a Virtual Keyboard orthographic grid:
+/// either dispatches a global reusable `Action` (shared 1-to-1 with physical remote layers),
+/// or invokes a Virtual-Keyboard-private `VirtualKeyboardControl`.
+public enum VirtualKeyboardKeyKind: Codable, Equatable, Hashable, Sendable {
+    /// Global reusable action (keyboard/mouse/media input, native OS API, multi-step macro, or engine action).
+    /// When `absorbsModifiers` is true and the action is `.input(.keyChord)`, currently active OSK sticky/locked
+    /// modifiers are merged into the chord before dispatch.
+    case action(Action, absorbsModifiers: Bool = true)
+    /// Tool-private UI / latch control (never part of global `Action`).
+    case control(VirtualKeyboardControl)
 }
 
 /// One cell in a Virtual Keyboard orthographic page.
@@ -147,14 +149,30 @@ public struct VirtualKeyboardCell: Codable, Equatable, Hashable, Sendable {
         return shifted
     }
 
-    public static let empty = VirtualKeyboardCell(label: "", kind: .empty)
+    public static let empty = VirtualKeyboardCell(label: "", kind: .control(.empty))
 
     public var isEmpty: Bool {
-        kind == .empty
+        kind == .control(.empty)
+    }
+
+    public static func action(
+        _ label: String,
+        _ action: Action,
+        absorbsModifiers: Bool = true
+    ) -> VirtualKeyboardCell {
+        VirtualKeyboardCell(label: label, kind: .action(action, absorbsModifiers: absorbsModifiers))
+    }
+
+    public static func control(_ label: String, _ control: VirtualKeyboardControl) -> VirtualKeyboardCell {
+        VirtualKeyboardCell(label: label, kind: .control(control))
     }
 
     public static func letter(_ lower: String, key: KeyboardKey) -> VirtualKeyboardCell {
-        VirtualKeyboardCell(label: lower, shiftedLabel: lower.uppercased(), kind: .key(key))
+        VirtualKeyboardCell(
+            label: lower,
+            shiftedLabel: lower.uppercased(),
+            kind: .action(.input(.keyChord(KeyChord(key: key))), absorbsModifiers: true)
+        )
     }
 
     public static func ansi(
@@ -169,7 +187,7 @@ public struct VirtualKeyboardCell: Codable, Equatable, Hashable, Sendable {
             shiftedLabel: shifted,
             chineseLabel: chinese,
             chineseShiftedLabel: chineseShifted,
-            kind: .key(key)
+            kind: .action(.input(.keyChord(KeyChord(key: key))), absorbsModifiers: true)
         )
     }
 
@@ -183,18 +201,18 @@ public struct VirtualKeyboardCell: Codable, Equatable, Hashable, Sendable {
             shiftedLabel: label,
             chineseLabel: chinese,
             chineseShiftedLabel: chinese,
-            kind: .chord(KeyChord(modifiers: [.leftShift], key: baseKey))
+            kind: .action(.input(.keyChord(KeyChord(modifiers: [.leftShift], key: baseKey))), absorbsModifiers: true)
         )
     }
 
     public static func modifier(_ mod: ModifierKey) -> VirtualKeyboardCell {
-        VirtualKeyboardCell(label: mod.shortSymbol, kind: .modifier(mod))
+        VirtualKeyboardCell(label: mod.shortSymbol, kind: .control(.modifier(mod)))
     }
 
     public static func shortcut(_ label: String, modifiers: [ModifierKey], key: KeyboardKey) -> VirtualKeyboardCell {
         VirtualKeyboardCell(
             label: label,
-            kind: .chord(KeyChord(modifiers: modifiers, key: key))
+            kind: .action(.input(.keyChord(KeyChord(modifiers: modifiers, key: key))), absorbsModifiers: true)
         )
     }
 
@@ -209,23 +227,35 @@ public struct VirtualKeyboardCell: Codable, Equatable, Hashable, Sendable {
             label: label,
             chineseLabel: chinese,
             chineseShiftedLabel: chinese,
-            kind: .chordSequence([open, close, KeyChord(key: .leftArrow)], stepDelayMs: 16)
+            kind: .action(
+                .macro(.chordSequence([open, close, KeyChord(key: .leftArrow)], stepDelayMs: 16, label: label)),
+                absorbsModifiers: false
+            )
         )
     }
 
     public static func sequence(_ label: String, chords: [KeyChord], stepDelayMs: Int = 16) -> VirtualKeyboardCell {
         VirtualKeyboardCell(
             label: label,
-            kind: .chordSequence(chords, stepDelayMs: stepDelayMs)
+            kind: .action(
+                .macro(.chordSequence(chords, stepDelayMs: stepDelayMs, label: label)),
+                absorbsModifiers: false
+            )
         )
     }
 
     public static func media(_ label: String, key: MediaKey) -> VirtualKeyboardCell {
-        VirtualKeyboardCell(label: label, kind: .media(key))
+        VirtualKeyboardCell(
+            label: label,
+            kind: .action(.input(.mediaKey(key)), absorbsModifiers: false)
+        )
     }
 
-    public static func system(_ label: String, action: SystemAction) -> VirtualKeyboardCell {
-        VirtualKeyboardCell(label: label, kind: .systemAction(action))
+    public static func os(_ label: String, action: OSAction) -> VirtualKeyboardCell {
+        VirtualKeyboardCell(
+            label: label,
+            kind: .action(.os(action), absorbsModifiers: false)
+        )
     }
 }
 
@@ -342,7 +372,7 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
         .modifier(.leftShift),
         .modifier(.leftControl),
         .modifier(.fn),
-        VirtualKeyboardCell(label: "清饰", kind: .clearModifiers),
+        .control("清饰", .clearModifiers),
         .modifier(.rightControl),
         .modifier(.rightShift),
         .modifier(.rightCommand),
@@ -497,7 +527,7 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
                 e,
                 .shortcut("聚焦", modifiers: [.leftCommand], key: .space),
                 .shortcut("剪贴", modifiers: [.leftCommand], key: .semicolon),
-                VirtualKeyboardCell(label: "中英", kind: .switchInputSource),
+                .os("中英", action: .switchInputSource),
                 e,
                 // Row 3: Space ←    ↓    →  Space [ ]  [ ]  [ ]  [ ]  [ ]
                 .ansi("Space", key: .space),
@@ -517,31 +547,31 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
             cells: [
                 // Row 0: F1   F2   F3   F4   F5  | 调度  桌面  窗览  应用  锁屏
                 .ansi("F1", key: .f1), .ansi("F2", key: .f2), .ansi("F3", key: .f3), .ansi("F4", key: .f4), .ansi("F5", key: .f5),
-                .system("调度", action: .missionControl),
-                .system("桌面", action: .showDesktop),
-                .system("窗览", action: .appExpose),
-                .system("应用", action: .launchpad),
-                .system("锁屏", action: .lockScreen),
+                .os("调度", action: .missionControl),
+                .os("桌面", action: .showDesktop),
+                .os("窗览", action: .appExpose),
+                .os("应用", action: .launchpad),
+                .shortcut("锁屏", modifiers: [.leftControl, .leftCommand], key: .q),
                 // Row 1: F6   F7   F8   F9   F10 | 截栏  截区  截窗  截全  强退
                 .ansi("F6", key: .f6), .ansi("F7", key: .f7), .ansi("F8", key: .f8), .ansi("F9", key: .f9), .ansi("F10", key: .f10),
-                .system("截栏", action: .screenshotToolbar),
+                .os("截栏", action: .screenshotToolbar),
                 .shortcut("截区", modifiers: [.leftShift, .leftCommand], key: .digit4),
                 .sequence("截窗", chords: [
                     KeyChord(modifiers: [.leftShift, .leftCommand], key: .digit4),
                     KeyChord(key: .space),
                 ], stepDelayMs: 100),
                 .shortcut("截全", modifiers: [.leftShift, .leftCommand], key: .digit3),
-                .system("强退", action: .forceQuitDialog),
+                .shortcut("强退", modifiers: [.leftOption, .leftCommand], key: .escape),
                 // Row 2: F11  F12  F13  F14  F15 | 音-   静音  音+   移位  切屏
                 .ansi("F11", key: .f11), .ansi("F12", key: .f12), .ansi("F13", key: .f13), .ansi("F14", key: .f14), .ansi("F15", key: .f15),
                 .media("音-", key: .volumeDown), .media("静音", key: .mute), .media("音+", key: .volumeUp),
-                VirtualKeyboardCell(label: "移位", kind: .cycleDockPosition),
-                VirtualKeyboardCell(label: "切屏", kind: .switchMonitor),
+                .control("移位", .cycleDockPosition),
+                .control("切屏", .switchMonitor),
                 // Row 3: F16  F17  F18  F19  F20 | 上曲  播停  下曲  中英  退出
                 .ansi("F16", key: .f16), .ansi("F17", key: .f17), .ansi("F18", key: .f18), .ansi("F19", key: .f19), .ansi("F20", key: .f20),
                 .media("上曲", key: .previousTrack), .media("播停", key: .playPause), .media("下曲", key: .nextTrack),
-                VirtualKeyboardCell(label: "中英", kind: .switchInputSource),
-                VirtualKeyboardCell(label: "退出", kind: .dismiss),
+                .os("中英", action: .switchInputSource),
+                .control("退出", .dismiss),
             ] + sharedModifierRow
         )
 
@@ -612,11 +642,8 @@ public enum VirtualKeyboardInput: Equatable, Sendable {
 }
 
 public enum VirtualKeyboardEffect: Equatable, Sendable {
-    case emitChord(KeyChord)
-    case emitChordSequence([KeyChord], stepDelayMs: Int)
-    case emitMedia(MediaKey)
-    case emitSystemAction(SystemAction)
-    case switchInputSource
+    /// Unified dispatch of any global `Action` (`InputAction`, `OSAction`, `MacroAction`, or `EngineAction`).
+    case performAction(Action)
     case switchMonitor(nextIndex: Int)
     case scheduleTimer(VirtualKeyboardTimerKind, fireAtNs: UInt64)
     case cancelTimer(VirtualKeyboardTimerKind)
@@ -705,14 +732,14 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
 
     private enum PhysicalHoldAction: Equatable, Sendable {
         case toggleModifier(ModifierKey)
-        case switchInputSource
+        case performAction(Action)
         case cycleDockPosition
     }
 
     private enum ActivePress: Equatable, Sendable {
         case idle
         case direction(key: KeyID, dir: Direction2D, startRow: Int, startCol: Int)
-        case repeatingChord(key: KeyID, baseModifiers: [ModifierKey], logicalKey: KeyboardKey, intervalMs: Int, pressedCell: Int?)
+        case repeatingChord(key: KeyID, baseModifiers: [ModifierKey], logicalKey: KeyboardKey, absorbsModifiers: Bool, intervalMs: Int, pressedCell: Int?)
         case repeatingMedia(key: KeyID, mediaKey: MediaKey, intervalMs: Int, pressedCell: Int?)
         case physicalPending(key: KeyID, tap: PhysicalTapAction, hold: PhysicalHoldAction)
         case consumed(key: KeyID, pressedCell: Int?)
@@ -861,7 +888,7 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
             activePress = .physicalPending(
                 key: key,
                 tap: .chord(.return),
-                hold: .switchInputSource
+                hold: .performAction(.os(.switchInputSource))
             )
             effects.append(.scheduleTimer(.physicalHold, fireAtNs: addMs(nowNs, config.physicalHoldMs)))
             return
@@ -886,7 +913,7 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
             effects.append(.cancelTimer(.directionHold))
             activePress = .idle
 
-        case .repeatingChord(let heldKey, _, _, _, _):
+        case .repeatingChord(let heldKey, _, _, _, _, _):
             guard heldKey == key else { return }
             effects.append(.cancelTimer(.keyRepeat))
             activePress = .idle
@@ -903,7 +930,7 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
             switch tapAction {
             case .chord(let logicalKey):
                 let chord = composeAndConsumeModifiers(baseModifiers: [], key: logicalKey)
-                effects.append(.emitChord(chord))
+                effects.append(.performAction(.input(.keyChord(chord))))
             case .cyclePage(let step):
                 cyclePage(step: step, effects: &effects)
             case .dismiss:
@@ -931,12 +958,14 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
 
         case .keyRepeat:
             switch activePress {
-            case .repeatingChord(_, let baseMods, let logicalKey, let intervalMs, _):
-                let chord = composeAndConsumeModifiers(baseModifiers: baseMods, key: logicalKey)
-                effects.append(.emitChord(chord))
+            case .repeatingChord(_, let baseMods, let logicalKey, let absorbsModifiers, let intervalMs, _):
+                let chord = absorbsModifiers
+                    ? composeAndConsumeModifiers(baseModifiers: baseMods, key: logicalKey)
+                    : KeyChord(modifiers: baseMods, key: logicalKey)
+                effects.append(.performAction(.input(.keyChord(chord))))
                 effects.append(.scheduleTimer(.keyRepeat, fireAtNs: addMs(nowNs, intervalMs)))
             case .repeatingMedia(_, let mediaKey, let intervalMs, _):
-                effects.append(.emitMedia(mediaKey))
+                effects.append(.performAction(.input(.mediaKey(mediaKey))))
                 effects.append(.scheduleTimer(.keyRepeat, fireAtNs: addMs(nowNs, intervalMs)))
             default:
                 break
@@ -955,8 +984,8 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
                 }
                 effects.append(.flashHint("\(mod.shortSymbol) · \(stateLabel)"))
 
-            case .switchInputSource:
-                effects.append(.switchInputSource)
+            case .performAction(let action):
+                effects.append(.performAction(action))
 
             case .cycleDockPosition:
                 dockPosition = dockPosition.nextCycle
@@ -974,51 +1003,84 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
         let cellIdx = cursorRow * page.cols + cursorCol
 
         switch cell.kind {
+        case .control(let control):
+            activateControl(control, cellIndex: cellIdx, effects: &effects)
+
+        case .action(let action, let absorbsModifiers):
+            activateAction(action, absorbsModifiers: absorbsModifiers, cellIndex: cellIdx, nowNs: nowNs, effects: &effects)
+        }
+    }
+
+    private mutating func activateControl(
+        _ control: VirtualKeyboardControl,
+        cellIndex: Int,
+        effects: inout [VirtualKeyboardEffect]
+    ) {
+        switch control {
         case .empty:
             activePress = .consumed(key: config.confirmKey, pressedCell: nil)
 
-        case .key(let logicalKey):
-            let chord = composeAndConsumeModifiers(baseModifiers: [], key: logicalKey)
-            effects.append(.emitChord(chord))
-            activePress = .repeatingChord(
-                key: config.confirmKey,
-                baseModifiers: [],
-                logicalKey: logicalKey,
-                intervalMs: config.okRepeatIntervalMs,
-                pressedCell: cellIdx
-            )
-            effects.append(.scheduleTimer(.keyRepeat, fireAtNs: addMs(nowNs, config.okRepeatDelayMs)))
+        case .modifier(let mod):
+            _ = cycleModifierLatch(mod)
+            activePress = .consumed(key: config.confirmKey, pressedCell: cellIndex)
 
-        case .chord(let baseChord):
+        case .clearModifiers:
+            let hadAny = !modifierStates.isEmpty
+            modifierStates.removeAll()
+            if hadAny {
+                effects.append(.flashHint("已清空修饰键"))
+            }
+            activePress = .consumed(key: config.confirmKey, pressedCell: cellIndex)
+
+        case .cycleDockPosition:
+            dockPosition = dockPosition.nextCycle
+            effects.append(.flashHint("已移至\(dockPosition.displayLabel)"))
+            activePress = .consumed(key: config.confirmKey, pressedCell: cellIndex)
+
+        case .switchMonitor:
+            if monitorCount > 1 {
+                let nextIdx = (monitorIndex + 1) % monitorCount
+                effects.append(.switchMonitor(nextIndex: nextIdx))
+            } else {
+                effects.append(.flashHint("当前仅 1 块屏幕"))
+            }
+            activePress = .consumed(key: config.confirmKey, pressedCell: cellIndex)
+
+        case .dismiss:
+            dismissLocked(effects: &effects)
+        }
+    }
+
+    private mutating func activateAction(
+        _ action: Action,
+        absorbsModifiers: Bool,
+        cellIndex: Int,
+        nowNs: UInt64,
+        effects: inout [VirtualKeyboardEffect]
+    ) {
+        switch action {
+        case .input(.keyChord(let baseChord)):
             if let logicalKey = baseChord.key {
-                let chord = composeAndConsumeModifiers(baseModifiers: baseChord.modifiers, key: logicalKey)
-                effects.append(.emitChord(chord))
+                let chord = absorbsModifiers
+                    ? composeAndConsumeModifiers(baseModifiers: baseChord.modifiers, key: logicalKey)
+                    : baseChord
+                effects.append(.performAction(.input(.keyChord(chord))))
                 activePress = .repeatingChord(
                     key: config.confirmKey,
                     baseModifiers: baseChord.modifiers,
                     logicalKey: logicalKey,
+                    absorbsModifiers: absorbsModifiers,
                     intervalMs: config.okRepeatIntervalMs,
-                    pressedCell: cellIdx
+                    pressedCell: cellIndex
                 )
                 effects.append(.scheduleTimer(.keyRepeat, fireAtNs: addMs(nowNs, config.okRepeatDelayMs)))
             } else if !baseChord.modifiers.isEmpty {
-                effects.append(.emitChord(baseChord))
-                activePress = .consumed(key: config.confirmKey, pressedCell: cellIdx)
+                effects.append(.performAction(.input(.keyChord(baseChord))))
+                activePress = .consumed(key: config.confirmKey, pressedCell: cellIndex)
             }
 
-        case .chordSequence(let chords, let stepDelayMs):
-            if !chords.isEmpty {
-                consumeStickyModifiers()
-                effects.append(.emitChordSequence(chords, stepDelayMs: stepDelayMs))
-            }
-            activePress = .consumed(key: config.confirmKey, pressedCell: cellIdx)
-
-        case .modifier(let mod):
-            _ = cycleModifierLatch(mod)
-            activePress = .consumed(key: config.confirmKey, pressedCell: cellIdx)
-
-        case .media(let mediaKey):
-            effects.append(.emitMedia(mediaKey))
+        case .input(.mediaKey(let mediaKey)):
+            effects.append(.performAction(.input(.mediaKey(mediaKey))))
             let repeatable: Bool = switch mediaKey {
             case .volumeUp, .volumeDown, .brightnessUp, .brightnessDown: true
             case .mute, .playPause, .nextTrack, .previousTrack: false
@@ -1028,45 +1090,23 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
                     key: config.confirmKey,
                     mediaKey: mediaKey,
                     intervalMs: 110,
-                    pressedCell: cellIdx
+                    pressedCell: cellIndex
                 )
                 effects.append(.scheduleTimer(.keyRepeat, fireAtNs: addMs(nowNs, config.okRepeatDelayMs)))
             } else {
-                activePress = .consumed(key: config.confirmKey, pressedCell: cellIdx)
+                activePress = .consumed(key: config.confirmKey, pressedCell: cellIndex)
             }
 
-        case .systemAction(let sysAction):
-            effects.append(.emitSystemAction(sysAction))
-            activePress = .consumed(key: config.confirmKey, pressedCell: cellIdx)
-
-        case .clearModifiers:
-            let hadAny = !modifierStates.isEmpty
-            modifierStates.removeAll()
-            if hadAny {
-                effects.append(.flashHint("已清空修饰键"))
+        case .macro(let macro):
+            if !macro.steps.isEmpty {
+                consumeStickyModifiers()
+                effects.append(.performAction(.macro(macro)))
             }
-            activePress = .consumed(key: config.confirmKey, pressedCell: cellIdx)
+            activePress = .consumed(key: config.confirmKey, pressedCell: cellIndex)
 
-        case .switchInputSource:
-            effects.append(.switchInputSource)
-            activePress = .consumed(key: config.confirmKey, pressedCell: cellIdx)
-
-        case .cycleDockPosition:
-            dockPosition = dockPosition.nextCycle
-            effects.append(.flashHint("已移至\(dockPosition.displayLabel)"))
-            activePress = .consumed(key: config.confirmKey, pressedCell: cellIdx)
-
-        case .switchMonitor:
-            if monitorCount > 1 {
-                let nextIdx = (monitorIndex + 1) % monitorCount
-                effects.append(.switchMonitor(nextIndex: nextIdx))
-            } else {
-                effects.append(.flashHint("当前仅 1 块屏幕"))
-            }
-            activePress = .consumed(key: config.confirmKey, pressedCell: cellIdx)
-
-        case .dismiss:
-            dismissLocked(effects: &effects)
+        case .input(.mouseClick), .input(.scrollStep), .os, .engine:
+            effects.append(.performAction(action))
+            activePress = .consumed(key: config.confirmKey, pressedCell: cellIndex)
         }
     }
 
@@ -1319,7 +1359,7 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
         let isShiftActive = (modifierStates[.leftShift] ?? .off) != .off || (modifierStates[.rightShift] ?? .off) != .off
 
         let pressedCell: Int? = switch activePress {
-        case .repeatingChord(_, _, _, _, let idx): idx
+        case .repeatingChord(_, _, _, _, _, let idx): idx
         case .repeatingMedia(_, _, _, let idx): idx
         case .consumed(_, let idx): idx
         default: nil

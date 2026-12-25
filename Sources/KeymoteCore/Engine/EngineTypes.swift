@@ -33,6 +33,7 @@ public enum EngineInput: Equatable, Sendable {
     case deviceDisconnected(atNs: UInt64)
     case reloadKeymap(Keymap, atNs: UInt64)
     case selectLockedLayer(LayerID?, atNs: UInt64)
+    case performEngineAction(EngineAction, atNs: UInt64)
     case closeTool(atNs: UInt64)
     case resetAll(atNs: UInt64)
 }

@@ -15,53 +15,54 @@ struct VirtualKeyboardEngineTests {
             #expect(page.rows == 5)
             #expect(page.cols == 10)
             #expect(page.cells.count == 50)
-            // Bottom Row 4: p31n outer-to-inner mirror + fn / 清饰 in center
-            #expect(page.cell(row: 4, col: 0)?.kind == .modifier(.leftOption))
-            #expect(page.cell(row: 4, col: 1)?.kind == .modifier(.leftCommand))
-            #expect(page.cell(row: 4, col: 2)?.kind == .modifier(.leftShift))
-            #expect(page.cell(row: 4, col: 3)?.kind == .modifier(.leftControl))
-            #expect(page.cell(row: 4, col: 4)?.kind == .modifier(.fn))
-            #expect(page.cell(row: 4, col: 5)?.kind == .clearModifiers)
-            #expect(page.cell(row: 4, col: 6)?.kind == .modifier(.rightControl))
-            #expect(page.cell(row: 4, col: 7)?.kind == .modifier(.rightShift))
-            #expect(page.cell(row: 4, col: 8)?.kind == .modifier(.rightCommand))
-            #expect(page.cell(row: 4, col: 9)?.kind == .modifier(.rightOption))
+            // Bottom Row 4: p31n outer-to-inner mirror + fn / 清饰 in center (tool-private controls)
+            #expect(page.cell(row: 4, col: 0)?.kind == .control(.modifier(.leftOption)))
+            #expect(page.cell(row: 4, col: 1)?.kind == .control(.modifier(.leftCommand)))
+            #expect(page.cell(row: 4, col: 2)?.kind == .control(.modifier(.leftShift)))
+            #expect(page.cell(row: 4, col: 3)?.kind == .control(.modifier(.leftControl)))
+            #expect(page.cell(row: 4, col: 4)?.kind == .control(.modifier(.fn)))
+            #expect(page.cell(row: 4, col: 5)?.kind == .control(.clearModifiers))
+            #expect(page.cell(row: 4, col: 6)?.kind == .control(.modifier(.rightControl)))
+            #expect(page.cell(row: 4, col: 7)?.kind == .control(.modifier(.rightShift)))
+            #expect(page.cell(row: 4, col: 8)?.kind == .control(.modifier(.rightCommand)))
+            #expect(page.cell(row: 4, col: 9)?.kind == .control(.modifier(.rightOption)))
         }
 
         // Page 0 (输入): Row 0 has standard top-row digits 1..0; Row 2 Col 9 has Shuangpin `;`
         let input = config.pages[0]
-        #expect(input.cell(row: 0, col: 0)?.kind == .key(.digit1))
-        #expect(input.cell(row: 0, col: 9)?.kind == .key(.digit0))
+        #expect(input.cell(row: 0, col: 0)?.kind == .action(.keyChord(KeyChord(key: .digit1)), absorbsModifiers: true))
+        #expect(input.cell(row: 0, col: 9)?.kind == .action(.keyChord(KeyChord(key: .digit0)), absorbsModifiers: true))
         let semi = input.cell(row: 2, col: 9)
         #expect(semi?.label == ";")
         #expect(semi?.shiftedLabel == ":")
-        #expect(semi?.kind == .key(.semicolon))
+        #expect(semi?.kind == .action(.keyChord(KeyChord(key: .semicolon)), absorbsModifiers: true))
 
         // Page 1 (导航): Left 5×4 custom nav + `` ` `` / Return / dual Space; Right 4×4 editing shortcuts
         let nav = config.pages[1]
-        #expect(nav.cell(row: 0, col: 0)?.kind == .key(.escape))
+        #expect(nav.cell(row: 0, col: 0)?.kind == .action(.keyChord(KeyChord(key: .escape)), absorbsModifiers: true))
         #expect(nav.cell(row: 0, col: 1)?.isEmpty == true)
-        #expect(nav.cell(row: 0, col: 2)?.kind == .key(.pageUp))
+        #expect(nav.cell(row: 0, col: 2)?.kind == .action(.keyChord(KeyChord(key: .pageUp)), absorbsModifiers: true))
         #expect(nav.cell(row: 0, col: 3)?.isEmpty == true)
-        #expect(nav.cell(row: 0, col: 4)?.kind == .key(.forwardDelete))
-        #expect(nav.cell(row: 1, col: 0)?.kind == .key(.grave))
-        #expect(nav.cell(row: 1, col: 1)?.kind == .key(.home))
-        #expect(nav.cell(row: 1, col: 2)?.kind == .key(.pageDown))
-        #expect(nav.cell(row: 1, col: 3)?.kind == .key(.end))
-        #expect(nav.cell(row: 1, col: 4)?.kind == .key(.delete))
-        #expect(nav.cell(row: 2, col: 0)?.kind == .key(.tab))
-        #expect(nav.cell(row: 2, col: 2)?.kind == .key(.upArrow))
-        #expect(nav.cell(row: 2, col: 4)?.kind == .key(.return))
-        #expect(nav.cell(row: 3, col: 0)?.kind == .key(.space))
-        #expect(nav.cell(row: 3, col: 1)?.kind == .key(.leftArrow))
-        #expect(nav.cell(row: 3, col: 2)?.kind == .key(.downArrow))
-        #expect(nav.cell(row: 3, col: 3)?.kind == .key(.rightArrow))
-        #expect(nav.cell(row: 3, col: 4)?.kind == .key(.space))
-        #expect(nav.cell(row: 0, col: 6)?.kind == .chord(KeyChord(modifiers: [.leftCommand], key: .a)))
-        #expect(nav.cell(row: 0, col: 7)?.kind == .chord(KeyChord(modifiers: [.leftCommand], key: .c)))
-        #expect(nav.cell(row: 0, col: 8)?.kind == .chord(KeyChord(modifiers: [.leftCommand], key: .v)))
-        #expect(nav.cell(row: 0, col: 9)?.kind == .chord(KeyChord(modifiers: [.leftCommand], key: .x)))
-        #expect(nav.cell(row: 1, col: 8)?.kind == .chord(KeyChord(modifiers: [.leftCommand], key: .f)))
+        #expect(nav.cell(row: 0, col: 4)?.kind == .action(.keyChord(KeyChord(key: .forwardDelete)), absorbsModifiers: true))
+        #expect(nav.cell(row: 1, col: 0)?.kind == .action(.keyChord(KeyChord(key: .grave)), absorbsModifiers: true))
+        #expect(nav.cell(row: 1, col: 1)?.kind == .action(.keyChord(KeyChord(key: .home)), absorbsModifiers: true))
+        #expect(nav.cell(row: 1, col: 2)?.kind == .action(.keyChord(KeyChord(key: .pageDown)), absorbsModifiers: true))
+        #expect(nav.cell(row: 1, col: 3)?.kind == .action(.keyChord(KeyChord(key: .end)), absorbsModifiers: true))
+        #expect(nav.cell(row: 1, col: 4)?.kind == .action(.keyChord(KeyChord(key: .delete)), absorbsModifiers: true))
+        #expect(nav.cell(row: 2, col: 0)?.kind == .action(.keyChord(KeyChord(key: .tab)), absorbsModifiers: true))
+        #expect(nav.cell(row: 2, col: 2)?.kind == .action(.keyChord(KeyChord(key: .upArrow)), absorbsModifiers: true))
+        #expect(nav.cell(row: 2, col: 4)?.kind == .action(.keyChord(KeyChord(key: .return)), absorbsModifiers: true))
+        #expect(nav.cell(row: 3, col: 0)?.kind == .action(.keyChord(KeyChord(key: .space)), absorbsModifiers: true))
+        #expect(nav.cell(row: 3, col: 1)?.kind == .action(.keyChord(KeyChord(key: .leftArrow)), absorbsModifiers: true))
+        #expect(nav.cell(row: 3, col: 2)?.kind == .action(.keyChord(KeyChord(key: .downArrow)), absorbsModifiers: true))
+        #expect(nav.cell(row: 3, col: 3)?.kind == .action(.keyChord(KeyChord(key: .rightArrow)), absorbsModifiers: true))
+        #expect(nav.cell(row: 3, col: 4)?.kind == .action(.keyChord(KeyChord(key: .space)), absorbsModifiers: true))
+        #expect(nav.cell(row: 0, col: 6)?.kind == .action(.keyChord(KeyChord(modifiers: [.leftCommand], key: .a)), absorbsModifiers: true))
+        #expect(nav.cell(row: 0, col: 7)?.kind == .action(.keyChord(KeyChord(modifiers: [.leftCommand], key: .c)), absorbsModifiers: true))
+        #expect(nav.cell(row: 0, col: 8)?.kind == .action(.keyChord(KeyChord(modifiers: [.leftCommand], key: .v)), absorbsModifiers: true))
+        #expect(nav.cell(row: 0, col: 9)?.kind == .action(.keyChord(KeyChord(modifiers: [.leftCommand], key: .x)), absorbsModifiers: true))
+        #expect(nav.cell(row: 1, col: 8)?.kind == .action(.keyChord(KeyChord(modifiers: [.leftCommand], key: .f)), absorbsModifiers: true))
+        #expect(nav.cell(row: 2, col: 8)?.kind == .action(.os(.switchInputSource), absorbsModifiers: false))
 
         // Page 2 (符号): Row 3 has paired auto-center macros () [] {} <> | "" '' ``
         let symbols = config.pages[2]
@@ -73,30 +74,31 @@ struct VirtualKeyboardEngineTests {
         // Page 3 (数字): Centered Cols 3..7 pure macOS Keypad keycodes (18/18 Keypad keys)
         let keypad = config.pages[3]
         #expect(keypad.cell(row: 1, col: 0)?.isEmpty == true)
-        #expect(keypad.cell(row: 0, col: 3)?.kind == .key(.keypadClear))
-        #expect(keypad.cell(row: 0, col: 4)?.kind == .key(.keypadEquals))
-        #expect(keypad.cell(row: 0, col: 7)?.kind == .key(.keypadEnter))
-        #expect(keypad.cell(row: 1, col: 4)?.kind == .key(.keypad7))
-        #expect(keypad.cell(row: 3, col: 3)?.kind == .key(.keypad0))
-        #expect(keypad.cell(row: 3, col: 7)?.kind == .key(.keypadDecimal))
+        #expect(keypad.cell(row: 0, col: 3)?.kind == .action(.keyChord(KeyChord(key: .keypadClear)), absorbsModifiers: true))
+        #expect(keypad.cell(row: 0, col: 4)?.kind == .action(.keyChord(KeyChord(key: .keypadEquals)), absorbsModifiers: true))
+        #expect(keypad.cell(row: 0, col: 7)?.kind == .action(.keyChord(KeyChord(key: .keypadEnter)), absorbsModifiers: true))
+        #expect(keypad.cell(row: 1, col: 4)?.kind == .action(.keyChord(KeyChord(key: .keypad7)), absorbsModifiers: true))
+        #expect(keypad.cell(row: 3, col: 3)?.kind == .action(.keyChord(KeyChord(key: .keypad0)), absorbsModifiers: true))
+        #expect(keypad.cell(row: 3, col: 7)?.kind == .action(.keyChord(KeyChord(key: .keypadDecimal)), absorbsModifiers: true))
 
-        // Page 4 (系统): Left 5×4 F1–F20 + Right 5×4 native macOS system actions, screenshots, volume/media, OSK controls (no brightness)
+        // Page 4 (系统): Left 5×4 F1–F20 + Right 5×4 native OS APIs, keyboard-synthesized shortcuts, macros, media & private OSK controls
         let system = config.pages[4]
-        #expect(system.cell(row: 0, col: 0)?.kind == .key(.f1))
-        #expect(system.cell(row: 1, col: 4)?.kind == .key(.f10))
-        #expect(system.cell(row: 2, col: 0)?.kind == .key(.f11))
-        #expect(system.cell(row: 3, col: 4)?.kind == .key(.f20))
-        #expect(system.cell(row: 0, col: 5)?.kind == .systemAction(.missionControl))
-        #expect(system.cell(row: 0, col: 6)?.kind == .systemAction(.showDesktop))
-        #expect(system.cell(row: 0, col: 7)?.kind == .systemAction(.appExpose))
-        #expect(system.cell(row: 0, col: 8)?.kind == .systemAction(.launchpad))
-        #expect(system.cell(row: 0, col: 9)?.kind == .systemAction(.lockScreen))
-        #expect(system.cell(row: 1, col: 5)?.kind == .systemAction(.screenshotToolbar))
-        #expect(system.cell(row: 1, col: 9)?.kind == .systemAction(.forceQuitDialog))
-        #expect(system.cell(row: 2, col: 7)?.kind == .media(.volumeUp))
-        #expect(system.cell(row: 2, col: 9)?.kind == .switchMonitor)
-        #expect(system.cell(row: 3, col: 9)?.kind == .dismiss)
-        #expect(!system.cells.contains { $0.kind == .media(.brightnessUp) || $0.kind == .media(.brightnessDown) })
+        #expect(system.cell(row: 0, col: 0)?.kind == .action(.keyChord(KeyChord(key: .f1)), absorbsModifiers: true))
+        #expect(system.cell(row: 1, col: 4)?.kind == .action(.keyChord(KeyChord(key: .f10)), absorbsModifiers: true))
+        #expect(system.cell(row: 2, col: 0)?.kind == .action(.keyChord(KeyChord(key: .f11)), absorbsModifiers: true))
+        #expect(system.cell(row: 3, col: 4)?.kind == .action(.keyChord(KeyChord(key: .f20)), absorbsModifiers: true))
+        #expect(system.cell(row: 0, col: 5)?.kind == .action(.os(.missionControl), absorbsModifiers: false))
+        #expect(system.cell(row: 0, col: 6)?.kind == .action(.os(.showDesktop), absorbsModifiers: false))
+        #expect(system.cell(row: 0, col: 7)?.kind == .action(.os(.appExpose), absorbsModifiers: false))
+        #expect(system.cell(row: 0, col: 8)?.kind == .action(.os(.launchpad), absorbsModifiers: false))
+        #expect(system.cell(row: 0, col: 9)?.kind == .action(.keyChord(KeyChord(modifiers: [.leftControl, .leftCommand], key: .q)), absorbsModifiers: true))
+        #expect(system.cell(row: 1, col: 5)?.kind == .action(.os(.screenshotToolbar), absorbsModifiers: false))
+        #expect(system.cell(row: 1, col: 9)?.kind == .action(.keyChord(KeyChord(modifiers: [.leftOption, .leftCommand], key: .escape)), absorbsModifiers: true))
+        #expect(system.cell(row: 2, col: 7)?.kind == .action(.mediaKey(.volumeUp), absorbsModifiers: false))
+        #expect(system.cell(row: 2, col: 9)?.kind == .control(.switchMonitor))
+        #expect(system.cell(row: 3, col: 8)?.kind == .action(.os(.switchInputSource), absorbsModifiers: false))
+        #expect(system.cell(row: 3, col: 9)?.kind == .control(.dismiss))
+        #expect(!system.cells.contains { $0.kind == .action(.mediaKey(.brightnessUp), absorbsModifiers: false) || $0.kind == .action(.mediaKey(.brightnessDown), absorbsModifiers: false) })
 
         // Codable round-trip verification
         let data = try JSONEncoder().encode(config)
@@ -196,10 +198,10 @@ struct VirtualKeyboardEngineTests {
         #expect(engine.cursorRow == 0)
         #expect(engine.cursorCol == 7)
         let copyOut = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(350))))
-        #expect(copyOut.effects.contains(.emitChord(KeyChord(modifiers: [.leftCommand], key: .c))))
+        #expect(copyOut.effects.contains(.performAction(.keyChord(KeyChord(modifiers: [.leftCommand], key: .c)))))
         _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(380))))
 
-        // 2. Page 2 (符号): Move to Row 3 Col 0 (`()` paired macro -> emits [Shift+9, Shift+0, LeftArrow])
+        // 2. Page 2 (符号): Move to Row 3 Col 0 (`()` paired macro -> emits MacroAction [Shift+9, Shift+0, LeftArrow])
         _ = engine.handle(.keyEdge(.init(key: .volDown, kind: .down, timestampNs: ms(410))))
         _ = engine.handle(.keyEdge(.init(key: .volDown, kind: .up, timestampNs: ms(430))))
         #expect(engine.pageIndex == 2)
@@ -217,11 +219,11 @@ struct VirtualKeyboardEngineTests {
 
         let pairOut = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(600))))
         #expect(pairOut.effects == [
-            .emitChordSequence([
+            .performAction(.chordSequence([
                 KeyChord(modifiers: [.leftShift], key: .digit9),
                 KeyChord(modifiers: [.leftShift], key: .digit0),
                 KeyChord(key: .leftArrow),
-            ], stepDelayMs: 16),
+            ], stepDelayMs: 16, label: "()")),
         ])
         _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(630))))
 
@@ -233,7 +235,7 @@ struct VirtualKeyboardEngineTests {
         #expect(engine.cursorRow == 3)
         #expect(engine.cursorCol == 3)
         let kpZero = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(730))))
-        #expect(kpZero.effects.contains(.emitChord(KeyChord(key: .keypad0))))
+        #expect(kpZero.effects.contains(.performAction(.keyChord(KeyChord(key: .keypad0)))))
         _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(760))))
 
         // 4. Page 4 (系统): Cursor stays at Row 3 Col 3 (`F19`); move right to Col 7 (`下曲`) then up 1 -> Row 2 Col 7 (`音+` = volumeUp hold-repeat)
@@ -251,18 +253,18 @@ struct VirtualKeyboardEngineTests {
 
         let volDown = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(920))))
         #expect(volDown.effects == [
-            .emitMedia(.volumeUp),
+            .performAction(.mediaKey(.volumeUp)),
             .scheduleTimer(.keyRepeat, fireAtNs: ms(1180)),
         ])
         let volRepeat = engine.handle(.timerFired(.keyRepeat, atNs: ms(1180)))
         #expect(volRepeat.effects == [
-            .emitMedia(.volumeUp),
+            .performAction(.mediaKey(.volumeUp)),
             .scheduleTimer(.keyRepeat, fireAtNs: ms(1290)),
         ])
         let volUp = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(1220))))
         #expect(volUp.effects == [.cancelTimer(.keyRepeat)])
 
-        // Jump up to Row 0 Col 7, step left 1 -> Row 0 Col 6 (`桌面` = .showDesktop native system action)
+        // Jump up to Row 0 Col 7, step left 1 -> Row 0 Col 6 (`桌面` = .os(.showDesktop) native system action)
         _ = engine.handle(.keyEdge(.init(key: .up, kind: .down, timestampNs: ms(1260))))
         _ = engine.handle(.timerFired(.directionHold, atNs: ms(1460)))
         _ = engine.handle(.keyEdge(.init(key: .up, kind: .up, timestampNs: ms(1480))))
@@ -271,7 +273,7 @@ struct VirtualKeyboardEngineTests {
         #expect(engine.cursorRow == 0)
         #expect(engine.cursorCol == 6)
         let desktopOut = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(1560))))
-        #expect(desktopOut.effects == [.emitSystemAction(.showDesktop)])
+        #expect(desktopOut.effects == [.performAction(.os(.showDesktop))])
         _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(1590))))
 
         // Hold left from Col 6 (`桌面`) -> jumps exact -5 across midline straight into Col 1 (`F2`)!
@@ -281,7 +283,7 @@ struct VirtualKeyboardEngineTests {
         #expect(engine.cursorRow == 0)
         #expect(engine.cursorCol == 1)
         let f2Out = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(1880))))
-        #expect(f2Out.effects.contains(.emitChord(KeyChord(key: .f2))))
+        #expect(f2Out.effects.contains(.performAction(.keyChord(KeyChord(key: .f2)))))
         _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(1900))))
     }
 
@@ -334,7 +336,7 @@ struct VirtualKeyboardEngineTests {
         #expect(engine.cursorCol == 7)
 
         let fire1 = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(1400))))
-        #expect(fire1.effects.contains(.emitChord(KeyChord(modifiers: [.leftCommand, .rightShift], key: .digit8))))
+        #expect(fire1.effects.contains(.performAction(.keyChord(KeyChord(modifiers: [.leftCommand, .rightShift], key: .digit8)))))
         #expect(engine.modifierStates[.rightShift] == nil)
         #expect(engine.modifierStates[.leftCommand] == .locked)
         #expect(!engine.snapshot.isShiftActive)
@@ -342,7 +344,7 @@ struct VirtualKeyboardEngineTests {
 
         // Tap OK again -> still carries locked 左⌘
         let fire2 = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(1500))))
-        #expect(fire2.effects.contains(.emitChord(KeyChord(modifiers: [.leftCommand], key: .digit8))))
+        #expect(fire2.effects.contains(.performAction(.keyChord(KeyChord(modifiers: [.leftCommand], key: .digit8)))))
         _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(1540))))
 
         // Move to Row 4 Col 5 (清饰) and tap OK -> clears locked 左⌘
@@ -414,21 +416,21 @@ struct VirtualKeyboardEngineTests {
     func physicalShortcutsLeftModifierHoldsMenuIMEAndTVDock() {
         var engine = VirtualKeyboardEngine()
 
-        // 1. Short taps: Back -> Delete, Home -> Space, Menu -> Return (each fires on release)
+        // 1. Short taps: Back -> Delete, Home -> Space, Menu -> Return (each fires on release via unified Action)
         let backDown = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(100))))
         #expect(backDown.effects == [.scheduleTimer(.physicalHold, fireAtNs: ms(320))])
         let backUp = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(160))))
-        #expect(backUp.effects == [.cancelTimer(.physicalHold), .emitChord(KeyChord(key: .delete))])
+        #expect(backUp.effects == [.cancelTimer(.physicalHold), .performAction(.keyChord(KeyChord(key: .delete)))])
 
         let homeDown = engine.handle(.keyEdge(.init(key: .home, kind: .down, timestampNs: ms(200))))
         #expect(homeDown.effects == [.scheduleTimer(.physicalHold, fireAtNs: ms(420))])
         let homeUp = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(260))))
-        #expect(homeUp.effects == [.cancelTimer(.physicalHold), .emitChord(KeyChord(key: .space))])
+        #expect(homeUp.effects == [.cancelTimer(.physicalHold), .performAction(.keyChord(KeyChord(key: .space)))])
 
         let menuDown = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(300))))
         #expect(menuDown.effects == [.scheduleTimer(.physicalHold, fireAtNs: ms(520))])
         let menuUp = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(360))))
-        #expect(menuUp.effects == [.cancelTimer(.physicalHold), .emitChord(KeyChord(key: .return))])
+        #expect(menuUp.effects == [.cancelTimer(.physicalHold), .performAction(.keyChord(KeyChord(key: .return)))])
 
         // 2. Physical holds on Back / Home / Vol+ / Vol- cycle Left Option / Command / Shift / Control (same 3-state latch as OSK tiles)
         let modHolds: [(KeyID, ModifierKey, String)] = [
@@ -480,15 +482,15 @@ struct VirtualKeyboardEngineTests {
         let spotlightOut = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(now + 60))))
         #expect(spotlightOut.effects == [
             .cancelTimer(.physicalHold),
-            .emitChord(KeyChord(modifiers: [.leftCommand], key: .space)),
+            .performAction(.keyChord(KeyChord(modifiers: [.leftCommand], key: .space))),
         ])
         #expect(engine.modifierStates.isEmpty)
         now += 200
 
-        // 4. Menu hold >= 220ms switches Chinese/English input source without firing Return on release
+        // 4. Menu hold >= 220ms dispatches unified .os(.switchInputSource) without firing Return on release
         _ = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(now))))
         let imeHold = engine.handle(.timerFired(.physicalHold, atNs: ms(now + 220)))
-        #expect(imeHold.effects == [.switchInputSource])
+        #expect(imeHold.effects == [.performAction(.os(.switchInputSource))])
         let imeUp = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(now + 280))))
         #expect(imeUp.effects.isEmpty)
         now += 400
@@ -519,5 +521,39 @@ struct VirtualKeyboardEngineTests {
         let closeUp = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(now + 80))))
         #expect(closeUp.effects == [.cancelTimer(.physicalHold), .dismissed])
         #expect(engine.isDone)
+    }
+
+    @Test("虚拟键盘格子原生支持任意通用 Action（命令行 / 切 App / 引擎动作），与工具专有控制严格解耦")
+    func virtualKeyboardDispatchesArbitraryGlobalActions() {
+        let filmCmd = CommandSpec(executable: "/usr/local/bin/filmwmctl", arguments: ["focus", "right"], label: "右窗")
+        let customPage = VirtualKeyboardPageSpec(
+            id: "custom",
+            name: "自定义",
+            rows: 1,
+            cols: 3,
+            cells: [
+                .action("右窗", .os(.runCommand(filmCmd)), absorbsModifiers: false),
+                .action("Safari", .os(.activateApp(bundleID: "com.apple.Safari")), absorbsModifiers: false),
+                .action("网格", .engine(.openTool(.gridPointer)), absorbsModifiers: false),
+            ]
+        )
+        var engine = VirtualKeyboardEngine(
+            config: VirtualKeyboardConfig(pages: [customPage], initialRow: 0, initialCol: 0)
+        )
+
+        let cmdOut = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(10))))
+        #expect(cmdOut.effects == [.performAction(.os(.runCommand(filmCmd)))])
+        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(30))))
+
+        _ = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(50))))
+        _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(70))))
+        let appOut = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(90))))
+        #expect(appOut.effects == [.performAction(.os(.activateApp(bundleID: "com.apple.Safari")))])
+        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(110))))
+
+        _ = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(130))))
+        _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(150))))
+        let engineOut = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(170))))
+        #expect(engineOut.effects == [.performAction(.engine(.openTool(.gridPointer)))])
     }
 }

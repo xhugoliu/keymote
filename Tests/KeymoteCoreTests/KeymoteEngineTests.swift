@@ -62,19 +62,19 @@ struct KeymoteEngineTests {
         _ = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(100))))
         _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(150))))
         let nextOut = engine.handle(.timerFired(.doubleTap, atNs: ms(380)))
-        #expect(nextOut.effects == [.performAction(.systemMedia(.nextTrack))])
+        #expect(nextOut.effects == [.performAction(.mediaKey(.nextTrack))])
 
         // Double tap -> previousTrack immediately on 2nd down
         _ = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(500))))
         _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(540))))
         let prevOut = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(640))))
-        #expect(prevOut.effects == [.cancelTimer(.doubleTap), .performAction(.systemMedia(.previousTrack))])
+        #expect(prevOut.effects == [.cancelTimer(.doubleTap), .performAction(.mediaKey(.previousTrack))])
         _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(680))))
 
         // Hold >= 260ms -> playPause
         _ = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(800))))
         let pauseOut = engine.handle(.timerFired(.hold, atNs: ms(1060)))
-        #expect(pauseOut.effects == [.performAction(.systemMedia(.playPause))])
+        #expect(pauseOut.effects == [.performAction(.mediaKey(.playPause))])
         let pauseUp = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(1150))))
         #expect(pauseUp.effects.isEmpty)
     }
@@ -99,7 +99,7 @@ struct KeymoteEngineTests {
         // Home hold -> Mission Control
         _ = engine.handle(.keyEdge(.init(key: .home, kind: .down, timestampNs: ms(1000))))
         let homeHold = engine.handle(.timerFired(.hold, atNs: ms(1280)))
-        #expect(homeHold.effects == [.performAction(.systemAction(.missionControl))])
+        #expect(homeHold.effects == [.performAction(.os(.missionControl))])
         _ = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(1350))))
 
         // Home tap -> Ctrl+Option+N (fires after doubleTap window)
@@ -256,7 +256,7 @@ struct KeymoteEngineTests {
                     id: .base,
                     name: "默认",
                     bindings: [
-                        .volUp: KeyBehavior(hold: .repeat(.systemMedia(.volumeUp), fireOnDown: true)),
+                        .volUp: KeyBehavior(hold: .repeat(.mediaKey(.volumeUp), fireOnDown: true)),
                     ]
                 ),
             ]
@@ -265,13 +265,13 @@ struct KeymoteEngineTests {
         var engine = KeymoteEngine(keymap: keymap)
         let downOut = engine.handle(.keyEdge(.init(key: .volUp, kind: .down, timestampNs: ms(100))))
         #expect(downOut.effects == [
-            .performAction(.systemMedia(.volumeUp)),
+            .performAction(.mediaKey(.volumeUp)),
             .scheduleTimer(.repeat, fireAtNs: ms(300)),
         ])
 
         let tick1 = engine.handle(.timerFired(.repeat, atNs: ms(300)))
         #expect(tick1.effects == [
-            .performAction(.systemMedia(.volumeUp)),
+            .performAction(.mediaKey(.volumeUp)),
             .scheduleTimer(.repeat, fireAtNs: ms(350)),
         ])
 
@@ -739,5 +739,42 @@ struct KeymoteEngineTests {
         let vkIdle = engine.handle(.timerFired(.overlayIdle, atNs: ms(172_000)))
         #expect(vkIdle.effects == [.closeTool(.virtualKeyboard)])
         #expect(vkIdle.hud.activeToolID == nil)
+    }
+
+    @Test("统一 Action 抽象：物理层可直接绑定 OS 切输入法与序列宏，工具也可通过引擎动作切层")
+    func unifiedActionAbstractionAcrossLayerAndTool() {
+        let pairMacro = MacroAction.chordSequence(
+            [KeyChord(key: .leftBracket), KeyChord(key: .rightBracket), KeyChord(key: .leftArrow)],
+            stepDelayMs: 16,
+            label: "[]"
+        )
+        let keymap = Keymap(
+            baseLayerID: .base,
+            layers: [
+                .base: Layer(
+                    id: .base,
+                    name: "默认",
+                    bindings: [
+                        .menu: KeyBehavior(tap: .os(.switchInputSource)),
+                        .ok: KeyBehavior(tap: .macro(pairMacro)),
+                    ]
+                ),
+                .layer2: Layer(id: .layer2, name: "层 2", bindings: [:]),
+            ]
+        )
+
+        var engine = KeymoteEngine(keymap: keymap)
+        let imeOut = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(10))))
+        #expect(imeOut.effects == [.performAction(.os(.switchInputSource))])
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(30))))
+
+        let macroOut = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(50))))
+        #expect(macroOut.effects == [.performAction(.macro(pairMacro))])
+        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(70))))
+
+        // EngineAction dispatched back from a tool switches layer seamlessly
+        let switched = engine.handle(.performEngineAction(.setLayer(.layer2), atNs: ms(100)))
+        #expect(switched.hud.activeLayerID == .layer2)
+        #expect(switched.hud.source == .locked)
     }
 }

@@ -145,23 +145,14 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
         var didDismiss = false
         for effect in output.effects {
             switch effect {
-            case .emitChord(let chord):
-                runtime.tapKeyChord(chord)
-
-            case .emitChordSequence(let chords, let delayMs):
-                runtime.tapKeyChordSequence(chords, stepDelayMs: delayMs)
-
-            case .emitMedia(let mediaKey):
-                runtime.performAction(.systemMedia(mediaKey))
-
-            case .emitSystemAction(let sysAction):
-                runtime.performAction(.systemAction(sysAction))
-
-            case .switchInputSource:
-                let badge = InputSourceManager.switchToNextInputSource()
-                viewModel.inputSourceLabel = badge.shortLabel
-                viewModel.isChineseInputMode = badge.isChinese
-                flashHint("输入法：\(badge.localizedName)", duration: 1.0)
+            case .performAction(let action):
+                runtime.performAction(action)
+                if action == .os(.switchInputSource) {
+                    let badge = InputSourceManager.lastSwitchedBadge ?? InputSourceManager.currentBadge()
+                    viewModel.inputSourceLabel = badge.shortLabel
+                    viewModel.isChineseInputMode = badge.isChinese
+                    flashHint("输入法：\(badge.localizedName)", duration: 1.0)
+                }
 
             case .switchMonitor(let nextIdx):
                 let allScreens = NSScreen.screens
@@ -518,20 +509,22 @@ private struct VirtualKeyboardOverlayView: View {
         isSystemRightZone: Bool = false
     ) -> some View {
         let latchState: ModifierLatchState = {
-            if case .modifier(let mod) = cell.kind {
+            if case .control(.modifier(let mod)) = cell.kind {
                 return modifierStates[mod] ?? .off
             }
             return .off
         }()
 
         let isModifierKey: Bool = {
-            if case .modifier = cell.kind { return true }
+            if case .control(.modifier) = cell.kind { return true }
             return false
         }()
 
         let isControlKey: Bool = {
             switch cell.kind {
-            case .clearModifiers, .switchInputSource, .cycleDockPosition, .switchMonitor, .dismiss, .media, .systemAction:
+            case .control(.clearModifiers), .control(.cycleDockPosition), .control(.switchMonitor), .control(.dismiss):
+                return true
+            case .action(.input(.mediaKey), _), .action(.os, _):
                 return true
             default:
                 return false
@@ -539,22 +532,23 @@ private struct VirtualKeyboardOverlayView: View {
         }()
 
         let isPairMacro: Bool = {
-            if case .chordSequence(let chords, _) = cell.kind,
-               chords.count == 3, chords.last?.key == .leftArrow {
-                return true
+            if case .action(.macro(let macro), _) = cell.kind {
+                return macro.isAutoCenterPair
             }
             return false
         }()
 
         let isEditShortcut: Bool = {
-            if case .chord(let chord) = cell.kind {
+            if case .action(.input(.keyChord(let chord)), _) = cell.kind {
                 return chord.modifiers.contains(.leftCommand) || chord.modifiers.contains(.rightCommand)
             }
             return false
         }()
 
         let isNumpadDigit: Bool = {
-            if case .key(let k) = cell.kind {
+            if case .action(.input(.keyChord(let chord)), _) = cell.kind,
+               chord.modifiers.isEmpty,
+               let k = chord.key {
                 switch k {
                 case .keypad0, .keypad1, .keypad2, .keypad3, .keypad4,
                      .keypad5, .keypad6, .keypad7, .keypad8, .keypad9:
@@ -626,7 +620,7 @@ private struct VirtualKeyboardOverlayView: View {
         let label = cell.displayLabel(shiftActive: shiftActive, chineseMode: chineseMode)
         let secondaryHint = cell.secondaryHintLabel(shiftActive: shiftActive, chineseMode: chineseMode)
         let holdKeyTag: String? = {
-            if case .modifier(let mod) = cell.kind {
+            if case .control(.modifier(let mod)) = cell.kind {
                 return viewModel.modifierHoldBadges[mod]
             }
             return nil
