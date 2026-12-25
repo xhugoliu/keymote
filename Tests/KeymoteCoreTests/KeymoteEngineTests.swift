@@ -556,12 +556,17 @@ struct KeymoteEngineTests {
         #expect(toGrid.hud.keySummaries[.ok]?.holdLabel == "退出工具")
         _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(930))))
 
-        // TV entry + Overview tool pages reflect temporary Power/Voice fallback placeholders
+        // TV entry + Overview tool pages reflect temporary Power/Voice fallback placeholders & physical holds
         let toVK = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(1000))))
         #expect(toVK.hud.overviewTarget == .tool(.virtualKeyboard))
         #expect(toVK.hud.keySummaries[.tv]?.tapLabel == "退出键盘")
         #expect(toVK.hud.keySummaries[.tv]?.holdLabel == "移位(下上左右)")
         #expect(toVK.hud.keySummaries[.back]?.tapLabel == "退格 ⌫")
+        #expect(toVK.hud.keySummaries[.back]?.holdLabel == "左⌥(单/锁)")
+        #expect(toVK.hud.keySummaries[.home]?.holdLabel == "左⌘(单/锁)")
+        #expect(toVK.hud.keySummaries[.volUp]?.holdLabel == "左⇧(单/锁)")
+        #expect(toVK.hud.keySummaries[.volDown]?.holdLabel == "左⌃(单/锁)")
+        #expect(toVK.hud.keySummaries[.menu]?.holdLabel == "切换中英")
         #expect(toVK.hud.keySummaries[.power]?.holdLabel == "总览")
         #expect(toVK.hud.keySummaries[.voice]?.tapLabel == "左⌃左⇧左⌘")
         _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(1030))))

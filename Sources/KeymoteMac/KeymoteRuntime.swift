@@ -215,6 +215,10 @@ public final class KeymoteRuntime: @unchecked Sendable {
         executor.synthesizer.tapChord(chord)
     }
 
+    public func tapKeyChordSequence(_ chords: [KeyChord], stepDelayMs: Int = 16) {
+        executor.synthesizer.tapChordSequence(chords, stepDelayMs: stepDelayMs)
+    }
+
     public func performAction(_ action: Action) {
         executor.execute(.performAction(action))
     }

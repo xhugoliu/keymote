@@ -137,25 +137,48 @@ enum KeymoteSelfTest {
             return 1
         }
 
-        // 5. Verify VirtualKeyboardEngine 4-page p31n layout, TV hold 4-way dock cycle & TV tap dismiss
+        // 5. Verify VirtualKeyboardEngine 5-page 10×5 layout, Chinese conditional rendering, physical holds & TV hold/tap
         var vk = VirtualKeyboardEngine()
-        guard vk.config.pages.count == 4,
-              vk.snapshot.rows == 4, vk.snapshot.cols == 10,
-              vk.config.pages[0].cell(row: 1, col: 9)?.kind == .key(.semicolon),
-              vk.config.pages[0].cell(row: 3, col: 0)?.kind == .modifier(.leftOption),
-              vk.config.pages[1].cell(row: 0, col: 6)?.kind == .key(.digit7) else {
+        guard vk.config.pages.count == 5,
+              vk.snapshot.rows == 5, vk.snapshot.cols == 10,
+              vk.config.pages[0].cell(row: 0, col: 0)?.kind == .key(.digit1),
+              vk.config.pages[0].cell(row: 2, col: 9)?.kind == .key(.semicolon),
+              vk.config.pages[0].cell(row: 4, col: 0)?.kind == .modifier(.leftOption),
+              vk.config.pages[1].cell(row: 1, col: 0)?.kind == .key(.grave),
+              vk.config.pages[2].cell(row: 3, col: 0)?.label == "()",
+              vk.config.pages[2].cell(row: 3, col: 1)?.displayLabel(shiftActive: false, chineseMode: true) == "【】",
+              vk.config.pages[3].cell(row: 1, col: 4)?.kind == .key(.keypad7),
+              vk.config.pages[4].cell(row: 0, col: 0)?.kind == .key(.f1),
+              vk.config.pages[4].cell(row: 3, col: 4)?.kind == .key(.f20),
+              vk.config.pages[4].cell(row: 0, col: 6)?.kind == .systemAction(.showDesktop) else {
             fputs("Self-test failed: VirtualKeyboardEngine layout mismatch\n", stderr)
             return 1
         }
-        _ = vk.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: 10_000_000)))
-        _ = vk.handle(.timerFired(.closeHold, atNs: 250_000_000))
-        _ = vk.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: 300_000_000)))
+        // Back hold toggles leftOption latch; Menu hold switches IME
+        _ = vk.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: 10_000_000)))
+        _ = vk.handle(.timerFired(.physicalHold, atNs: 230_000_000))
+        _ = vk.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: 260_000_000)))
+        guard vk.modifierStates[.leftOption] == .sticky else {
+            fputs("Self-test failed: VirtualKeyboardEngine Back hold leftOption latch mismatch\n", stderr)
+            return 1
+        }
+        _ = vk.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: 300_000_000)))
+        let menuHold = vk.handle(.timerFired(.physicalHold, atNs: 520_000_000))
+        _ = vk.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: 560_000_000)))
+        guard menuHold.effects == [.switchInputSource] else {
+            fputs("Self-test failed: VirtualKeyboardEngine Menu hold IME switch mismatch\n", stderr)
+            return 1
+        }
+        // TV hold cycles dock; TV tap dismisses
+        _ = vk.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: 600_000_000)))
+        _ = vk.handle(.timerFired(.physicalHold, atNs: 840_000_000))
+        _ = vk.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: 890_000_000)))
         guard vk.dockPosition == .top, !vk.isDone else {
             fputs("Self-test failed: VirtualKeyboardEngine TV hold dock cycle mismatch\n", stderr)
             return 1
         }
-        _ = vk.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: 400_000_000)))
-        let vkClose = vk.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: 460_000_000)))
+        _ = vk.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: 950_000_000)))
+        let vkClose = vk.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: 1_010_000_000)))
         guard vkClose.effects.contains(.dismissed), vk.isDone else {
             fputs("Self-test failed: VirtualKeyboardEngine TV tap dismiss mismatch\n", stderr)
             return 1

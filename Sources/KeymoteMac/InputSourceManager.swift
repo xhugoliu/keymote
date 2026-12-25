@@ -9,11 +9,13 @@ public enum InputSourceManager {
         public let sourceID: String
         public let localizedName: String
         public let shortLabel: String
+        public let isChinese: Bool
 
-        public init(sourceID: String, localizedName: String, shortLabel: String) {
+        public init(sourceID: String, localizedName: String, shortLabel: String, isChinese: Bool = false) {
             self.sourceID = sourceID
             self.localizedName = localizedName
             self.shortLabel = shortLabel
+            self.isChinese = isChinese
         }
     }
 
@@ -24,11 +26,9 @@ public enum InputSourceManager {
 
     public static func currentBadge() -> InputSourceBadge {
         guard let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue() else {
-            return InputSourceBadge(sourceID: "", localizedName: "ABC", shortLabel: "ABC")
+            return InputSourceBadge(sourceID: "", localizedName: "ABC", shortLabel: "ABC", isChinese: false)
         }
-        let id = stringProperty(source, key: kTISPropertyInputSourceID) ?? ""
-        let name = stringProperty(source, key: kTISPropertyLocalizedName) ?? "ABC"
-        return InputSourceBadge(sourceID: id, localizedName: name, shortLabel: makeShortLabel(id: id, name: name))
+        return badge(for: source)
     }
 
     /// Cycles to the next enabled, selectable keyboard input source and returns the new badge.
@@ -58,13 +58,42 @@ public enum InputSourceManager {
         let currentID = currentBadge().sourceID
         let currentIdx = candidates.firstIndex { stringProperty($0, key: kTISPropertyInputSourceID) == currentID } ?? -1
         let nextSource = candidates[(currentIdx + 1) % candidates.count]
+        let targetBadge = badge(for: nextSource)
         TISSelectInputSource(nextSource)
-        return currentBadge()
+        let liveBadge = currentBadge()
+        return liveBadge.sourceID == targetBadge.sourceID ? liveBadge : targetBadge
+    }
+
+    private static func badge(for source: TISInputSource) -> InputSourceBadge {
+        let id = stringProperty(source, key: kTISPropertyInputSourceID) ?? ""
+        let name = stringProperty(source, key: kTISPropertyLocalizedName) ?? "ABC"
+        return InputSourceBadge(
+            sourceID: id,
+            localizedName: name,
+            shortLabel: makeShortLabel(id: id, name: name),
+            isChinese: detectChineseInputSource(id: id, name: name)
+        )
     }
 
     private static func stringProperty(_ source: TISInputSource, key: CFString) -> String? {
         guard let ptr = TISGetInputSourceProperty(source, key) else { return nil }
         return Unmanaged<CFString>.fromOpaque(ptr).takeUnretainedValue() as String
+    }
+
+    private static func detectChineseInputSource(id: String, name: String) -> Bool {
+        let lowerID = id.lowercased()
+        let lowerName = name.lowercased()
+        if lowerID.contains("keylayout.abc") || lowerID.contains("keylayout.us") || lowerName == "abc" || lowerName.contains("english") {
+            return false
+        }
+        let chineseIDTokens = [
+            "wetype", "pinyin", "shuangpin", "scim", "tcim", "rime", "sogou", "baidu", "wubi", "cangjie", "zhuyin", "chinese", "zh-",
+        ]
+        if chineseIDTokens.contains(where: { lowerID.contains($0) }) {
+            return true
+        }
+        let chineseNameTokens = ["微信", "拼音", "双拼", "五笔", "中文", "简体", "繁体", "鼠须管", "搜狗", "百度", "仓颉", "注音"]
+        return chineseNameTokens.contains(where: { name.contains($0) })
     }
 
     private static func makeShortLabel(id: String, name: String) -> String {

@@ -12,7 +12,7 @@
 | `KeymoteCore` | 仅 `Foundation`（**禁止 `AppKit`/`IOKit`/`CoreGraphics`**） | 纯值类型配置模型（`Codable & Sendable`）、RC003 原始报文解析与边沿差分、虚拟时钟驱动的纯状态机 `KeymoteEngine`、内置网格指针引擎 `GridPointerEngine`、内置正交虚拟键盘引擎 `VirtualKeyboardEngine`、v1 硬编码默认键位实例 `DefaultKeymap` |
 | `KeymoteMac` | `KeymoteCore` + `IOKit` + `CoreGraphics` + `AppKit` + `Carbon` | 权限检查、`NativeKeyShield`（`hidutil`）、`RC003HIDSource`（`device+manager` 双路回调去重）、前台应用监听、`CGEvent` 键鼠合成（支持左右纯修饰键、`F1–F20`、系统音量/亮度/媒体键、定点双击、多帧拖拽）、120 Hz 平滑指针与带 `CGScrollPhase` 的平滑滚轮驱动、Carbon 输入法状态读取与切换 `InputSourceManager`、`ToolRouter` 协议、运行时总控 `KeymoteRuntime` |
 | `KeymoteApp` | `KeymoteCore` + `KeymoteMac` + `SwiftUI` + `AppKit` | 菜单栏控制中心（连接/权限/当前层/JSON 导出/复位/退出自动恢复屏蔽）、底部轻角标 + Clickey 风格全屏 **总览 (`OverviewOverlayView`)**（SayAll 展开式 13 键三手势 + 贝塞尔引线，统一纳管所有层与工具）、多工具路由 `ToolCoordinator`、内置全屏网格指针工具 `GridPointerController`、内置无焦点悬浮虚拟键盘 `VirtualKeyboardController` |
-| `KeymoteCoreTests` | `KeymoteCore` + `Testing`（Swift Testing） | 32 项确定性单测（5 个 Suite）：虚拟时钟状态机与总览全量接管、网格指针 `3+2+1` 6 级裁剪与拖拽、虚拟键盘 4 页正交布局与左右修饰键三态叠加、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
+| `KeymoteCoreTests` | `KeymoteCore` + `Testing`（Swift Testing） | 33 项确定性单测（5 个 Suite）：虚拟时钟状态机与总览全量接管、网格指针 `3+2+1` 6 级裁剪与拖拽、虚拟键盘 5 页 10×5 正交布局、中英文条件标点渲染、物理长按左修饰/切中英与左右修饰键三态叠加、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
 
 **核心迭代原则**：v1 只在 `DefaultKeymap.swift` 里写死**配置数据实例**，引擎和驱动绝不硬编码任何具体按键规则。后续接入 JSON/TOML 热重载、配置 GUI、虚拟键盘/工具盘或新遥控器硬件时，`KeymoteCore` 零重写。
 
@@ -33,7 +33,7 @@
     - `.continuous(ContinuousAction)` — 按下开始、松手或断连必结束的持续态（如 PTT 按住说话、平滑移动光标、平滑滚轮、长按预览总览）
 - **工具 (`ToolID` / `Action.openTool`)**：区别于静态层与普通动作的内置交互微应用（已落地 `ToolID.gridPointer` 网格指针与 `ToolID.virtualKeyboard` 虚拟键盘，后续可扩展工具盘）。打开后全量接管全部 13 颗物理按键并展示专属界面，完成、取消或蓝牙断连/休眠后自动关闭并归还控制权。
   - 网格指针内的四叉树递归深度统一称为 **级 (`Level` / `GridLevelSpec`)**（共 6 级，不再称“层”）；
-  - 虚拟键盘内的字符分组统一称为 **页 (`Page` / `VirtualKeyboardPageSpec`)**（共 4 页，不再称“层”）。
+  - 虚拟键盘内的字符分组统一称为 **页 (`Page` / `VirtualKeyboardPageSpec`)**（共 5 页，不再称“层”）。
 - **总览 (`Overview` / `Action.toggleOverview`)**：长按 `Power` 主动打开的全屏接管视图（`OverviewOverlayView`），统一展示全部 **层**（`默认 / 层 2 / 层 3`）与 **工具**（`网格指针 / 虚拟键盘`）的 13 键三手势说明；打开后全量接管物理按键，支持 `←/→`（或 `音±`）切换、`↑/↓` 在层组与工具组间快跳、`OK` 直接切入该层或启动该工具、`返回/电源` 纯关闭不漏键。
 - **键位组合 (`KeyChord`)**：由 `modifiers: [ModifierKey]`（严格区分左右修饰键 `leftControl/rightControl/...`）与可选 `key: KeyboardKey?` 组成；当 `key == nil` 时表示**纯修饰键组合**（原生支持微信输入法 `左⌃左⇧左⌘` 与 `右⌃右⇧右⌘`）。
 
@@ -99,16 +99,17 @@
 ## 7. 内置虚拟键盘工具 (`ToolID.virtualKeyboard`)
 
 - **进出与窗口层级**：默认层 **`TV` 单击 0ms 打开**；工具内 **`TV` 短按退出、`TV` 长按（≥ 240ms）按「下 → 上 → 左 → 右」循环移位**；采用非激活紧凑悬浮 `NSPanel`（`.statusBar` 层级），绝不抢夺当前输入框焦点，同时不遮挡微信/系统中文输入法候选词浮窗。
-- **4 页 10×4 统一正交矩阵（`VirtualKeyboardPageSpec`，对齐 `p31n` 肌肉记忆，`Vol±` 循环切页）**：
-  1. **`字母`**：标准 QWERTY 正交铺开，`R1C9` 放 `;`（Shift 显示 `:`）适配微软双拼。
-  2. **`数符`**：左 5×3 覆盖全部剩余 ASCII/Shift 符号，右 5×3 复刻 `p31n` `fn3_layer` **九宫格数字（`+ 7 8 9 *` / `- 4 5 6 /` / `0 1 2 3 .`）**；数字键均发送**主键盘字母上方数字键码（`digit0–digit9`，非小键盘 Keypad 键码）**，保证中文输入法选词与 `⌘1–9` 切标签行为一致。
-  3. **`导航`**：左 5×3 复刻 `p31n` `fn7_layer` 十字导航与编辑键；右 5×3 补齐系统音量（`音-/静音/音+`，按住 `OK` 连发）、屏幕亮度（`亮-/亮+`）、媒体播放、macOS 截屏（`⇧⌘3/4/5`）、调度中心、聚焦（`⌘Space`）与移位/切屏控制。
-  4. **`功能`**：左 5×3 复刻 `p31n` `fn4_layer` `F1–F12` 5 列排布，右 5×3 提供 `F13–F20`、`剪贴 (⌘;)`、`中英`（Carbon `TISSelectInputSource` 可靠切换并实时显示状态）与工具控制。
-- **左右独立可叠加修饰键栏**：4 页底行统一为 `左⌥ 左⌘ 左⇧ 左⌃ fn | 清饰 右⌃ 右⇧ 右⌘ 右⌥`（与 `Q–P` 逐列对齐），每颗独立三态循环 **`关 → 单次粘滞(单) → 锁定(锁) → 关`**，支持任意多修饰键叠加与跨页保留，敲击普通键后自动消耗粘滞态、保留锁定态，退出或断连自动清空。
-- **光标移动加速与物理高频直出**：`↑↓←→` 0ms 移 1 格（带边缘环绕），长按 ≥ 200ms 横向跳半行（+5 格） / 纵向直达顶行或底行修饰栏（无回弹）；物理键 `返回` 退格连删、`主页` 空格连发、`菜单` 0ms 回车（均继承当前激活修饰键）。
+- **5 页 10×5 统一正交矩阵（`VirtualKeyboardPageSpec`，支持留白格自动跳过与中英文条件标点渲染，`Vol±` 短按循环切页，按 `输入 → 导航 → 符号 → 数字 → 系统` 排布）**：
+  1. **`输入`**：顶排主键盘标准数字 **`1–0`**（`digit1–digit0`，直接支撑双拼重码选字与 `⌘1–9` 切标签）+ 完整 QWERTY（`R2C9` 为微软双拼 `;`）；随当前 macOS 输入法实时条件渲染中文标点（如 `；：，。《》？` 与数字排 Shift 标点 `！¥……（）`）。
+  2. **`导航`**：紧邻 `输入` 页右侧——左 5×4 定制编辑导航（`Esc / PgUp / Del`、`` ` `` / `Home / PgDn / End / ⌫`、`Tab / ↑ / ↩`、`Space / ← ↓ → / Space`，支持 `⌘\`` 同应用切窗）+ 空列分隔 + 右侧高频编辑快捷键（`全选 / 复制 / 粘贴 / 剪切`、`撤销 / 重做 / 搜索 / 保存`、`聚焦 / 剪贴 / 中英`）。
+  3. **`符号`**：单字符 ASCII 符号 + Row 3 专属 **7 颗成对自动置中宏**（`()` `[]` `{}` `<>` · `""` `''` `` `` ``，键入成对符号并自动左移光标置中，参考 `p31n`）；中文输入法下自动切换为中文标点键帽（如 `【】 / （） / 《》 / “” / ‘’ / 、 / ～`）。
+  4. **`数字`**：居中 5×4 纯正 **macOS `Keypad` 小键盘**（全部 18 个 `kVK_ANSI_Keypad*` 硬件键码：`Clr / = / ⌤` + `p31n` `fn3_layer` 九宫格 `+ 7 8 9 *` / `- 4 5 6 /` / `0 1 2 3 .`）。
+  5. **`系统`**：左 5×4 **`F1–F20`**（5 列排布）+ 右 5×4 原生 macOS 系统控制（`调度 / 桌面 / 窗览 / 应用 / 锁屏`、`截栏 / 截区 / 截窗 / 截全 / 强退`、`音- / 静音 / 音+ / 移位 / 切屏`、`上曲 / 播停 / 下曲 / 中英 / 退出`，移除无用亮度键）。
+- **左右独立可叠加修饰键栏 + 物理长按快切**：5 页底行（Row 4）统一为 `左⌥ 左⌘ 左⇧ 左⌃ fn | 清饰 右⌃ 右⇧ 右⌘ 右⌥`（与 `Q–P` 逐列对齐），每颗独立三态循环 **`关 → 单次粘滞(单) → 锁定(锁) → 关`**，支持任意多修饰键叠加与跨页保留，敲击普通键后自动消耗粘滞态、保留锁定态，退出或断连自动清空；同时 **4 颗左修饰键直接映射至物理键长按（≥ 220ms，效果与选中键面完全一致并带角标提示）**：`返回` 长按切 **`左⌥`**、`主页` 长按切 **`左⌘`**、`音+` 长按切 **`左⇧`**、`音-` 长按切 **`左⌃`**。
+- **智能跳空与物理高频直出**：`↑↓←→` 0ms 移 1 键（自动跳过留白格、纵移无死角），长按 ≥ 200ms 横向跳半行 / 纵向直达顶行或底行修饰栏（无回弹）；物理键短按 `返回` 退格、`主页` 空格、`菜单` 回车（均继承当前激活修饰键，如长按 `主页` 粘滞 `左⌘` 再短按 `主页` 直出 `⌘Space`），**`菜单` 长按（≥ 220ms）直接切换中英文输入法**。
 
 ---
 
 ## 8. 构建、签名与安装
 
-- **持久化签名与安装**：运行 `./scripts/setup-codesign.sh` 生成本机 10 年期自签证书 `Keymote Local Dev`，随后用 `./scripts/build-app.sh --install --launch` 自动跑 32 项单测、release 编译、固定 Designated Requirement 签名并覆盖安装到 `/Applications/Keymote.app`，跨版本重编不掉 TCC 权限。
+- **持久化签名与安装**：运行 `./scripts/setup-codesign.sh` 生成本机 10 年期自签证书 `Keymote Local Dev`，随后用 `./scripts/build-app.sh --install --launch` 自动跑 33 项单测、release 编译、固定 Designated Requirement 签名并覆盖安装到 `/Applications/Keymote.app`，跨版本重编不掉 TCC 权限。

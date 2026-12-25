@@ -34,6 +34,22 @@ public final class CGEventKeySynthesizer: @unchecked Sendable {
         }
     }
 
+    /// Synthesizes an ordered macro sequence of key chords (e.g., paired symbols `()` + `←` or `⇧⌘4` + `Space`)
+    /// sequentially on the synthesizer queue so steps never race or reorder.
+    public func tapChordSequence(_ chords: [KeyChord], stepDelayMs: Int = 16) {
+        guard !chords.isEmpty else { return }
+        let delayUs = useconds_t(max(0, stepDelayMs) * 1_000)
+        queue.async { [weak self] in
+            guard let self else { return }
+            for (idx, chord) in chords.enumerated() {
+                self.performTapChordSync(chord)
+                if idx + 1 < chords.count, delayUs > 0 {
+                    usleep(delayUs)
+                }
+            }
+        }
+    }
+
     public func beginHoldChord(_ chord: KeyChord) {
         queue.async { [weak self] in
             guard let self else { return }
@@ -455,6 +471,25 @@ public final class CGEventKeySynthesizer: @unchecked Sendable {
         case .f18: return 0x4F
         case .f19: return 0x50
         case .f20: return 0x5A
+        // macOS HIToolbox kVK_ANSI_Keypad* constants
+        case .keypadDecimal: return 0x41
+        case .keypadMultiply: return 0x43
+        case .keypadPlus: return 0x45
+        case .keypadClear: return 0x47
+        case .keypadDivide: return 0x4B
+        case .keypadEnter: return 0x4C
+        case .keypadMinus: return 0x4E
+        case .keypadEquals: return 0x51
+        case .keypad0: return 0x52
+        case .keypad1: return 0x53
+        case .keypad2: return 0x54
+        case .keypad3: return 0x55
+        case .keypad4: return 0x56
+        case .keypad5: return 0x57
+        case .keypad6: return 0x58
+        case .keypad7: return 0x59
+        case .keypad8: return 0x5B
+        case .keypad9: return 0x5C
         case .home: return 0x73
         case .pageUp: return 0x74
         case .forwardDelete: return 0x75

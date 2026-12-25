@@ -4,7 +4,7 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
 
 ## Current Phase (Gate)
 - **Hardware recon complete**: `Tools/HIDProbe` has validated the physical `RC003` unit on macOS 27.
-- **Current stage**: **Phase 1 v1 MVP + Built-in Grid Pointer & Virtual Keyboard Tools live** (`SwiftPM` package: `KeymoteCore` + `KeymoteMac` + `KeymoteApp` + 32 `KeymoteCoreTests` Swift Testing unit tests).
+- **Current stage**: **Phase 1 v1 MVP + Built-in Grid Pointer & Virtual Keyboard Tools live** (`SwiftPM` package: `KeymoteCore` + `KeymoteMac` + `KeymoteApp` + 33 `KeymoteCoreTests` Swift Testing unit tests).
 - Do **not** scaffold remaining Phase 2/3 features (Tool Palette, external config hot-reload, CoreBluetooth BLE/ATVV audio) without explicit user confirmation.
 
 ## Documentation Truth Hierarchy
@@ -25,7 +25,7 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
    - **Strict `1KRO`**: Firmware never reports concurrent keys (`0/22` pairs; only `Home + Menu` triggers BLE pairing). Never design around physical `&combo`, `&mo`, `&lt`, or `&mt` holds — use modal layers (`&to`), `&osl`/Leader prefixes, single-key tap/double-tap/hold/repeat, app-aware auto-layers, and non-activating HUDs.
    - **Charge-only USB-C**: BLE only, zero USB/serial enumeration. Never blind-write Xiaomi service `8A7A0001-...` or OTA `0xFE59`; ATVV is HTT-only with ~60s cap.
 3. **macOS HID suppression**: Cannot seize keyboard HID on macOS 27+. Suppress native keys via `hidutil UserKeyMapping` scoped to `RC003` (`VID=0x2717`, `PID=0x32B8`) with **automatic restore on exit** (see [HIDMonitor.swift](Tools/HIDProbe/Sources/HIDMonitor.swift)); requires Input Monitoring.
-4. **Input division**: Third-party voice hotkey trigger is primary (including left/right pure-modifier chords); built-in pure-Swift Grid Pointer Tool (`ToolID.gridPointer`, 6-level quadtree) is live and **decoupled from external Clickey**; built-in non-activating D-Pad Virtual Keyboard (`ToolID.virtualKeyboard`, 4-page 10×4 orthographic layout with stackable left/right sticky/locked modifiers & top-row digit numpad) is live on default layer `TV`; full-takeover `Overview` (`总览`) browses and activates all layers and tools.
+4. **Input division**: Third-party voice hotkey trigger is primary (including left/right pure-modifier chords); built-in pure-Swift Grid Pointer Tool (`ToolID.gridPointer`, 6-level quadtree) is live and **decoupled from external Clickey**; built-in non-activating D-Pad Virtual Keyboard (`ToolID.virtualKeyboard`, 5-page 10×5 orthographic layout with smart-skip spacers, live Chinese/English conditional punctuation rendering, top-row `digit1–0`, auto-centering paired symbol macros, dedicated native `Keypad`, editing shortcuts, combined `F1–F20` + native macOS system page, stackable `p31n`-mirrored left/right sticky/locked modifiers with `Back/Home/Vol+/Vol-` hold shortcuts for Left `⌥/⌘/⇧/⌃`, and `Menu` hold IME switch) is live on default layer `TV`; full-takeover `Overview` (`总览`) browses and activates all layers and tools.
 5. **Privacy**: Never commit personal MAC addresses (`C0:5D:39:XX:XX:XX`), unique serials, or hardcoded home paths; export redacted reports only.
 
 ## Task-to-Doc Routing
@@ -53,7 +53,7 @@ Sources/
 └── KeymoteApp/                  # Menu bar app (LSUIElement), full-takeover Overview overlay
                                  # (OverviewOverlayView + HUDWindowController), ToolCoordinator,
                                  # GridPointerController, VirtualKeyboardController
-Tests/KeymoteCoreTests/          # 32 Swift Testing unit tests across 5 suites (CLT-only safe, no XCTest)
+Tests/KeymoteCoreTests/          # 33 Swift Testing unit tests across 5 suites (CLT-only safe, no XCTest)
 scripts/
 ├── build-app.sh                 # Tests, builds release KeymoteApp, signs & installs /Applications/Keymote.app
 └── setup-codesign.sh            # One-time local self-signed Code Signing cert ("Keymote Local Dev")

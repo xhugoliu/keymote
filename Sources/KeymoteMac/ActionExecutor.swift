@@ -106,16 +106,40 @@ public final class ActionExecutor: @unchecked Sendable {
     }
 
     private func performSystemAction(_ action: SystemAction) {
+        let missionControlBinary = "/System/Applications/Mission Control.app/Contents/MacOS/Mission Control"
         switch action {
         case .missionControl:
-            let url = URL(fileURLWithPath: "/System/Applications/Mission Control.app")
+            // Native Mission Control Docklet (`com.apple.expose.awake`), independent of keyboard shortcut settings.
+            runCommandAsync(CommandSpec(executable: missionControlBinary, arguments: []))
+
+        case .showDesktop:
+            // Native Show Desktop Docklet (`com.apple.showdesktop.awake`), independent of keyboard shortcut settings.
+            runCommandAsync(CommandSpec(executable: missionControlBinary, arguments: ["1"]))
+
+        case .appExpose:
+            // Native App Exposé Docklet (`com.apple.expose.front.awake`), independent of keyboard shortcut settings.
+            runCommandAsync(CommandSpec(executable: missionControlBinary, arguments: ["2"]))
+
+        case .launchpad:
+            let candidates = ["/System/Applications/Apps.app", "/System/Applications/Launchpad.app"]
+            if let path = candidates.first(where: { FileManager.default.fileExists(atPath: $0) }) {
+                let url = URL(fileURLWithPath: path)
+                DispatchQueue.main.async {
+                    NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+                }
+            }
+
+        case .screenshotToolbar:
+            let url = URL(fileURLWithPath: "/System/Applications/Utilities/Screenshot.app")
             DispatchQueue.main.async {
                 NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
             }
-        case .showDesktop:
-            synthesizer.tapChord(KeyChord(modifiers: [.fn], key: .f11))
-        case .appExpose:
-            synthesizer.tapChord(KeyChord(modifiers: [.leftControl], key: .downArrow))
+
+        case .lockScreen:
+            synthesizer.tapChord(KeyChord(modifiers: [.leftControl, .leftCommand], key: .q))
+
+        case .forceQuitDialog:
+            synthesizer.tapChord(KeyChord(modifiers: [.leftOption, .leftCommand], key: .escape))
         }
     }
 

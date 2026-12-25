@@ -39,6 +39,8 @@ public enum KeyboardKey: String, Codable, CaseIterable, Hashable, Sendable {
     case leftBracket, rightBracket, minus, equal, comma, period, slash, backslash, semicolon, quote, grave
     case f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12
     case f13, f14, f15, f16, f17, f18, f19, f20
+    case keypad0, keypad1, keypad2, keypad3, keypad4, keypad5, keypad6, keypad7, keypad8, keypad9
+    case keypadDecimal, keypadPlus, keypadMinus, keypadMultiply, keypadDivide, keypadEquals, keypadClear, keypadEnter
 
     public var displayLabel: String {
         switch self {
@@ -67,9 +69,20 @@ public enum KeyboardKey: String, Codable, CaseIterable, Hashable, Sendable {
         case .semicolon: return ";"
         case .quote: return "'"
         case .grave: return "`"
+        case .keypadDecimal: return "KP."
+        case .keypadPlus: return "KP+"
+        case .keypadMinus: return "KP-"
+        case .keypadMultiply: return "KP*"
+        case .keypadDivide: return "KP/"
+        case .keypadEquals: return "KP="
+        case .keypadClear: return "Clr"
+        case .keypadEnter: return "⌤"
         default:
             if rawValue.hasPrefix("digit") {
                 return String(rawValue.dropFirst(5))
+            }
+            if rawValue.hasPrefix("keypad") {
+                return "KP" + String(rawValue.dropFirst(6))
             }
             return rawValue.uppercased()
         }
@@ -170,17 +183,25 @@ public enum MediaKey: String, Codable, Equatable, Hashable, Sendable {
     }
 }
 
-/// Built-in macOS desktop / window-management system actions.
+/// Built-in macOS desktop / window-management system actions invoked directly via macOS system apps where possible.
 public enum SystemAction: String, Codable, Equatable, Hashable, Sendable {
     case missionControl
     case showDesktop
     case appExpose
+    case launchpad
+    case screenshotToolbar
+    case lockScreen
+    case forceQuitDialog
 
     public var displayLabel: String {
         switch self {
         case .missionControl: return "调度中心"
         case .showDesktop: return "显示桌面"
         case .appExpose: return "应用窗口"
+        case .launchpad: return "应用启动台"
+        case .screenshotToolbar: return "截屏工具"
+        case .lockScreen: return "锁定屏幕"
+        case .forceQuitDialog: return "强制退出"
         }
     }
 }

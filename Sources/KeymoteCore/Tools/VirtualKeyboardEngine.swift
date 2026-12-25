@@ -74,10 +74,14 @@ public struct VirtualKeyboardModifierBadge: Equatable, Hashable, Sendable, Ident
 
 /// Semantic behavior of a single keycap inside a Virtual Keyboard orthographic grid.
 public enum VirtualKeyboardKeyKind: Codable, Equatable, Hashable, Sendable {
-    /// Standard ANSI logical key; merged with any active user modifiers.
+    /// Intentional empty layout spacer (rendered blank and automatically skipped by D-pad navigation).
+    case empty
+    /// Standard ANSI or Keypad logical key; merged with any active user modifiers.
     case key(KeyboardKey)
-    /// Pre-composed symbol or shortcut chord (e.g., `!` = Shift+1, `截区` = ⇧⌘4), merged with active user modifiers.
+    /// Pre-composed symbol or shortcut chord (e.g., `!` = Shift+1, `复制` = ⌘C), merged with active user modifiers.
     case chord(KeyChord)
+    /// Ordered multi-step key macro (e.g., paired `()` + `←` cursor centering, or `⇧⌘4` + `Space` window capture).
+    case chordSequence([KeyChord], stepDelayMs: Int = 16)
     /// Independent left/right modifier latch (`off -> sticky -> locked -> off`).
     case modifier(ModifierKey)
     /// System media / volume / brightness key (supports hold-repeat for volume/brightness).
@@ -96,37 +100,89 @@ public enum VirtualKeyboardKeyKind: Codable, Equatable, Hashable, Sendable {
     case dismiss
 }
 
-/// One cell in a Virtual Keyboard orthographic layer.
+/// One cell in a Virtual Keyboard orthographic page.
+/// Supports optional Chinese-IME display overrides (e.g. `[]` -> `【】`, `,` -> `，`) for live conditional rendering.
 public struct VirtualKeyboardCell: Codable, Equatable, Hashable, Sendable {
     public let label: String
     public let shiftedLabel: String?
+    public let chineseLabel: String?
+    public let chineseShiftedLabel: String?
     public let kind: VirtualKeyboardKeyKind
 
-    public init(label: String, shiftedLabel: String? = nil, kind: VirtualKeyboardKeyKind) {
+    public init(
+        label: String,
+        shiftedLabel: String? = nil,
+        chineseLabel: String? = nil,
+        chineseShiftedLabel: String? = nil,
+        kind: VirtualKeyboardKeyKind
+    ) {
         self.label = label
         self.shiftedLabel = shiftedLabel
+        self.chineseLabel = chineseLabel
+        self.chineseShiftedLabel = chineseShiftedLabel
         self.kind = kind
     }
 
-    public func displayLabel(shiftActive: Bool) -> String {
-        if shiftActive, let shiftedLabel {
-            return shiftedLabel
+    public func displayLabel(shiftActive: Bool, chineseMode: Bool = false) -> String {
+        if shiftActive {
+            if chineseMode, let chineseShiftedLabel {
+                return chineseShiftedLabel
+            }
+            if let shiftedLabel {
+                return shiftedLabel
+            }
+        }
+        if chineseMode, let chineseLabel {
+            return chineseLabel
         }
         return label
+    }
+
+    public func secondaryHintLabel(shiftActive: Bool, chineseMode: Bool = false) -> String? {
+        guard !shiftActive else { return nil }
+        let shifted = chineseMode ? (chineseShiftedLabel ?? shiftedLabel) : shiftedLabel
+        guard let shifted else { return nil }
+        let primary = displayLabel(shiftActive: false, chineseMode: chineseMode)
+        guard shifted != primary && shifted != label.uppercased() else { return nil }
+        return shifted
+    }
+
+    public static let empty = VirtualKeyboardCell(label: "", kind: .empty)
+
+    public var isEmpty: Bool {
+        kind == .empty
     }
 
     public static func letter(_ lower: String, key: KeyboardKey) -> VirtualKeyboardCell {
         VirtualKeyboardCell(label: lower, shiftedLabel: lower.uppercased(), kind: .key(key))
     }
 
-    public static func ansi(_ label: String, shifted: String? = nil, key: KeyboardKey) -> VirtualKeyboardCell {
-        VirtualKeyboardCell(label: label, shiftedLabel: shifted, kind: .key(key))
+    public static func ansi(
+        _ label: String,
+        shifted: String? = nil,
+        chinese: String? = nil,
+        chineseShifted: String? = nil,
+        key: KeyboardKey
+    ) -> VirtualKeyboardCell {
+        VirtualKeyboardCell(
+            label: label,
+            shiftedLabel: shifted,
+            chineseLabel: chinese,
+            chineseShiftedLabel: chineseShifted,
+            kind: .key(key)
+        )
     }
 
-    public static func shiftedSymbol(_ label: String, baseKey: KeyboardKey) -> VirtualKeyboardCell {
+    public static func shiftedSymbol(
+        _ label: String,
+        chinese: String? = nil,
+        baseKey: KeyboardKey
+    ) -> VirtualKeyboardCell {
         VirtualKeyboardCell(
             label: label,
             shiftedLabel: label,
+            chineseLabel: chinese,
+            chineseShiftedLabel: chinese,
             kind: .chord(KeyChord(modifiers: [.leftShift], key: baseKey))
         )
     }
@@ -139,6 +195,28 @@ public struct VirtualKeyboardCell: Codable, Equatable, Hashable, Sendable {
         VirtualKeyboardCell(
             label: label,
             kind: .chord(KeyChord(modifiers: modifiers, key: key))
+        )
+    }
+
+    /// Emits an opening & closing symbol pair and moves the text cursor left into the center (p31n style).
+    public static func pair(
+        _ label: String,
+        chinese: String? = nil,
+        open: KeyChord,
+        close: KeyChord
+    ) -> VirtualKeyboardCell {
+        VirtualKeyboardCell(
+            label: label,
+            chineseLabel: chinese,
+            chineseShiftedLabel: chinese,
+            kind: .chordSequence([open, close, KeyChord(key: .leftArrow)], stepDelayMs: 16)
+        )
+    }
+
+    public static func sequence(_ label: String, chords: [KeyChord], stepDelayMs: Int = 16) -> VirtualKeyboardCell {
+        VirtualKeyboardCell(
+            label: label,
+            kind: .chordSequence(chords, stepDelayMs: stepDelayMs)
         )
     }
 
@@ -186,10 +264,7 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
     public var directionHoldJumpMs: Int
     public var okRepeatDelayMs: Int
     public var okRepeatIntervalMs: Int
-    public var backRepeatDelayMs: Int
-    public var backRepeatIntervalMs: Int
-    public var homeRepeatDelayMs: Int
-    public var homeRepeatIntervalMs: Int
+    public var physicalHoldMs: Int
     public var closeHoldDockMs: Int
 
     // Physical RC003 shortcut bindings inside the tool
@@ -201,18 +276,21 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
     public var prevPageKey: KeyID
     public var nextPageKey: KeyID
 
+    // Left modifier quick-latch holds on Back / Home / Vol+ / Vol- (aligned 1-to-1 with p31n left modifier bar)
+    public var backHoldModifier: ModifierKey
+    public var homeHoldModifier: ModifierKey
+    public var prevPageHoldModifier: ModifierKey
+    public var nextPageHoldModifier: ModifierKey
+
     public init(
         pages: [VirtualKeyboardPageSpec],
-        initialRow: Int = 1,
+        initialRow: Int = 2,
         initialCol: Int = 4,
         initialDockPosition: VirtualKeyboardDockPosition = .bottom,
         directionHoldJumpMs: Int = 200,
         okRepeatDelayMs: Int = 260,
         okRepeatIntervalMs: Int = 75,
-        backRepeatDelayMs: Int = 240,
-        backRepeatIntervalMs: Int = 65,
-        homeRepeatDelayMs: Int = 260,
-        homeRepeatIntervalMs: Int = 75,
+        physicalHoldMs: Int = 220,
         closeHoldDockMs: Int = 240,
         closeKey: KeyID = .tv,
         confirmKey: KeyID = .ok,
@@ -220,7 +298,11 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
         spaceKey: KeyID = .home,
         returnKey: KeyID = .menu,
         prevPageKey: KeyID = .volUp,
-        nextPageKey: KeyID = .volDown
+        nextPageKey: KeyID = .volDown,
+        backHoldModifier: ModifierKey = .leftOption,
+        homeHoldModifier: ModifierKey = .leftCommand,
+        prevPageHoldModifier: ModifierKey = .leftShift,
+        nextPageHoldModifier: ModifierKey = .leftControl
     ) {
         self.pages = pages
         self.initialRow = initialRow
@@ -229,10 +311,7 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
         self.directionHoldJumpMs = max(1, directionHoldJumpMs)
         self.okRepeatDelayMs = max(1, okRepeatDelayMs)
         self.okRepeatIntervalMs = max(1, okRepeatIntervalMs)
-        self.backRepeatDelayMs = max(1, backRepeatDelayMs)
-        self.backRepeatIntervalMs = max(1, backRepeatIntervalMs)
-        self.homeRepeatDelayMs = max(1, homeRepeatDelayMs)
-        self.homeRepeatIntervalMs = max(1, homeRepeatIntervalMs)
+        self.physicalHoldMs = max(1, physicalHoldMs)
         self.closeHoldDockMs = max(1, closeHoldDockMs)
         self.closeKey = closeKey
         self.confirmKey = confirmKey
@@ -241,6 +320,10 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
         self.returnKey = returnKey
         self.prevPageKey = prevPageKey
         self.nextPageKey = nextPageKey
+        self.backHoldModifier = backHoldModifier
+        self.homeHoldModifier = homeHoldModifier
+        self.prevPageHoldModifier = prevPageHoldModifier
+        self.nextPageHoldModifier = nextPageHoldModifier
     }
 
     /// Canonical display & synthesis order for left/right modifiers aligned with `p31n` outer-to-inner symmetry:
@@ -266,101 +349,205 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
         .modifier(.rightOption),
     ]
 
-    /// Default RC003 10×4 uniform orthographic layout across 4 pages (`页`) tailored to `p31n` muscle memory:
-    /// 1. `字母`: Authentic QWERTY (`Q-P` / `A-;` with Shuangpin `;` / `Z-/`) + `p31n` modifier row
-    /// 2. `数符`: Left 5×3 all remaining ASCII & Shift symbols + Right 5×3 `p31n` (`fn3_layer`) 3×3 numpad (`+ 7 8 9 *` / `- 4 5 6 /` / `0 1 2 3 .`)
-    /// 3. `导航`: Left 5×3 `p31n` (`fn7_layer`) cross-nav & edits + Right 5×3 `p31n` (`fn5_layer`) volume/mute/brightness/media/screenshots/controls
-    /// 4. `功能`: Left 5×3 `p31n` (`fn4_layer`) `F1–F12` 5-col grid + Right 5×3 `F13–F20` & quick shortcuts/controls
+    /// Default RC003 10×5 uniform orthographic layout across 5 focused pages (`页`):
+    /// 1. `输入`: Full 60% alphanumeric QWERTY (`1–0` top-row digits, `Q–P`, `A–;` with Shuangpin `;`, `Z–/`) + `p31n` modifier row
+    /// 2. `导航`: Left 5×4 custom navigation (`Esc/PgUp/Del`, `` ` ``/`Home/PgDn/End/⌫`, `Tab/↑/↩`, `Space/←↓→/Space`) + Right 4×4 editing shortcuts (`全选/复制/粘贴/剪切/撤销/重做/搜索/保存`)
+    /// 3. `符号`: Single ASCII symbols + dedicated paired auto-center macros (`()` `[]` `{}` `<>` / `""` `''` `` `` ``) inspired by `p31n`
+    /// 4. `数字`: Pure macOS `kVK_ANSI_Keypad*` hardware numpad centered in Cols 3–7 (18/18 Apple Keypad keys)
+    /// 5. `系统`: Left 5×4 `F1–F20` + Right 5×4 direct native macOS system actions (`调度/桌面/窗览/应用/锁屏/截栏/强退`), screenshots, volume/media, and OSK controls
     public static func rc003Default() -> VirtualKeyboardConfig {
-        let lettersPage = VirtualKeyboardPageSpec(
-            id: "letters",
-            name: "字母",
-            rows: 4,
+        let e = VirtualKeyboardCell.empty
+
+        let inputPage = VirtualKeyboardPageSpec(
+            id: "input",
+            name: "输入",
+            rows: 5,
             cols: 10,
             cells: [
-                // Row 0: Q W E R T | Y U I O P
+                // Row 0: 1 2 3 4 5 6 7 8 9 0 (standard top-row digits for Pinyin candidates & Cmd+1..9)
+                .ansi("1", shifted: "!", chineseShifted: "！", key: .digit1),
+                .ansi("2", shifted: "@", key: .digit2),
+                .ansi("3", shifted: "#", key: .digit3),
+                .ansi("4", shifted: "$", chineseShifted: "¥", key: .digit4),
+                .ansi("5", shifted: "%", key: .digit5),
+                .ansi("6", shifted: "^", chineseShifted: "……", key: .digit6),
+                .ansi("7", shifted: "&", key: .digit7),
+                .ansi("8", shifted: "*", key: .digit8),
+                .ansi("9", shifted: "(", chineseShifted: "（", key: .digit9),
+                .ansi("0", shifted: ")", chineseShifted: "）", key: .digit0),
+                // Row 1: Q W E R T | Y U I O P
                 .letter("q", key: .q), .letter("w", key: .w), .letter("e", key: .e), .letter("r", key: .r), .letter("t", key: .t),
                 .letter("y", key: .y), .letter("u", key: .u), .letter("i", key: .i), .letter("o", key: .o), .letter("p", key: .p),
-                // Row 1: A S D F G | H J K L ;
+                // Row 2: A S D F G | H J K L ;
                 .letter("a", key: .a), .letter("s", key: .s), .letter("d", key: .d), .letter("f", key: .f), .letter("g", key: .g),
-                .letter("h", key: .h), .letter("j", key: .j), .letter("k", key: .k), .letter("l", key: .l), .ansi(";", shifted: ":", key: .semicolon),
-                // Row 2: Z X C V B | N M , . /
+                .letter("h", key: .h), .letter("j", key: .j), .letter("k", key: .k), .letter("l", key: .l),
+                .ansi(";", shifted: ":", chinese: "；", chineseShifted: "：", key: .semicolon),
+                // Row 3: Z X C V B | N M , . /
                 .letter("z", key: .z), .letter("x", key: .x), .letter("c", key: .c), .letter("v", key: .v), .letter("b", key: .b),
-                .letter("n", key: .n), .letter("m", key: .m), .ansi(",", shifted: "<", key: .comma), .ansi(".", shifted: ">", key: .period), .ansi("/", shifted: "?", key: .slash),
+                .letter("n", key: .n), .letter("m", key: .m),
+                .ansi(",", shifted: "<", chinese: "，", chineseShifted: "《", key: .comma),
+                .ansi(".", shifted: ">", chinese: "。", chineseShifted: "》", key: .period),
+                .ansi("/", shifted: "?", chineseShifted: "？", key: .slash),
             ] + sharedModifierRow
         )
 
-        let numSymPage = VirtualKeyboardPageSpec(
-            id: "numsym",
-            name: "数符",
-            rows: 4,
+        let symbolsPage = VirtualKeyboardPageSpec(
+            id: "symbols",
+            name: "符号",
+            rows: 5,
             cols: 10,
             cells: [
-                // Row 0: ! @ # $ % | + 7 8 9 *
-                .shiftedSymbol("!", baseKey: .digit1), .shiftedSymbol("@", baseKey: .digit2), .shiftedSymbol("#", baseKey: .digit3), .shiftedSymbol("$", baseKey: .digit4), .shiftedSymbol("%", baseKey: .digit5),
-                .shiftedSymbol("+", baseKey: .equal), .ansi("7", key: .digit7), .ansi("8", key: .digit8), .ansi("9", key: .digit9), .shiftedSymbol("*", baseKey: .digit8),
-                // Row 1: ^ & ( ) \ | - 4 5 6 /
-                .shiftedSymbol("^", baseKey: .digit6), .shiftedSymbol("&", baseKey: .digit7), .shiftedSymbol("(", baseKey: .digit9), .shiftedSymbol(")", baseKey: .digit0), .ansi("\\", shifted: "|", key: .backslash),
-                .ansi("-", shifted: "_", key: .minus), .ansi("4", key: .digit4), .ansi("5", key: .digit5), .ansi("6", key: .digit6), .ansi("/", shifted: "?", key: .slash),
-                // Row 2: ` = [ ] ' | 0 1 2 3 .
-                .ansi("`", shifted: "~", key: .grave), .ansi("=", shifted: "+", key: .equal), .ansi("[", shifted: "{", key: .leftBracket), .ansi("]", shifted: "}", key: .rightBracket), .ansi("'", shifted: "\"", key: .quote),
-                .ansi("0", key: .digit0), .ansi("1", key: .digit1), .ansi("2", key: .digit2), .ansi("3", key: .digit3), .ansi(".", shifted: ">", key: .period),
+                // Row 0: ! @ # $ % ^ & * - _
+                .shiftedSymbol("!", chinese: "！", baseKey: .digit1),
+                .shiftedSymbol("@", baseKey: .digit2),
+                .shiftedSymbol("#", baseKey: .digit3),
+                .shiftedSymbol("$", chinese: "¥", baseKey: .digit4),
+                .shiftedSymbol("%", baseKey: .digit5),
+                .shiftedSymbol("^", chinese: "……", baseKey: .digit6),
+                .shiftedSymbol("&", baseKey: .digit7),
+                .shiftedSymbol("*", baseKey: .digit8),
+                .ansi("-", key: .minus),
+                .shiftedSymbol("_", chinese: "——", baseKey: .minus),
+                // Row 1: ( ) [ ] { } < > = +
+                .shiftedSymbol("(", chinese: "（", baseKey: .digit9),
+                .shiftedSymbol(")", chinese: "）", baseKey: .digit0),
+                .ansi("[", chinese: "【", key: .leftBracket),
+                .ansi("]", chinese: "】", key: .rightBracket),
+                .shiftedSymbol("{", baseKey: .leftBracket),
+                .shiftedSymbol("}", baseKey: .rightBracket),
+                .shiftedSymbol("<", chinese: "《", baseKey: .comma),
+                .shiftedSymbol(">", chinese: "》", baseKey: .period),
+                .ansi("=", key: .equal),
+                .shiftedSymbol("+", baseKey: .equal),
+                // Row 2: ` ~ \ | ' " ; : / ?
+                .ansi("`", chinese: "·", key: .grave),
+                .shiftedSymbol("~", chinese: "～", baseKey: .grave),
+                .ansi("\\", chinese: "、", key: .backslash),
+                .shiftedSymbol("|", baseKey: .backslash),
+                .ansi("'", chinese: "‘", key: .quote),
+                .shiftedSymbol("\"", chinese: "“", baseKey: .quote),
+                .ansi(";", chinese: "；", key: .semicolon),
+                .shiftedSymbol(":", chinese: "：", baseKey: .semicolon),
+                .ansi("/", key: .slash),
+                .shiftedSymbol("?", chinese: "？", baseKey: .slash),
+                // Row 3: Paired auto-center macros (types both halves + moves cursor left into center)
+                .pair("()", chinese: "（）", open: KeyChord(modifiers: [.leftShift], key: .digit9), close: KeyChord(modifiers: [.leftShift], key: .digit0)),
+                .pair("[]", chinese: "【】", open: KeyChord(key: .leftBracket), close: KeyChord(key: .rightBracket)),
+                .pair("{}", open: KeyChord(modifiers: [.leftShift], key: .leftBracket), close: KeyChord(modifiers: [.leftShift], key: .rightBracket)),
+                .pair("<>", chinese: "《》", open: KeyChord(modifiers: [.leftShift], key: .comma), close: KeyChord(modifiers: [.leftShift], key: .period)),
+                e,
+                .pair("\"\"", chinese: "“”", open: KeyChord(modifiers: [.leftShift], key: .quote), close: KeyChord(modifiers: [.leftShift], key: .quote)),
+                .pair("''", chinese: "‘’", open: KeyChord(key: .quote), close: KeyChord(key: .quote)),
+                .pair("``", chinese: "··", open: KeyChord(key: .grave), close: KeyChord(key: .grave)),
+                e, e,
             ] + sharedModifierRow
         )
 
-        let navSystemPage = VirtualKeyboardPageSpec(
+        let keypadPage = VirtualKeyboardPageSpec(
+            id: "keypad",
+            name: "数字",
+            rows: 5,
+            cols: 10,
+            cells: [
+                // Row 0:         Clr  =  [ ] [ ]  ⌤
+                e, e, e,
+                .ansi("Clr", key: .keypadClear), .ansi("=", key: .keypadEquals), e, e, .ansi("⌤", key: .keypadEnter),
+                e, e,
+                // Row 1:          +   7   8   9   *   (p31n fn3_layer topology using real kVK_ANSI_Keypad*)
+                e, e, e,
+                .ansi("+", key: .keypadPlus), .ansi("7", key: .keypad7), .ansi("8", key: .keypad8), .ansi("9", key: .keypad9), .ansi("*", key: .keypadMultiply),
+                e, e,
+                // Row 2:          -   4   5   6   /
+                e, e, e,
+                .ansi("-", key: .keypadMinus), .ansi("4", key: .keypad4), .ansi("5", key: .keypad5), .ansi("6", key: .keypad6), .ansi("/", key: .keypadDivide),
+                e, e,
+                // Row 3:          0   1   2   3   .
+                e, e, e,
+                .ansi("0", key: .keypad0), .ansi("1", key: .keypad1), .ansi("2", key: .keypad2), .ansi("3", key: .keypad3), .ansi(".", key: .keypadDecimal),
+                e, e,
+            ] + sharedModifierRow
+        )
+
+        let navEditPage = VirtualKeyboardPageSpec(
             id: "nav",
             name: "导航",
-            rows: 4,
+            rows: 5,
             cols: 10,
             cells: [
-                // Row 0: Home Esc ↑ Tab PgUp | 截全 截区 音- 静音 音+
-                .ansi("Home", key: .home), .ansi("Esc", key: .escape), .ansi("↑", key: .upArrow), .ansi("Tab", key: .tab), .ansi("PgUp", key: .pageUp),
-                .shortcut("截全", modifiers: [.leftShift, .leftCommand], key: .digit3),
-                .shortcut("截区", modifiers: [.leftShift, .leftCommand], key: .digit4),
-                .media("音-", key: .volumeDown), .media("静音", key: .mute), .media("音+", key: .volumeUp),
-                // Row 1: ⌫ ← Space → ↩ | 亮- 截栏 上曲 播停 下曲
-                .ansi("⌫", key: .delete), .ansi("←", key: .leftArrow), .ansi("Space", key: .space), .ansi("→", key: .rightArrow), .ansi("↩", key: .return),
-                .media("亮-", key: .brightnessDown),
-                .shortcut("截栏", modifiers: [.leftShift, .leftCommand], key: .digit5),
-                .media("上曲", key: .previousTrack), .media("播停", key: .playPause), .media("下曲", key: .nextTrack),
-                // Row 2: End ⌦ ↓ 中英 PgDn | 亮+ 调度 聚焦 移位 切屏
-                .ansi("End", key: .end), .ansi("⌦", key: .forwardDelete), .ansi("↓", key: .downArrow),
-                VirtualKeyboardCell(label: "中英", kind: .switchInputSource), .ansi("PgDn", key: .pageDown),
-                .media("亮+", key: .brightnessUp), .system("调度", action: .missionControl),
+                // Row 0: Esc  [ ]  PgUp [ ]  Del  [ ]  全选  复制  粘贴  剪切
+                .ansi("Esc", key: .escape), e, .ansi("PgUp", key: .pageUp), e, .ansi("Del", key: .forwardDelete),
+                e,
+                .shortcut("全选", modifiers: [.leftCommand], key: .a),
+                .shortcut("复制", modifiers: [.leftCommand], key: .c),
+                .shortcut("粘贴", modifiers: [.leftCommand], key: .v),
+                .shortcut("剪切", modifiers: [.leftCommand], key: .x),
+                // Row 1:  `   Home PgDn End  ⌫   [ ]  撤销  重做  搜索  保存
+                .ansi("`", shifted: "~", key: .grave),
+                .ansi("Home", key: .home),
+                .ansi("PgDn", key: .pageDown),
+                .ansi("End", key: .end),
+                .ansi("⌫", key: .delete),
+                e,
+                .shortcut("撤销", modifiers: [.leftCommand], key: .z),
+                .shortcut("重做", modifiers: [.leftShift, .leftCommand], key: .z),
+                .shortcut("搜索", modifiers: [.leftCommand], key: .f),
+                .shortcut("保存", modifiers: [.leftCommand], key: .s),
+                // Row 2: Tab  [ ]   ↑   [ ]  ↩   [ ]  聚焦  剪贴  中英  [ ]
+                .ansi("Tab", key: .tab), e, .ansi("↑", key: .upArrow), e, .ansi("↩", key: .return),
+                e,
                 .shortcut("聚焦", modifiers: [.leftCommand], key: .space),
-                VirtualKeyboardCell(label: "移位", kind: .cycleDockPosition),
-                VirtualKeyboardCell(label: "切屏", kind: .switchMonitor),
+                .shortcut("剪贴", modifiers: [.leftCommand], key: .semicolon),
+                VirtualKeyboardCell(label: "中英", kind: .switchInputSource),
+                e,
+                // Row 3: Space ←    ↓    →  Space [ ]  [ ]  [ ]  [ ]  [ ]
+                .ansi("Space", key: .space),
+                .ansi("←", key: .leftArrow),
+                .ansi("↓", key: .downArrow),
+                .ansi("→", key: .rightArrow),
+                .ansi("Space", key: .space),
+                e, e, e, e, e,
             ] + sharedModifierRow
         )
 
-        let functionPage = VirtualKeyboardPageSpec(
-            id: "function",
-            name: "功能",
-            rows: 4,
+        let systemPage = VirtualKeyboardPageSpec(
+            id: "system",
+            name: "系统",
+            rows: 5,
             cols: 10,
             cells: [
-                // Row 0: F1 - F5 | F13 - F17
+                // Row 0: F1   F2   F3   F4   F5  | 调度  桌面  窗览  应用  锁屏
                 .ansi("F1", key: .f1), .ansi("F2", key: .f2), .ansi("F3", key: .f3), .ansi("F4", key: .f4), .ansi("F5", key: .f5),
-                .ansi("F13", key: .f13), .ansi("F14", key: .f14), .ansi("F15", key: .f15), .ansi("F16", key: .f16), .ansi("F17", key: .f17),
-                // Row 1: F6 - F10 | F18 - F20 剪贴 中英
-                .ansi("F6", key: .f6), .ansi("F7", key: .f7), .ansi("F8", key: .f8), .ansi("F9", key: .f9), .ansi("F10", key: .f10),
-                .ansi("F18", key: .f18), .ansi("F19", key: .f19), .ansi("F20", key: .f20),
-                .shortcut("剪贴", modifiers: [.leftCommand], key: .semicolon),
-                VirtualKeyboardCell(label: "中英", kind: .switchInputSource),
-                // Row 2: F11 F12 Esc Tab ↩ | 聚焦 调度 移位 切屏 退出
-                .ansi("F11", key: .f11), .ansi("F12", key: .f12), .ansi("Esc", key: .escape), .ansi("Tab", key: .tab), .ansi("↩", key: .return),
-                .shortcut("聚焦", modifiers: [.leftCommand], key: .space),
                 .system("调度", action: .missionControl),
+                .system("桌面", action: .showDesktop),
+                .system("窗览", action: .appExpose),
+                .system("应用", action: .launchpad),
+                .system("锁屏", action: .lockScreen),
+                // Row 1: F6   F7   F8   F9   F10 | 截栏  截区  截窗  截全  强退
+                .ansi("F6", key: .f6), .ansi("F7", key: .f7), .ansi("F8", key: .f8), .ansi("F9", key: .f9), .ansi("F10", key: .f10),
+                .system("截栏", action: .screenshotToolbar),
+                .shortcut("截区", modifiers: [.leftShift, .leftCommand], key: .digit4),
+                .sequence("截窗", chords: [
+                    KeyChord(modifiers: [.leftShift, .leftCommand], key: .digit4),
+                    KeyChord(key: .space),
+                ], stepDelayMs: 100),
+                .shortcut("截全", modifiers: [.leftShift, .leftCommand], key: .digit3),
+                .system("强退", action: .forceQuitDialog),
+                // Row 2: F11  F12  F13  F14  F15 | 音-   静音  音+   移位  切屏
+                .ansi("F11", key: .f11), .ansi("F12", key: .f12), .ansi("F13", key: .f13), .ansi("F14", key: .f14), .ansi("F15", key: .f15),
+                .media("音-", key: .volumeDown), .media("静音", key: .mute), .media("音+", key: .volumeUp),
                 VirtualKeyboardCell(label: "移位", kind: .cycleDockPosition),
                 VirtualKeyboardCell(label: "切屏", kind: .switchMonitor),
+                // Row 3: F16  F17  F18  F19  F20 | 上曲  播停  下曲  中英  退出
+                .ansi("F16", key: .f16), .ansi("F17", key: .f17), .ansi("F18", key: .f18), .ansi("F19", key: .f19), .ansi("F20", key: .f20),
+                .media("上曲", key: .previousTrack), .media("播停", key: .playPause), .media("下曲", key: .nextTrack),
+                VirtualKeyboardCell(label: "中英", kind: .switchInputSource),
                 VirtualKeyboardCell(label: "退出", kind: .dismiss),
             ] + sharedModifierRow
         )
 
         return VirtualKeyboardConfig(
-            pages: [lettersPage, numSymPage, navSystemPage, functionPage],
-            initialRow: 1,
+            pages: [inputPage, navEditPage, symbolsPage, keypadPage, systemPage],
+            initialRow: 2,
             initialCol: 4
         )
     }
@@ -394,11 +581,11 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
         setSlot(.left, primary: "左移/半行", tap: "左移 1 格", hold: "左跳半行", holdMode: .trigger)
         setSlot(.right, primary: "右移/半行", tap: "右移 1 格", hold: "右跳半行", holdMode: .trigger)
         setSlot(confirmKey, primary: "确认/修饰", tap: "输入/切修饰", hold: "连发输入", holdMode: .repeat)
-        setSlot(backspaceKey, primary: "退格", tap: "退格 ⌫", hold: "连续退格", holdMode: .repeat)
-        setSlot(spaceKey, primary: "空格", tap: "空格 Space", hold: "连发空格", holdMode: .repeat)
-        setSlot(returnKey, primary: "回车", tap: "回车 ↩")
-        setSlot(prevPageKey, primary: "上一页", tap: "上一页")
-        setSlot(nextPageKey, primary: "下一页", tap: "下一页")
+        setSlot(backspaceKey, primary: "退格/\(backHoldModifier.shortSymbol)", tap: "退格 ⌫", hold: "\(backHoldModifier.shortSymbol)(单/锁)", holdMode: .trigger)
+        setSlot(spaceKey, primary: "空格/\(homeHoldModifier.shortSymbol)", tap: "空格 Space", hold: "\(homeHoldModifier.shortSymbol)(单/锁)", holdMode: .trigger)
+        setSlot(returnKey, primary: "回车/中英", tap: "回车 ↩", hold: "切换中英", holdMode: .trigger)
+        setSlot(prevPageKey, primary: "上页/\(prevPageHoldModifier.shortSymbol)", tap: "上一页", hold: "\(prevPageHoldModifier.shortSymbol)(单/锁)", holdMode: .trigger)
+        setSlot(nextPageKey, primary: "下页/\(nextPageHoldModifier.shortSymbol)", tap: "下一页", hold: "\(nextPageHoldModifier.shortSymbol)(单/锁)", holdMode: .trigger)
         setSlot(closeKey, primary: "退出/移位", tap: "退出键盘", hold: "移位(下上左右)", holdMode: .trigger)
 
         return HUDToolReference(
@@ -406,7 +593,7 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
             name: ToolID.virtualKeyboard.displayName,
             symbolName: "keyboard",
             accentHex: "#32ADE6",
-            subtitle: "4 页 10×4 正交 QWERTY · p31n 对称左右修饰键与九宫格（全量接管）",
+            subtitle: "5 页 10×5 正交布局 · 顶排数字、中英标点与配对宏、Keypad、常用编辑快捷及 F1–F20 / 原生系统（全量接管）",
             keySummaries: slots
         )
     }
@@ -415,7 +602,7 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
 public enum VirtualKeyboardTimerKind: String, CaseIterable, Hashable, Sendable {
     case directionHold
     case keyRepeat
-    case closeHold
+    case physicalHold
 }
 
 public enum VirtualKeyboardInput: Equatable, Sendable {
@@ -426,6 +613,7 @@ public enum VirtualKeyboardInput: Equatable, Sendable {
 
 public enum VirtualKeyboardEffect: Equatable, Sendable {
     case emitChord(KeyChord)
+    case emitChordSequence([KeyChord], stepDelayMs: Int)
     case emitMedia(MediaKey)
     case emitSystemAction(SystemAction)
     case switchInputSource
@@ -509,12 +697,24 @@ public struct VirtualKeyboardOutput: Equatable, Sendable {
 /// Pure, virtual-clock driven state machine for the built-in D-Pad Virtual Keyboard (`ToolID.virtualKeyboard`).
 /// Zero I/O, timers, or macOS APIs — deterministically unit-testable in `KeymoteCoreTests`.
 public struct VirtualKeyboardEngine: Equatable, Sendable {
+    private enum PhysicalTapAction: Equatable, Sendable {
+        case chord(KeyboardKey)
+        case cyclePage(step: Int)
+        case dismiss
+    }
+
+    private enum PhysicalHoldAction: Equatable, Sendable {
+        case toggleModifier(ModifierKey)
+        case switchInputSource
+        case cycleDockPosition
+    }
+
     private enum ActivePress: Equatable, Sendable {
         case idle
-        case direction(key: KeyID, dir: Direction2D, startRow: Int)
+        case direction(key: KeyID, dir: Direction2D, startRow: Int, startCol: Int)
         case repeatingChord(key: KeyID, baseModifiers: [ModifierKey], logicalKey: KeyboardKey, intervalMs: Int, pressedCell: Int?)
         case repeatingMedia(key: KeyID, mediaKey: MediaKey, intervalMs: Int, pressedCell: Int?)
-        case closePending
+        case physicalPending(key: KeyID, tap: PhysicalTapAction, hold: PhysicalHoldAction)
         case consumed(key: KeyID, pressedCell: Int?)
     }
 
@@ -544,6 +744,7 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
             self.cursorRow = max(0, min(config.initialRow, first.rows - 1))
             self.cursorCol = max(0, min(config.initialCol, first.cols - 1))
             self.isDone = false
+            self.snapCursorToNavigableIfNeeded()
         } else {
             self.cursorRow = 0
             self.cursorCol = 0
@@ -598,67 +799,71 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
 
         // 1. Close / Reposition key (`TV`): short tap dismisses; hold cycles dock (bottom -> top -> left -> right)
         if key == config.closeKey {
-            activePress = .closePending
-            effects.append(.scheduleTimer(.closeHold, fireAtNs: addMs(nowNs, config.closeHoldDockMs)))
+            activePress = .physicalPending(key: key, tap: .dismiss, hold: .cycleDockPosition)
+            effects.append(.scheduleTimer(.physicalHold, fireAtNs: addMs(nowNs, config.closeHoldDockMs)))
             return
         }
 
-        // 2. D-Pad directional navigation: 0ms 1-step with wrap + hold jump/snap
+        // 2. D-Pad directional navigation: 0ms 1-step (auto-skipping empty spacers) + hold jump/snap
         if let dir = Self.direction(for: key) {
             let startRow = cursorRow
+            let startCol = cursorCol
             stepCursor(dir)
-            activePress = .direction(key: key, dir: dir, startRow: startRow)
+            activePress = .direction(key: key, dir: dir, startRow: startRow, startCol: startCol)
             effects.append(.scheduleTimer(.directionHold, fireAtNs: addMs(nowNs, config.directionHoldJumpMs)))
             return
         }
 
-        // 3. Page switching (`Vol+` / `Vol-`) — preserves active modifiers and cursor slot
+        // 3. Page switching (`Vol+` / `Vol-`): short tap cycles pages; hold toggles left Shift / left Control latch
         if key == config.prevPageKey {
-            cyclePage(step: -1, effects: &effects)
-            activePress = .consumed(key: key, pressedCell: nil)
+            activePress = .physicalPending(
+                key: key,
+                tap: .cyclePage(step: -1),
+                hold: .toggleModifier(config.prevPageHoldModifier)
+            )
+            effects.append(.scheduleTimer(.physicalHold, fireAtNs: addMs(nowNs, config.physicalHoldMs)))
             return
         }
         if key == config.nextPageKey {
-            cyclePage(step: 1, effects: &effects)
-            activePress = .consumed(key: key, pressedCell: nil)
+            activePress = .physicalPending(
+                key: key,
+                tap: .cyclePage(step: 1),
+                hold: .toggleModifier(config.nextPageHoldModifier)
+            )
+            effects.append(.scheduleTimer(.physicalHold, fireAtNs: addMs(nowNs, config.physicalHoldMs)))
             return
         }
 
-        // 4. Physical Backspace (`Back`): 0ms fire + hold repeat, inherits active modifiers
+        // 4. Physical Backspace (`Back`): short tap deletes (inherits modifiers); hold toggles left Option latch
         if key == config.backspaceKey {
-            let chord = composeAndConsumeModifiers(baseModifiers: [], key: .delete)
-            effects.append(.emitChord(chord))
-            activePress = .repeatingChord(
+            activePress = .physicalPending(
                 key: key,
-                baseModifiers: [],
-                logicalKey: .delete,
-                intervalMs: config.backRepeatIntervalMs,
-                pressedCell: nil
+                tap: .chord(.delete),
+                hold: .toggleModifier(config.backHoldModifier)
             )
-            effects.append(.scheduleTimer(.keyRepeat, fireAtNs: addMs(nowNs, config.backRepeatDelayMs)))
+            effects.append(.scheduleTimer(.physicalHold, fireAtNs: addMs(nowNs, config.physicalHoldMs)))
             return
         }
 
-        // 5. Physical Space (`Home`): 0ms fire + hold repeat, inherits active modifiers
+        // 5. Physical Space (`Home`): short tap spaces (inherits modifiers); hold toggles left Command latch
         if key == config.spaceKey {
-            let chord = composeAndConsumeModifiers(baseModifiers: [], key: .space)
-            effects.append(.emitChord(chord))
-            activePress = .repeatingChord(
+            activePress = .physicalPending(
                 key: key,
-                baseModifiers: [],
-                logicalKey: .space,
-                intervalMs: config.homeRepeatIntervalMs,
-                pressedCell: nil
+                tap: .chord(.space),
+                hold: .toggleModifier(config.homeHoldModifier)
             )
-            effects.append(.scheduleTimer(.keyRepeat, fireAtNs: addMs(nowNs, config.homeRepeatDelayMs)))
+            effects.append(.scheduleTimer(.physicalHold, fireAtNs: addMs(nowNs, config.physicalHoldMs)))
             return
         }
 
-        // 6. Physical Return (`Menu`): 0ms immediate Return, inherits active modifiers
+        // 6. Physical Return / Input Source (`Menu`): short tap sends Return (inherits modifiers); hold switches IME
         if key == config.returnKey {
-            let chord = composeAndConsumeModifiers(baseModifiers: [], key: .return)
-            effects.append(.emitChord(chord))
-            activePress = .consumed(key: key, pressedCell: nil)
+            activePress = .physicalPending(
+                key: key,
+                tap: .chord(.return),
+                hold: .switchInputSource
+            )
+            effects.append(.scheduleTimer(.physicalHold, fireAtNs: addMs(nowNs, config.physicalHoldMs)))
             return
         }
 
@@ -676,7 +881,7 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
         case .idle:
             break
 
-        case .direction(let heldKey, _, _):
+        case .direction(let heldKey, _, _, _):
             guard heldKey == key else { return }
             effects.append(.cancelTimer(.directionHold))
             activePress = .idle
@@ -691,9 +896,19 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
             effects.append(.cancelTimer(.keyRepeat))
             activePress = .idle
 
-        case .closePending:
-            guard key == config.closeKey else { return }
-            dismissLocked(effects: &effects)
+        case .physicalPending(let pendingKey, let tapAction, _):
+            guard pendingKey == key else { return }
+            effects.append(.cancelTimer(.physicalHold))
+            activePress = .idle
+            switch tapAction {
+            case .chord(let logicalKey):
+                let chord = composeAndConsumeModifiers(baseModifiers: [], key: logicalKey)
+                effects.append(.emitChord(chord))
+            case .cyclePage(let step):
+                cyclePage(step: step, effects: &effects)
+            case .dismiss:
+                dismissLocked(effects: &effects)
+            }
 
         case .consumed(let heldKey, _):
             guard heldKey == key else { return }
@@ -710,8 +925,8 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
     ) {
         switch kind {
         case .directionHold:
-            guard case .direction(let heldKey, let dir, let startRow) = activePress else { return }
-            performHoldJump(dir, startRow: startRow)
+            guard case .direction(let heldKey, let dir, let startRow, let startCol) = activePress else { return }
+            performHoldJump(dir, startRow: startRow, startCol: startCol)
             activePress = .consumed(key: heldKey, pressedCell: nil)
 
         case .keyRepeat:
@@ -727,11 +942,26 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
                 break
             }
 
-        case .closeHold:
-            guard case .closePending = activePress else { return }
-            activePress = .consumed(key: config.closeKey, pressedCell: nil)
-            dockPosition = dockPosition.nextCycle
-            effects.append(.flashHint("已移至\(dockPosition.displayLabel)"))
+        case .physicalHold:
+            guard case .physicalPending(let pendingKey, _, let holdAction) = activePress else { return }
+            activePress = .consumed(key: pendingKey, pressedCell: nil)
+            switch holdAction {
+            case .toggleModifier(let mod):
+                let nextState = cycleModifierLatch(mod)
+                let stateLabel: String = switch nextState {
+                case .sticky: "单"
+                case .locked: "锁"
+                case .off: "释放"
+                }
+                effects.append(.flashHint("\(mod.shortSymbol) · \(stateLabel)"))
+
+            case .switchInputSource:
+                effects.append(.switchInputSource)
+
+            case .cycleDockPosition:
+                dockPosition = dockPosition.nextCycle
+                effects.append(.flashHint("已移至\(dockPosition.displayLabel)"))
+            }
         }
     }
 
@@ -744,6 +974,9 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
         let cellIdx = cursorRow * page.cols + cursorCol
 
         switch cell.kind {
+        case .empty:
+            activePress = .consumed(key: config.confirmKey, pressedCell: nil)
+
         case .key(let logicalKey):
             let chord = composeAndConsumeModifiers(baseModifiers: [], key: logicalKey)
             effects.append(.emitChord(chord))
@@ -773,14 +1006,15 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
                 activePress = .consumed(key: config.confirmKey, pressedCell: cellIdx)
             }
 
-        case .modifier(let mod):
-            let current = modifierStates[mod] ?? .off
-            let next = current.nextCycle
-            if next == .off {
-                modifierStates.removeValue(forKey: mod)
-            } else {
-                modifierStates[mod] = next
+        case .chordSequence(let chords, let stepDelayMs):
+            if !chords.isEmpty {
+                consumeStickyModifiers()
+                effects.append(.emitChordSequence(chords, stepDelayMs: stepDelayMs))
             }
+            activePress = .consumed(key: config.confirmKey, pressedCell: cellIdx)
+
+        case .modifier(let mod):
+            _ = cycleModifierLatch(mod)
             activePress = .consumed(key: config.confirmKey, pressedCell: cellIdx)
 
         case .media(let mediaKey):
@@ -836,43 +1070,158 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
         }
     }
 
+    private func isNavigable(_ page: VirtualKeyboardPageSpec, row: Int, col: Int) -> Bool {
+        guard let cell = page.cell(row: row, col: col) else { return false }
+        return !cell.isEmpty
+    }
+
+    private func navigableColumns(in page: VirtualKeyboardPageSpec, row: Int) -> [Int] {
+        (0..<page.cols).filter { isNavigable(page, row: row, col: $0) }
+    }
+
+    private func navigableRows(in page: VirtualKeyboardPageSpec, col: Int) -> [Int] {
+        (0..<page.rows).filter { isNavigable(page, row: $0, col: col) }
+    }
+
+    /// Moves cursor by 1 logical key along `dir`, transparently skipping `.empty` layout spacers.
+    /// If vertical navigation encounters a column with no other keys (e.g. moving up from `左⌘` on the centered Keypad page),
+    /// steps to the next populated row and snaps to its nearest navigable column so the cursor never hits a dead-end.
     private mutating func stepCursor(_ dir: Direction2D) {
         guard let page = currentPage else { return }
         switch dir {
-        case .left:
-            cursorCol = (cursorCol - 1 + page.cols) % page.cols
-        case .right:
-            cursorCol = (cursorCol + 1) % page.cols
-        case .up:
-            cursorRow = (cursorRow - 1 + page.rows) % page.rows
-        case .down:
-            cursorRow = (cursorRow + 1) % page.rows
+        case .left, .right:
+            let dc = (dir == .right) ? 1 : -1
+            for step in 1...page.cols {
+                let c = ((cursorCol + step * dc) % page.cols + page.cols) % page.cols
+                if isNavigable(page, row: cursorRow, col: c) {
+                    cursorCol = c
+                    return
+                }
+            }
+
+        case .up, .down:
+            let dr = (dir == .down) ? 1 : -1
+            // 1. Prefer staying in the same column, skipping empty spacers.
+            for step in 1..<page.rows {
+                let r = ((cursorRow + step * dr) % page.rows + page.rows) % page.rows
+                if isNavigable(page, row: r, col: cursorCol) {
+                    cursorRow = r
+                    return
+                }
+            }
+            // 2. Column has no other navigable rows -> step to next non-empty row and snap to nearest column.
+            for step in 1..<page.rows {
+                let r = ((cursorRow + step * dr) % page.rows + page.rows) % page.rows
+                let cols = navigableColumns(in: page, row: r)
+                if let nearest = cols.min(by: { abs($0 - cursorCol) < abs($1 - cursorCol) }) {
+                    cursorRow = r
+                    cursorCol = nearest
+                    return
+                }
+            }
         }
     }
 
-    /// Hold-accelerated jump invoked after the 0ms initial 1-cell step:
-    /// - Horizontal: jumps an additional `cols/2 - 1` cells (total = exact half-row `cols/2` with wrap, zero bounce).
-    /// - Vertical: snaps straight to top row (`↑`) or bottom modifier row (`↓`), keeping wrap if started at the edge.
-    private mutating func performHoldJump(_ dir: Direction2D, startRow: Int) {
+    /// Hold-accelerated jump invoked after the 0ms initial 1-key step:
+    /// - Horizontal: jumps half of the navigable keys in the current row relative to `startCol` (exact +5 on full 10-col row, zero bounce).
+    /// - Vertical: snaps straight to topmost navigable row (`↑`) or bottom modifier row (`↓`), wrapping cleanly if started at the edge.
+    private mutating func performHoldJump(_ dir: Direction2D, startRow: Int, startCol: Int) {
         guard let page = currentPage else { return }
-        let extraHorizontal = max(0, (page.cols / 2) - 1)
+
         switch dir {
-        case .right:
-            cursorCol = (cursorCol + extraHorizontal) % page.cols
-        case .left:
-            cursorCol = ((cursorCol - extraHorizontal) % page.cols + page.cols) % page.cols
+        case .left, .right:
+            let navCols = navigableColumns(in: page, row: startRow)
+            guard navCols.count > 1, let startIdx = navCols.firstIndex(of: startCol) else { return }
+            let half = max(1, navCols.count / 2)
+            let count = navCols.count
+            let targetIdx = (dir == .right)
+                ? (startIdx + half) % count
+                : ((startIdx - half) % count + count) % count
+            cursorRow = startRow
+            cursorCol = navCols[targetIdx]
+
         case .down:
-            if startRow == page.rows - 1 {
-                cursorRow = 0
+            let modifierRow = page.rows - 1
+            let sameColRows = navigableRows(in: page, col: startCol)
+            if startRow == modifierRow {
+                // Started on modifier row -> wrap cleanly to topmost navigable row
+                if let topSame = sameColRows.first, topSame != modifierRow {
+                    cursorRow = topSame
+                    cursorCol = startCol
+                } else {
+                    for r in 0..<modifierRow {
+                        let cols = navigableColumns(in: page, row: r)
+                        if let nearest = cols.min(by: { abs($0 - startCol) < abs($1 - startCol) }) {
+                            cursorRow = r
+                            cursorCol = nearest
+                            return
+                        }
+                    }
+                }
             } else {
-                cursorRow = page.rows - 1
+                cursorRow = modifierRow
+                cursorCol = startCol
+                snapCursorToNavigableIfNeeded()
             }
+
         case .up:
-            if startRow == 0 {
-                cursorRow = page.rows - 1
+            let modifierRow = page.rows - 1
+            let sameColRows = navigableRows(in: page, col: startCol)
+            let topNavigableRow = sameColRows.first
+            if let topNavigableRow, topNavigableRow != modifierRow {
+                if startRow == topNavigableRow {
+                    cursorRow = modifierRow
+                    cursorCol = startCol
+                } else {
+                    cursorRow = topNavigableRow
+                    cursorCol = startCol
+                }
             } else {
-                cursorRow = 0
+                // Column only has modifier row -> jump to topmost non-empty row nearest to startCol (or wrap to modifier row)
+                for r in 0..<modifierRow {
+                    let cols = navigableColumns(in: page, row: r)
+                    if let nearest = cols.min(by: { abs($0 - startCol) < abs($1 - startCol) }) {
+                        if startRow == r {
+                            cursorRow = modifierRow
+                            cursorCol = startCol
+                        } else {
+                            cursorRow = r
+                            cursorCol = nearest
+                        }
+                        return
+                    }
+                }
             }
+        }
+    }
+
+    private mutating func snapCursorToNavigableIfNeeded() {
+        guard let page = currentPage else { return }
+        cursorRow = max(0, min(cursorRow, page.rows - 1))
+        cursorCol = max(0, min(cursorCol, page.cols - 1))
+        if isNavigable(page, row: cursorRow, col: cursorCol) { return }
+
+        // Prefer staying on the same row first, then nearest navigable cell (avoid jumping to modifier row unless needed).
+        let sameRowCols = navigableColumns(in: page, row: cursorRow)
+        if let nearest = sameRowCols.min(by: { abs($0 - cursorCol) < abs($1 - cursorCol) }) {
+            cursorCol = nearest
+            return
+        }
+
+        let modifierRow = page.rows - 1
+        var best: (row: Int, col: Int, score: Int)?
+        for r in 0..<page.rows {
+            for c in 0..<page.cols where isNavigable(page, row: r, col: c) {
+                let rowPenalty = (r == modifierRow && cursorRow < modifierRow) ? 100 : 0
+                let score = abs(r - cursorRow) * 3 + abs(c - cursorCol) + rowPenalty
+                if best == nil || score < best!.score {
+                    best = (r, c, score)
+                }
+            }
+        }
+        if let best {
+            cursorRow = best.row
+            cursorCol = best.col
         }
     }
 
@@ -881,8 +1230,7 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
         let count = config.pages.count
         pageIndex = ((pageIndex + step) % count + count) % count
         if let page = currentPage {
-            cursorRow = max(0, min(cursorRow, page.rows - 1))
-            cursorCol = max(0, min(cursorCol, page.cols - 1))
+            snapCursorToNavigableIfNeeded()
             effects.append(.flashHint(page.name))
         }
     }
@@ -913,11 +1261,27 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
         }
 
         // Consume all sticky modifiers; locked modifiers remain active.
+        consumeStickyModifiers()
+
+        return KeyChord(modifiers: combined, key: key)
+    }
+
+    @discardableResult
+    private mutating func cycleModifierLatch(_ mod: ModifierKey) -> ModifierLatchState {
+        let current = modifierStates[mod] ?? .off
+        let next = current.nextCycle
+        if next == .off {
+            modifierStates.removeValue(forKey: mod)
+        } else {
+            modifierStates[mod] = next
+        }
+        return next
+    }
+
+    private mutating func consumeStickyModifiers() {
         for mod in Array(modifierStates.keys) where modifierStates[mod] == .sticky {
             modifierStates.removeValue(forKey: mod)
         }
-
-        return KeyChord(modifiers: combined, key: key)
     }
 
     private mutating func dismissLocked(effects: inout [VirtualKeyboardEffect]) {
@@ -934,8 +1298,8 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
             effects.append(.cancelTimer(.directionHold))
         case .repeatingChord, .repeatingMedia:
             effects.append(.cancelTimer(.keyRepeat))
-        case .closePending:
-            effects.append(.cancelTimer(.closeHold))
+        case .physicalPending:
+            effects.append(.cancelTimer(.physicalHold))
         case .idle, .consumed:
             break
         }
