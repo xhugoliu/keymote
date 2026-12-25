@@ -119,6 +119,12 @@ public enum DefaultKeymap {
                     timing: TimingOverride(holdMs: 220),
                     hudLabel: "语音"
                 ),
+
+                // TV: 0ms tap opens built-in Virtual Keyboard (symmetric TV tap inside tool closes it)
+                .tv: KeyBehavior(
+                    tap: .openTool(.virtualKeyboard),
+                    hudLabel: "虚拟键盘"
+                ),
             ]
         )
 

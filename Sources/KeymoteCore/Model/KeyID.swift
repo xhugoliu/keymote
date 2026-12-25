@@ -67,10 +67,12 @@ public struct ToolID: RawRepresentable, Codable, Hashable, Sendable, CustomStrin
     public var description: String { rawValue }
 
     public static let gridPointer = ToolID("gridPointer")
+    public static let virtualKeyboard = ToolID("virtualKeyboard")
 
     public var displayName: String {
         switch self {
         case .gridPointer: return "网格指针"
+        case .virtualKeyboard: return "虚拟键盘"
         default: return rawValue
         }
     }

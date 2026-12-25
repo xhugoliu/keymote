@@ -440,6 +440,29 @@ struct KeymoteEngineTests {
         #expect(closeOut.hud.activeToolID == nil)
     }
 
+    @Test("默认层 TV 键 0ms 单击打开虚拟键盘，吞掉松手，断连自动关闭工具")
+    func defaultTVTapOpensVirtualKeyboardAndDisconnectClosesTool() {
+        var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+
+        let tvDown = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(100))))
+        #expect(tvDown.effects == [.openTool(.virtualKeyboard)])
+        #expect(tvDown.hud.activeToolID == .virtualKeyboard)
+
+        // Releasing entry TV key must not leak into the newly opened virtual keyboard
+        let tvUp = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(150))))
+        #expect(tvUp.effects.isEmpty)
+
+        // Subsequent key edges forward directly to Virtual Keyboard
+        let arrowEdge = PhysicalKeyEdge(key: .right, kind: .down, timestampNs: ms(200))
+        let fwd = engine.handle(.keyEdge(arrowEdge))
+        #expect(fwd.effects == [.forwardToTool(toolID: .virtualKeyboard, edge: arrowEdge)])
+
+        // Disconnect closes active tool automatically to prevent stuck timers/modifiers
+        let disc = engine.handle(.deviceDisconnected(atNs: ms(500)))
+        #expect(disc.effects == [.closeTool(.virtualKeyboard)])
+        #expect(disc.hud.activeToolID == nil)
+    }
+
     @Test("电源键单击正向循环切层（默认→层2→层3→默认），双击逆向循环切层")
     func powerTapAndDoubleTapCycleLayers() {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())

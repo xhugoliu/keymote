@@ -38,6 +38,7 @@ public enum KeyboardKey: String, Codable, CaseIterable, Hashable, Sendable {
     case home, end, pageUp, pageDown
     case leftBracket, rightBracket, minus, equal, comma, period, slash, backslash, semicolon, quote, grave
     case f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12
+    case f13, f14, f15, f16, f17, f18, f19, f20
 
     public var displayLabel: String {
         switch self {
@@ -149,6 +150,8 @@ public enum MediaKey: String, Codable, Equatable, Hashable, Sendable {
     case volumeUp
     case volumeDown
     case mute
+    case brightnessUp
+    case brightnessDown
     case playPause
     case nextTrack
     case previousTrack
@@ -158,6 +161,8 @@ public enum MediaKey: String, Codable, Equatable, Hashable, Sendable {
         case .volumeUp: return "音量+"
         case .volumeDown: return "音量-"
         case .mute: return "静音"
+        case .brightnessUp: return "亮度+"
+        case .brightnessDown: return "亮度-"
         case .playPause: return "播放/暂停"
         case .nextTrack: return "下一曲"
         case .previousTrack: return "上一曲"

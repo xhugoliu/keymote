@@ -65,6 +65,10 @@ public struct KeymoteEngine: Sendable {
         case .deviceDisconnected:
             cleanupActivePressAndPending(effects: &effects)
             whichKeyCardPinned = false
+            if let toolID = activeToolID {
+                activeToolID = nil
+                effects.append(.closeTool(toolID))
+            }
 
         case .reloadKeymap(let newKeymap, _):
             cleanupActivePressAndPending(effects: &effects)

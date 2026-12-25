@@ -249,12 +249,14 @@ public final class CGEventKeySynthesizer: @unchecked Sendable {
         // NX_KEYTYPE_FAST (19) and NX_KEYTYPE_REWIND (20) to Next/Previous Track
         // (legacy NX_KEYTYPE_NEXT 17 / NX_KEYTYPE_PREVIOUS 18 are ignored by many apps).
         let nxKeyType: Int = switch mediaKey {
-        case .volumeUp: 0       // NX_KEYTYPE_SOUND_UP
-        case .volumeDown: 1     // NX_KEYTYPE_SOUND_DOWN
-        case .mute: 7           // NX_KEYTYPE_MUTE
-        case .playPause: 16     // NX_KEYTYPE_PLAY
-        case .nextTrack: 19     // NX_KEYTYPE_FAST (macOS F9 Next Track)
-        case .previousTrack: 20 // NX_KEYTYPE_REWIND (macOS F7 Previous Track)
+        case .volumeUp: 0        // NX_KEYTYPE_SOUND_UP
+        case .volumeDown: 1      // NX_KEYTYPE_SOUND_DOWN
+        case .brightnessUp: 2    // NX_KEYTYPE_BRIGHTNESS_UP
+        case .brightnessDown: 3  // NX_KEYTYPE_BRIGHTNESS_DOWN
+        case .mute: 7            // NX_KEYTYPE_MUTE
+        case .playPause: 16      // NX_KEYTYPE_PLAY
+        case .nextTrack: 19      // NX_KEYTYPE_FAST (macOS F9 Next Track)
+        case .previousTrack: 20  // NX_KEYTYPE_REWIND (macOS F7 Previous Track)
         }
 
         queue.async {
@@ -445,6 +447,14 @@ public final class CGEventKeySynthesizer: @unchecked Sendable {
         case .f10: return 0x6D
         case .f11: return 0x67
         case .f12: return 0x6F
+        case .f13: return 0x69
+        case .f14: return 0x6B
+        case .f15: return 0x71
+        case .f16: return 0x6A
+        case .f17: return 0x40
+        case .f18: return 0x4F
+        case .f19: return 0x50
+        case .f20: return 0x5A
         case .home: return 0x73
         case .pageUp: return 0x74
         case .forwardDelete: return 0x75

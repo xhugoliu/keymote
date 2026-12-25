@@ -4,20 +4,20 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
 
 ## Current Phase (Gate)
 - **Hardware recon complete**: `Tools/HIDProbe` has validated the physical `RC003` unit on macOS 27.
-- **Current stage**: **Phase 1 v1 MVP + Built-in Grid Pointer Tool live** (`SwiftPM` package: `KeymoteCore` + `KeymoteMac` + `KeymoteApp` + 25 `KeymoteCoreTests` Swift Testing unit tests).
-- Do **not** scaffold Phase 2/3 features (D-Pad OSK, Tool Palette, external config hot-reload, CoreBluetooth BLE/ATVV audio) without explicit user confirmation.
+- **Current stage**: **Phase 1 v1 MVP + Built-in Grid Pointer & Virtual Keyboard Tools live** (`SwiftPM` package: `KeymoteCore` + `KeymoteMac` + `KeymoteApp` + 31 `KeymoteCoreTests` Swift Testing unit tests).
+- Do **not** scaffold remaining Phase 2/3 features (Tool Palette, external config hot-reload, CoreBluetooth BLE/ATVV audio) without explicit user confirmation.
 
 ## Documentation Truth Hierarchy
 1. **Verified Hardware Ground Truth (DO NOT contradict)**:
    - [docs/hardware-dossier.md](docs/hardware-dossier.md) — `RC003` SoC (`OM6623`/`OM662x`), 13-key Usage Page `0x07` map, 86-byte HID descriptor, 9 GATT services, ATVV limits, charge-only USB-C.
    - [2026-12-21-hid-matrix-report.md](docs/experiments/2026-12-21-hid-matrix-report.md) — Redacted probe report (`13/13` single-key pass, `0/22` 2KRO = strict `1KRO`, Report IDs `6/7/8` = 0 hits).
 2. **Active Design Baseline**:
-   - [docs/v1-architecture-spec.md](docs/v1-architecture-spec.md) — Converged Phase 1 SwiftPM module boundaries, independent-layer model, `KeyBehavior` gestures, `Tool` sessions (`GridPointer`), `KeyChord` left/right modifiers, and v1 `DefaultKeymap`.
+   - [docs/v1-architecture-spec.md](docs/v1-architecture-spec.md) — Converged SwiftPM module boundaries, independent-layer model, `KeyBehavior` gestures, `Tool` sessions (`GridPointer` & `VirtualKeyboard`), `KeyChord` left/right modifiers, and v1 `DefaultKeymap`.
    - [docs/architecture-and-ideas.md](docs/architecture-and-ideas.md) — Path A decision, usage profiles, 1KRO state machine, input division, Phase 1–3 plan.
 3. **Inspiration / Archive ONLY (DO NOT auto-implement as requirements)**:
    - [docs/brainstorm-ideas.md](docs/brainstorm-ideas.md) — Uncommitted idea vault (opt-in only).
    - [docs/community-references.md](docs/community-references.md) — Community `RC003` survey (inspiration only).
-   - `docs/notes/*.md` ([2026-12-21-hardware-recon.md](docs/notes/2026-12-21-hardware-recon.md), [2026-12-23-v1-mvp-and-grid-pointer.md](docs/notes/2026-12-23-v1-mvp-and-grid-pointer.md)) — Chronological discussion & milestone archive (read-only).
+   - `docs/notes/*.md` ([2026-12-21-hardware-recon.md](docs/notes/2026-12-21-hardware-recon.md), [2026-12-23-v1-mvp-and-grid-pointer.md](docs/notes/2026-12-23-v1-mvp-and-grid-pointer.md), [2026-12-25-virtual-keyboard-tool.md](docs/notes/2026-12-25-virtual-keyboard-tool.md)) — Chronological discussion & milestone archive (read-only).
 
 ## Frozen Non-Negotiable Constraints
 1. **Path A only**: Zero disassembly, zero firmware flashing; macOS Swift host engine (`IOHIDManager` + `CoreBluetooth`). Paths B (BLE dongle) and C (SWD reflashing) are deferred.
@@ -25,7 +25,7 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
    - **Strict `1KRO`**: Firmware never reports concurrent keys (`0/22` pairs; only `Home + Menu` triggers BLE pairing). Never design around physical `&combo`, `&mo`, `&lt`, or `&mt` holds — use modal layers (`&to`), `&osl`/Leader prefixes, single-key tap/double-tap/hold/repeat, app-aware auto-layers, and non-activating HUDs.
    - **Charge-only USB-C**: BLE only, zero USB/serial enumeration. Never blind-write Xiaomi service `8A7A0001-...` or OTA `0xFE59`; ATVV is HTT-only with ~60s cap.
 3. **macOS HID suppression**: Cannot seize keyboard HID on macOS 27+. Suppress native keys via `hidutil UserKeyMapping` scoped to `RC003` (`VID=0x2717`, `PID=0x32B8`) with **automatic restore on exit** (see [HIDMonitor.swift](Tools/HIDProbe/Sources/HIDMonitor.swift)); requires Input Monitoring.
-4. **Input division**: Third-party voice hotkey trigger is primary (including left/right pure-modifier chords); built-in pure-Swift Grid Pointer Tool (`ToolID.gridPointer`) is live and **decoupled from external Clickey**; non-activating D-Pad OSK (sticky/locked/released modifiers) is planned for Phase 2.
+4. **Input division**: Third-party voice hotkey trigger is primary (including left/right pure-modifier chords); built-in pure-Swift Grid Pointer Tool (`ToolID.gridPointer`) is live and **decoupled from external Clickey**; built-in non-activating D-Pad Virtual Keyboard (`ToolID.virtualKeyboard`, 4-layer 10×4 orthographic layout with stackable left/right sticky/locked modifiers & top-row digit numpad) is live on default layer `TV`.
 5. **Privacy**: Never commit personal MAC addresses (`C0:5D:39:XX:XX:XX`), unique serials, or hardcoded home paths; export redacted reports only.
 
 ## Task-to-Doc Routing
@@ -44,25 +44,27 @@ Package.swift                    # SwiftPM manifest (Swift 6, macOS 14+, Swift T
 Sources/
 ├── KeymoteCore/                 # Pure Foundation: KeyID/LayerID/ToolID, Action/KeyChord, Keymap,
 │                                # DefaultKeymap, RC003ReportParser + HIDEdgeTracker,
-│                                # KeymoteEngine (1KRO state machine), Tools/GridPointerEngine
+│                                # KeymoteEngine (1KRO state machine), Tools/GridPointerEngine,
+│                                # Tools/VirtualKeyboardEngine
 ├── KeymoteMac/                  # macOS drivers: Permissions, NativeKeyShield (hidutil), RC003HIDSource,
 │                                # FrontmostAppMonitor, CGEventKeySynthesizer, ContinuousMotionDriver
-│                                # (120Hz pointer + CGScrollPhase scroll), ActionExecutor (ToolRouter),
-│                                # KeymoteRuntime
+│                                # (120Hz pointer + CGScrollPhase scroll), InputSourceManager (Carbon TIS),
+│                                # ActionExecutor (ToolRouter), KeymoteRuntime
 └── KeymoteApp/                  # Menu bar app (LSUIElement), Clickey-style full-screen keymap overlay
-                                 # (KeymapOverlayView + HUDWindowController), GridPointerController
-Tests/KeymoteCoreTests/          # 25 Swift Testing unit tests across 4 suites (CLT-only safe, no XCTest)
+                                 # (KeymapOverlayView + HUDWindowController), ToolCoordinator,
+                                 # GridPointerController, VirtualKeyboardController
+Tests/KeymoteCoreTests/          # 31 Swift Testing unit tests across 5 suites (CLT-only safe, no XCTest)
 scripts/
 ├── build-app.sh                 # Tests, builds release KeymoteApp, signs & installs /Applications/Keymote.app
 └── setup-codesign.sh            # One-time local self-signed Code Signing cert ("Keymote Local Dev")
 Tools/HIDProbe/                  # Standalone RC003 1KRO/ghosting hardware probe
 docs/
 ├── hardware-dossier.md          # Verified hardware & protocol ground truth
-├── v1-architecture-spec.md      # Active Phase 1 data model, Tool sessions, & default keymap spec
+├── v1-architecture-spec.md      # Active data model, Tool sessions, & default keymap spec
 ├── architecture-and-ideas.md    # Active Path A design baseline & roadmap
 ├── experiments/2026-12-21-hid-matrix-report.{md,json}  # Verified redacted probe report
 ├── brainstorm-ideas.md, community-references.md        # Inspiration only (non-binding)
-└── notes/                       # Chronological archive (2026-12-21 recon, 2026-12-23 v1 MVP)
+└── notes/                       # Chronological archive (2026-12-21 recon, 2026-12-23 v1 MVP, 2026-12-25 OSK)
 ```
 
 ```sh

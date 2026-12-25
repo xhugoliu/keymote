@@ -211,6 +211,14 @@ public final class KeymoteRuntime: @unchecked Sendable {
         executor.synthesizer.performGridAction(at: point, action: action, dragStart: dragStart)
     }
 
+    public func tapKeyChord(_ chord: KeyChord) {
+        executor.synthesizer.tapChord(chord)
+    }
+
+    public func performAction(_ action: Action) {
+        executor.execute(.performAction(action))
+    }
+
     // MARK: - Internal Engine Dispatch (always on `engineQueue`)
 
     private func processLocked(_ input: EngineInput) {

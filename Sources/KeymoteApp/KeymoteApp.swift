@@ -10,6 +10,8 @@ final class KeymoteAppDelegate: NSObject, NSApplicationDelegate {
     private var statusBarController: StatusBarController?
     private var hudController: HUDWindowController?
     private var gridPointerController: GridPointerController?
+    private var virtualKeyboardController: VirtualKeyboardController?
+    private var toolCoordinator: ToolCoordinator?
     private var signalSources: [DispatchSourceSignal] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -17,9 +19,18 @@ final class KeymoteAppDelegate: NSObject, NSApplicationDelegate {
 
         statusBarController = StatusBarController(viewModel: viewModel)
         hudController = HUDWindowController(viewModel: viewModel)
+
         let gridTool = GridPointerController(runtime: viewModel.runtime)
+        let virtualKeyboardTool = VirtualKeyboardController(runtime: viewModel.runtime)
+        let coordinator = ToolCoordinator(handlers: [
+            .gridPointer: gridTool,
+            .virtualKeyboard: virtualKeyboardTool,
+        ])
         gridPointerController = gridTool
-        viewModel.runtime.setToolRouter(gridTool)
+        virtualKeyboardController = virtualKeyboardTool
+        toolCoordinator = coordinator
+        viewModel.runtime.setToolRouter(coordinator)
+
         installSignalHandlers()
 
         viewModel.start()
@@ -123,6 +134,22 @@ enum KeymoteSelfTest {
         _ = grid.handleKeyDown(.left)
         guard case .execute(_, .left, nil) = grid.handleKeyDown(.up) else {
             fputs("Self-test failed: GridPointerEngine 6-level leaf execute mismatch\n", stderr)
+            return 1
+        }
+
+        // 5. Verify VirtualKeyboardEngine 4-layer p31n layout (Shuangpin `;`, 3×3 numpad, p31n modifiers) & TV dismiss
+        var vk = VirtualKeyboardEngine()
+        guard vk.config.layers.count == 4,
+              vk.snapshot.rows == 4, vk.snapshot.cols == 10,
+              vk.config.layers[0].cell(row: 1, col: 9)?.kind == .key(.semicolon),
+              vk.config.layers[0].cell(row: 3, col: 0)?.kind == .modifier(.leftOption),
+              vk.config.layers[1].cell(row: 0, col: 6)?.kind == .key(.digit7) else {
+            fputs("Self-test failed: VirtualKeyboardEngine layout mismatch\n", stderr)
+            return 1
+        }
+        let vkClose = vk.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: 10_000_000)))
+        guard vkClose.effects == [.dismissed], vk.isDone else {
+            fputs("Self-test failed: VirtualKeyboardEngine TV dismiss mismatch\n", stderr)
             return 1
         }
 

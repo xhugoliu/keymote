@@ -1,0 +1,25 @@
+import Foundation
+import KeymoteCore
+import KeymoteMac
+
+/// Multiplexes `ToolRouter` calls across all registered built-in interactive tools
+/// (`ToolID.gridPointer`, `ToolID.virtualKeyboard`, and future tools).
+final class ToolCoordinator: ToolRouter, @unchecked Sendable {
+    private let handlers: [ToolID: ToolRouter]
+
+    init(handlers: [ToolID: ToolRouter]) {
+        self.handlers = handlers
+    }
+
+    func openTool(id: ToolID) {
+        handlers[id]?.openTool(id: id)
+    }
+
+    func closeTool(id: ToolID) {
+        handlers[id]?.closeTool(id: id)
+    }
+
+    func handleToolKeyEdge(toolID: ToolID, edge: PhysicalKeyEdge) {
+        handlers[toolID]?.handleToolKeyEdge(toolID: toolID, edge: edge)
+    }
+}
