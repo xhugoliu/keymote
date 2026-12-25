@@ -44,10 +44,10 @@ struct KeymoteEngineTests {
         let doubleUp = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(680))))
         #expect(doubleUp.effects.isEmpty)
 
-        // Hold >= 240ms -> opens Grid Pointer, and releasing OK does NOT leak into the tool
+        // Hold >= 240ms -> opens Grid Pointer (with 30s idle timeout), and releasing OK does NOT leak into the tool
         _ = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(800))))
         let holdOut = engine.handle(.timerFired(.hold, atNs: ms(1040)))
-        #expect(holdOut.effects == [.openTool(.gridPointer)])
+        #expect(holdOut.effects == [.openTool(.gridPointer), .scheduleTimer(.overlayIdle, fireAtNs: ms(31_040))])
         #expect(holdOut.hud.activeToolID == .gridPointer)
 
         let holdUp = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(1200))))
@@ -425,7 +425,7 @@ struct KeymoteEngineTests {
 
         var engine = KeymoteEngine(keymap: keymap)
         let openOut = engine.handle(.keyEdge(.init(key: .home, kind: .down, timestampNs: ms(10))))
-        #expect(openOut.effects == [.openTool(.gridPointer)])
+        #expect(openOut.effects == [.openTool(.gridPointer), .scheduleTimer(.overlayIdle, fireAtNs: ms(30_010))])
         #expect(openOut.hud.activeToolID == .gridPointer)
 
         // Release of the entry key itself must NOT leak into the tool
@@ -434,10 +434,10 @@ struct KeymoteEngineTests {
 
         let edge = PhysicalKeyEdge(key: .up, kind: .down, timestampNs: ms(50))
         let fwdOut = engine.handle(.keyEdge(edge))
-        #expect(fwdOut.effects == [.forwardToTool(toolID: .gridPointer, edge: edge)])
+        #expect(fwdOut.effects == [.forwardToTool(toolID: .gridPointer, edge: edge), .scheduleTimer(.overlayIdle, fireAtNs: ms(30_050))])
 
         let closeOut = engine.handle(.closeTool(atNs: ms(100)))
-        #expect(closeOut.effects == [.closeTool(.gridPointer)])
+        #expect(closeOut.effects == [.closeTool(.gridPointer), .cancelTimer(.overlayIdle)])
         #expect(closeOut.hud.activeToolID == nil)
     }
 
@@ -446,21 +446,21 @@ struct KeymoteEngineTests {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
 
         let tvDown = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(100))))
-        #expect(tvDown.effects == [.openTool(.virtualKeyboard)])
+        #expect(tvDown.effects == [.openTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(30_100))])
         #expect(tvDown.hud.activeToolID == .virtualKeyboard)
 
         // Releasing entry TV key must not leak into the newly opened virtual keyboard
         let tvUp = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(150))))
         #expect(tvUp.effects.isEmpty)
 
-        // Subsequent key edges forward directly to Virtual Keyboard
+        // Subsequent key edges forward directly to Virtual Keyboard & refresh 30s idle timer
         let arrowEdge = PhysicalKeyEdge(key: .right, kind: .down, timestampNs: ms(200))
         let fwd = engine.handle(.keyEdge(arrowEdge))
-        #expect(fwd.effects == [.forwardToTool(toolID: .virtualKeyboard, edge: arrowEdge)])
+        #expect(fwd.effects == [.forwardToTool(toolID: .virtualKeyboard, edge: arrowEdge), .scheduleTimer(.overlayIdle, fireAtNs: ms(30_200))])
 
         // Disconnect closes active tool automatically to prevent stuck timers/modifiers
         let disc = engine.handle(.deviceDisconnected(atNs: ms(500)))
-        #expect(disc.effects == [.closeTool(.virtualKeyboard)])
+        #expect(disc.effects == [.closeTool(.virtualKeyboard), .cancelTimer(.overlayIdle)])
         #expect(disc.hud.activeToolID == nil)
     }
 
@@ -520,7 +520,7 @@ struct KeymoteEngineTests {
         #expect(!downOut.hud.showOverview)
 
         let holdOn = engine.handle(.timerFired(.hold, atNs: ms(360)))
-        #expect(holdOn.effects.isEmpty)
+        #expect(holdOn.effects == [.scheduleTimer(.overlayIdle, fireAtNs: ms(30_360))])
         #expect(holdOn.hud.showOverview)
         #expect(holdOn.hud.isOverviewInteractive)
         #expect(holdOn.hud.overviewTarget == .layer(.base))
@@ -533,15 +533,15 @@ struct KeymoteEngineTests {
         #expect(upOn.effects.isEmpty)
         #expect(upOn.hud.showOverview)
 
-        // 2. Non-navigation keys (e.g. Menu / Home / Voice) are intercepted with zero OS effects
+        // 2. Non-navigation keys (e.g. Menu / Home / Voice) are intercepted with zero OS effects (only refreshes idle timer)
         let strayMenu = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(600))))
-        #expect(strayMenu.effects.isEmpty)
+        #expect(strayMenu.effects == [.scheduleTimer(.overlayIdle, fireAtNs: ms(30_600))])
         #expect(strayMenu.hud.pressedKey == .menu)
         _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(640))))
 
         // 3. Right / Vol- cycles through layers -> tools (Base -> Layer 2 -> Layer 3 -> GridPointer -> VirtualKeyboard)
         let toLayer2 = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(700))))
-        #expect(toLayer2.effects.isEmpty)
+        #expect(toLayer2.effects == [.scheduleTimer(.overlayIdle, fireAtNs: ms(30_700))])
         #expect(toLayer2.hud.overviewTarget == .layer(.layer2))
         #expect(toLayer2.hud.activeLayerID == .base) // Previewing does not alter underlying layer until OK
         _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(730))))
@@ -580,9 +580,9 @@ struct KeymoteEngineTests {
         #expect(jumpToTools.hud.overviewTarget == .tool(.gridPointer))
         _ = engine.handle(.keyEdge(.init(key: .down, kind: .up, timestampNs: ms(1230))))
 
-        // 5. Back dismisses Overview without changing active layer, and swallows Back release
+        // 5. Back dismisses Overview without changing active layer, cancels idle timer, and swallows Back release
         let backClose = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(1300))))
-        #expect(backClose.effects.isEmpty)
+        #expect(backClose.effects == [.cancelTimer(.overlayIdle)])
         #expect(!backClose.hud.showOverview)
         #expect(backClose.hud.activeLayerID == .base)
         let backUp = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(1340))))
@@ -595,7 +595,7 @@ struct KeymoteEngineTests {
         _ = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(1850))))
         _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(1880))))
         let confirmLayer = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(1920))))
-        #expect(confirmLayer.effects.isEmpty)
+        #expect(confirmLayer.effects == [.cancelTimer(.overlayIdle)])
         #expect(!confirmLayer.hud.showOverview)
         #expect(confirmLayer.hud.activeLayerID == .layer2)
         #expect(confirmLayer.hud.source == .locked)
@@ -612,7 +612,7 @@ struct KeymoteEngineTests {
         _ = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(2520))))
         _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(2550))))
         let launchTool = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(2600))))
-        #expect(launchTool.effects == [.openTool(.virtualKeyboard)])
+        #expect(launchTool.effects == [.openTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(32_600))])
         #expect(!launchTool.hud.showOverview)
         #expect(launchTool.hud.activeToolID == .virtualKeyboard)
         // Releasing OK must NOT leak into the newly opened VirtualKeyboard tool
@@ -654,16 +654,16 @@ struct KeymoteEngineTests {
         ])
         #expect(vkVoiceTap.hud.activeToolID == .virtualKeyboard)
 
-        // 3. Inside Virtual Keyboard: Power hold closes tool and opens Overview right on VirtualKeyboard tab
+        // 3. Inside Virtual Keyboard: Power hold closes tool and opens Overview right on VirtualKeyboard tab (resets 30s idle)
         _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1100))))
         let vkPowerHold = engine.handle(.timerFired(.hold, atNs: ms(1360)))
-        #expect(vkPowerHold.effects == [.closeTool(.virtualKeyboard)])
+        #expect(vkPowerHold.effects == [.closeTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(31_360))])
         #expect(vkPowerHold.hud.activeToolID == nil)
         #expect(vkPowerHold.hud.showOverview)
         #expect(vkPowerHold.hud.overviewTarget == .tool(.virtualKeyboard))
         _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1420))))
 
-        // 4. Inside Grid Pointer: Power tap closes tool and cycles to Layer 2
+        // 4. Inside Grid Pointer: Power tap closes tool and cycles to Layer 2 (cancels 30s idle)
         _ = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(1500))))
         _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(1540))))
         _ = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(1600))))
@@ -674,8 +674,70 @@ struct KeymoteEngineTests {
         _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(2000))))
         _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(2060))))
         let gridPowerTap = engine.handle(.timerFired(.doubleTap, atNs: ms(2290)))
-        #expect(gridPowerTap.effects == [.closeTool(.gridPointer)])
+        #expect(gridPowerTap.effects == [.closeTool(.gridPointer), .cancelTimer(.overlayIdle)])
         #expect(gridPowerTap.hud.activeToolID == nil)
         #expect(gridPowerTap.hud.activeLayerID == .layer2)
+    }
+
+    @Test("总览 / 网格指针 / 虚拟键盘统一 30 秒无操作自动退出，按键续期且按住语音不误退")
+    func unifiedThirtySecondOverlayIdleAutoDismiss() {
+        var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+        #expect(engine.keymap.timing.overlayIdleTimeoutMs == 30_000)
+
+        // 1. Overview: opens -> 30s timer -> key press refreshes 30s -> idle timeout dismisses cleanly
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(100))))
+        let ovOpen = engine.handle(.timerFired(.hold, atNs: ms(360)))
+        #expect(ovOpen.hud.showOverview)
+        #expect(ovOpen.effects == [.scheduleTimer(.overlayIdle, fireAtNs: ms(30_360))])
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(420))))
+
+        let ovNav = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(10_000))))
+        #expect(ovNav.effects == [.scheduleTimer(.overlayIdle, fireAtNs: ms(40_000))])
+        _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(10_040))))
+
+        let ovIdle = engine.handle(.timerFired(.overlayIdle, atNs: ms(40_000)))
+        #expect(ovIdle.effects.isEmpty)
+        #expect(!ovIdle.hud.showOverview)
+
+        // 2. Grid Pointer: opens via OK hold -> D-pad refreshes 30s -> idle timeout emits .closeTool(.gridPointer)
+        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(50_000))))
+        let gpOpen = engine.handle(.timerFired(.hold, atNs: ms(50_240)))
+        #expect(gpOpen.effects == [.openTool(.gridPointer), .scheduleTimer(.overlayIdle, fireAtNs: ms(80_240))])
+        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(50_280))))
+
+        let gpStep = engine.handle(.keyEdge(.init(key: .up, kind: .down, timestampNs: ms(60_000))))
+        #expect(gpStep.effects == [
+            .forwardToTool(toolID: .gridPointer, edge: .init(key: .up, kind: .down, timestampNs: ms(60_000))),
+            .scheduleTimer(.overlayIdle, fireAtNs: ms(90_000)),
+        ])
+        _ = engine.handle(.keyEdge(.init(key: .up, kind: .up, timestampNs: ms(60_040))))
+
+        let gpIdle = engine.handle(.timerFired(.overlayIdle, atNs: ms(90_000)))
+        #expect(gpIdle.effects == [.closeTool(.gridPointer)])
+        #expect(gpIdle.hud.activeToolID == nil)
+
+        // 3. Virtual Keyboard: opens via TV tap -> holding Voice PTT defers idle timeout -> releasing Voice refreshes 30s -> timeout closes OSK
+        let vkOpen = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(100_000))))
+        #expect(vkOpen.effects == [.openTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(130_000))])
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(100_040))))
+
+        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(110_000))))
+        _ = engine.handle(.timerFired(.hold, atNs: ms(110_220)))
+        // Firing overlayIdle while Voice PTT is still held must defer instead of closing mid-speech
+        let deferred = engine.handle(.timerFired(.overlayIdle, atNs: ms(140_000)))
+        #expect(deferred.effects == [.scheduleTimer(.overlayIdle, fireAtNs: ms(170_000))])
+        #expect(deferred.hud.activeToolID == .virtualKeyboard)
+
+        // Releasing Voice ends continuous hold and refreshes a full 30s window
+        let voiceEnd = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(142_000))))
+        #expect(voiceEnd.effects == [
+            .endContinuous(.holdChord(DefaultKeymap.weTypePushToTalkChord)),
+            .scheduleTimer(.overlayIdle, fireAtNs: ms(172_000)),
+        ])
+
+        // 30s later with no further input -> auto-closes Virtual Keyboard
+        let vkIdle = engine.handle(.timerFired(.overlayIdle, atNs: ms(172_000)))
+        #expect(vkIdle.effects == [.closeTool(.virtualKeyboard)])
+        #expect(vkIdle.hud.activeToolID == nil)
     }
 }

@@ -23,6 +23,7 @@ public enum TimerKind: String, CaseIterable, Hashable, Sendable {
     case doubleTap
     case prefixHint
     case transientTimeout
+    case overlayIdle
 }
 
 public enum EngineInput: Equatable, Sendable {

@@ -8,6 +8,9 @@ public struct TimingConfig: Codable, Equatable, Hashable, Sendable {
     public var repeatIntervalMs: Int
     public var transientTimeoutMs: Int
     public var prefixHintDelayMs: Int
+    /// Auto-dismiss idle timeout (ms) for full-takeover overlays (Overview, Grid Pointer, Virtual Keyboard).
+    /// Set to `0` to disable idle auto-dismiss.
+    public var overlayIdleTimeoutMs: Int
 
     public init(
         holdMs: Int = 240,
@@ -15,7 +18,8 @@ public struct TimingConfig: Codable, Equatable, Hashable, Sendable {
         repeatDelayMs: Int = 220,
         repeatIntervalMs: Int = 65,
         transientTimeoutMs: Int = 1500,
-        prefixHintDelayMs: Int = 180
+        prefixHintDelayMs: Int = 180,
+        overlayIdleTimeoutMs: Int = 30_000
     ) {
         self.holdMs = holdMs
         self.doubleTapWindowMs = doubleTapWindowMs
@@ -23,6 +27,18 @@ public struct TimingConfig: Codable, Equatable, Hashable, Sendable {
         self.repeatIntervalMs = repeatIntervalMs
         self.transientTimeoutMs = transientTimeoutMs
         self.prefixHintDelayMs = prefixHintDelayMs
+        self.overlayIdleTimeoutMs = max(0, overlayIdleTimeoutMs)
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.holdMs = try c.decodeIfPresent(Int.self, forKey: .holdMs) ?? 240
+        self.doubleTapWindowMs = try c.decodeIfPresent(Int.self, forKey: .doubleTapWindowMs) ?? 230
+        self.repeatDelayMs = try c.decodeIfPresent(Int.self, forKey: .repeatDelayMs) ?? 220
+        self.repeatIntervalMs = try c.decodeIfPresent(Int.self, forKey: .repeatIntervalMs) ?? 65
+        self.transientTimeoutMs = try c.decodeIfPresent(Int.self, forKey: .transientTimeoutMs) ?? 1500
+        self.prefixHintDelayMs = try c.decodeIfPresent(Int.self, forKey: .prefixHintDelayMs) ?? 180
+        self.overlayIdleTimeoutMs = max(0, try c.decodeIfPresent(Int.self, forKey: .overlayIdleTimeoutMs) ?? 30_000)
     }
 }
 

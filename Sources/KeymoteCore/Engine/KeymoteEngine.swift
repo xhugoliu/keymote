@@ -58,6 +58,10 @@ public struct KeymoteEngine: Sendable {
     public mutating func handle(_ input: EngineInput) -> EngineOutput {
         var effects: [EngineEffect] = []
 
+        let prevToolID = activeToolID
+        let prevOverviewOpen = (overviewTarget != nil)
+        let wasOverlayActive = (prevToolID != nil) || prevOverviewOpen
+
         switch input {
         case .keyEdge(let edge):
             switch edge.kind {
@@ -109,6 +113,14 @@ public struct KeymoteEngine: Sendable {
         case .resetAll:
             performResetAll(effects: &effects)
         }
+
+        syncOverlayIdleTimer(
+            input: input,
+            wasOverlayActive: wasOverlayActive,
+            prevToolID: prevToolID,
+            prevOverviewOpen: prevOverviewOpen,
+            effects: &effects
+        )
 
         return EngineOutput(effects: effects, hud: buildHUDSnapshot())
     }
@@ -327,6 +339,79 @@ public struct KeymoteEngine: Sendable {
 
         case .transientTimeout:
             clearTransientStack(effects: &effects)
+
+        case .overlayIdle:
+            guard overviewTarget != nil || activeToolID != nil else { return }
+            if isActivelyHoldingEngineKey {
+                // Defer auto-dismiss while user is actively holding a fallback key (e.g., Voice PTT inside OSK).
+                let timeoutMs = keymap.timing.overlayIdleTimeoutMs
+                if timeoutMs > 0 {
+                    effects.append(.scheduleTimer(.overlayIdle, fireAtNs: addMs(nowNs, timeoutMs)))
+                }
+                return
+            }
+            overviewTarget = nil
+            if let toolID = activeToolID {
+                activeToolID = nil
+                effects.append(.closeTool(toolID))
+            }
+        }
+    }
+
+    private var isActivelyHoldingEngineKey: Bool {
+        switch pressState {
+        case .holdingPending, .holdingRepeat, .holdingContinuous:
+            return true
+        case .idle, .holdingConsumed:
+            return false
+        }
+    }
+
+    private func syncOverlayIdleTimer(
+        input: EngineInput,
+        wasOverlayActive: Bool,
+        prevToolID: ToolID?,
+        prevOverviewOpen: Bool,
+        effects: inout [EngineEffect]
+    ) {
+        // When `.overlayIdle` itself just fired, the timer already completed (or deferred itself above).
+        if case .timerFired(.overlayIdle, _) = input {
+            return
+        }
+
+        let isOverviewOpen = (overviewTarget != nil)
+        let isOverlayActive = (activeToolID != nil) || isOverviewOpen
+        let timeoutMs = keymap.timing.overlayIdleTimeoutMs
+
+        if wasOverlayActive && !isOverlayActive {
+            effects.append(.cancelTimer(.overlayIdle))
+            return
+        }
+
+        guard timeoutMs > 0, isOverlayActive else { return }
+
+        let overlaySwitched = (activeToolID != prevToolID) || (isOverviewOpen != prevOverviewOpen)
+        let isUserKeyDown: Bool = if case .keyEdge(let edge) = input, edge.kind == .down { true } else { false }
+        let endedContinuousHold = effects.contains { effect in
+            if case .endContinuous = effect { return true }
+            return false
+        }
+
+        if !wasOverlayActive || overlaySwitched || isUserKeyDown || endedContinuousHold {
+            effects.append(.scheduleTimer(.overlayIdle, fireAtNs: addMs(timestampNs(of: input), timeoutMs)))
+        }
+    }
+
+    private func timestampNs(of input: EngineInput) -> UInt64 {
+        switch input {
+        case .keyEdge(let edge): return edge.timestampNs
+        case .timerFired(_, let atNs): return atNs
+        case .frontmostAppChanged(_, let atNs): return atNs
+        case .deviceDisconnected(let atNs): return atNs
+        case .reloadKeymap(_, let atNs): return atNs
+        case .selectLockedLayer(_, let atNs): return atNs
+        case .closeTool(let atNs): return atNs
+        case .resetAll(let atNs): return atNs
         }
     }
 

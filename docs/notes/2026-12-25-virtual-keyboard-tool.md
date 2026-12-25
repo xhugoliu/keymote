@@ -3,7 +3,7 @@
 ## 1. 多工具路由底座与防卡键加固
 
 - **多工具路由升级**：将 `KeymoteApp` 原本单点直连 `GridPointerController` 的路由抽离为 `ToolCoordinator`（实现 `ToolRouter`，按 `ToolID` 分发至网格指针、虚拟键盘及后续微工具）。
-- **断连 / 休眠自动关闭工具**：在 `KeymoteEngine` 的 `.deviceDisconnected` 分支补齐 `activeToolID` 自动清理与 `.closeTool` 发射，防止遥控器休眠或断连时工具内部连发定时器或修饰状态残留。
+- **断连 / 休眠自动关闭 + 统一 30 秒无操作自动退出**：在 `KeymoteEngine` 补齐断连自动清理，并在引擎层统一接入 `TimerKind.overlayIdle`（默认 `TimingConfig.overlayIdleTimeoutMs = 30_000`），总览、网格指针与虚拟键盘无操作 30 秒自动收起（任意按键自动续期，按住语音等持续态时顺延不误退）。
 
 ## 2. 虚拟键盘工具（`ToolID.virtualKeyboard`）与 `p31n` 肌肉记忆对齐
 
@@ -28,4 +28,4 @@
   - **`总览` (`Overview`)**：替换全部旧称 `键位卡 / 键位遮罩 / WhichKeyCard`（临时前缀犹豫提示改称 `prefixHint`）；
   - **`页` (`Page`)**：用于虚拟键盘内部 5 页键面（`VirtualKeyboardPageSpec` / `pageIndex` / `音± 切页`）；
   - **`级` (`Level`)**：用于网格指针 6 级四叉树递归深度（`GridLevelSpec` / `levelIndex` / `第 1/6 级`）。
-- **验证**：全量 **33 项 Swift Testing 单测（5 Suites）**、打包 `--self-test` 及实机双拼打字与总览切换均通过。
+- **验证**：全量 **34 项 Swift Testing 单测（5 Suites）**、打包 `--self-test` 及实机双拼打字与总览切换均通过。

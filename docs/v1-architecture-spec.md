@@ -12,7 +12,7 @@
 | `KeymoteCore` | 仅 `Foundation`（**禁止 `AppKit`/`IOKit`/`CoreGraphics`**） | 纯值类型配置模型（`Codable & Sendable`）、RC003 原始报文解析与边沿差分、虚拟时钟驱动的纯状态机 `KeymoteEngine`、内置网格指针引擎 `GridPointerEngine`、内置正交虚拟键盘引擎 `VirtualKeyboardEngine`、v1 硬编码默认键位实例 `DefaultKeymap` |
 | `KeymoteMac` | `KeymoteCore` + `IOKit` + `CoreGraphics` + `AppKit` + `Carbon` | 权限检查、`NativeKeyShield`（`hidutil`）、`RC003HIDSource`（`device+manager` 双路回调去重）、前台应用监听、`CGEvent` 键鼠合成（支持左右纯修饰键、`F1–F20`、系统音量/亮度/媒体键、定点双击、多帧拖拽）、120 Hz 平滑指针与带 `CGScrollPhase` 的平滑滚轮驱动、Carbon 输入法状态读取与切换 `InputSourceManager`、`ToolRouter` 协议、运行时总控 `KeymoteRuntime` |
 | `KeymoteApp` | `KeymoteCore` + `KeymoteMac` + `SwiftUI` + `AppKit` | 菜单栏控制中心（连接/权限/当前层/JSON 导出/复位/退出自动恢复屏蔽）、底部轻角标 + Clickey 风格全屏 **总览 (`OverviewOverlayView`)**（SayAll 展开式 13 键三手势 + 贝塞尔引线，统一纳管所有层与工具）、多工具路由 `ToolCoordinator`、内置全屏网格指针工具 `GridPointerController`、内置无焦点悬浮虚拟键盘 `VirtualKeyboardController` |
-| `KeymoteCoreTests` | `KeymoteCore` + `Testing`（Swift Testing） | 33 项确定性单测（5 个 Suite）：虚拟时钟状态机与总览全量接管、网格指针 `3+2+1` 6 级裁剪与拖拽、虚拟键盘 5 页 10×5 正交布局、中英文条件标点渲染、物理长按左修饰/切中英与左右修饰键三态叠加、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
+| `KeymoteCoreTests` | `KeymoteCore` + `Testing`（Swift Testing） | 34 项确定性单测（5 个 Suite）：虚拟时钟状态机、总览全量接管与 30 秒统一超时自动退出、网格指针 `3+2+1` 6 级裁剪与拖拽、虚拟键盘 5 页 10×5 正交布局、中英文条件标点渲染、物理长按左修饰/切中英与左右修饰键三态叠加、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
 
 **核心迭代原则**：v1 只在 `DefaultKeymap.swift` 里写死**配置数据实例**，引擎和驱动绝不硬编码任何具体按键规则。后续接入 JSON/TOML 热重载、配置 GUI、虚拟键盘/工具盘或新遥控器硬件时，`KeymoteCore` 零重写。
 
@@ -60,7 +60,7 @@
 2. 仅配 `hold = .continuous` 或 `.repeat(fireOnDown: true)` → `keyDown` 0ms 立即开始持续态/首拍。
 3. 配 `tap` + `hold`（无 `doubleTap`）→ 提前 `keyUp` 立刻触发 `tap`，达 `holdMs` 立刻切入 `hold`。
 4. 配 `doubleTap` → 首次短按 `keyUp` 后开启 `doubleTapWindowMs` 窗口；窗口内再按同键在第二次 `keyDown` 立即触发 `doubleTap`；窗口内按其他键时立即冲刷提交挂起的 `tap` 再响应新键。
-5. **防卡键闭环**：蓝牙断连、系统休眠、应用退出或 `.resetAll` 时，引擎自动发射 `.endContinuous`，驱动层同步释放所有按住的修饰键与运动定时器。
+5. **防卡键与无操作自动收起闭环**：蓝牙断连、系统休眠、应用退出或 `.resetAll` 时，引擎自动发射 `.endContinuous` 与 `.closeTool`，驱动层同步释放所有按住的修饰键与运动定时器；总览、网格指针与虚拟键盘统一内置 **30 秒无操作自动退出**（`TimingConfig.overlayIdleTimeoutMs = 30_000`，任意按键自动续期，按住语音等持续态时顺延不误退）。
 
 ---
 
@@ -112,4 +112,4 @@
 
 ## 8. 构建、签名与安装
 
-- **持久化签名与安装**：运行 `./scripts/setup-codesign.sh` 生成本机 10 年期自签证书 `Keymote Local Dev`，随后用 `./scripts/build-app.sh --install --launch` 自动跑 33 项单测、release 编译、固定 Designated Requirement 签名并覆盖安装到 `/Applications/Keymote.app`，跨版本重编不掉 TCC 权限。
+- **持久化签名与安装**：运行 `./scripts/setup-codesign.sh` 生成本机 10 年期自签证书 `Keymote Local Dev`，随后用 `./scripts/build-app.sh --install --launch` 自动跑 34 项单测、release 编译、固定 Designated Requirement 签名并覆盖安装到 `/Applications/Keymote.app`，跨版本重编不掉 TCC 权限。

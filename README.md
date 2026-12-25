@@ -6,14 +6,14 @@
 
 把 **小米蓝牙遥控器 2 Pro (`RC003`)** 改造成面向 macOS 的单手无线输入设备（支持冬天揣口袋盲操）：围绕 **13 键 1KRO 独立层状态机**、**Clickey 风格全屏总览与内置网格指针工具**、**内置无焦点正交虚拟键盘**、**120 Hz 平滑光标与触控板级滚轮**、以及 **第三方语音输入法双态唤醒**。
 
-> 当前阶段：**Phase 1 v1 应用、内置网格指针与内置虚拟键盘工具已落地（三个 SwiftPM 模块解耦工程 + 33 项 Swift Testing 单测，可安装至 `/Applications/Keymote.app` 直接真机日常使用）**。
+> 当前阶段：**Phase 1 v1 应用、内置网格指针与内置虚拟键盘工具已落地（三个 SwiftPM 模块解耦工程 + 34 项 Swift Testing 单测，可安装至 `/Applications/Keymote.app` 直接真机日常使用）**。
 
 ## v1 已实现能力
 
 - **零拆机原厂直连 + 原生键屏蔽**：基于 macOS `IOHIDDevice + IOHIDManager` 双路去重读取 13 颗原始按键，启动时通过 `hidutil` 仅对 `RC003` 屏蔽原生系统键，退出自动恢复。
 - **独立层 1KRO 引擎 (`KeymoteCore`)**：
   - 术语清晰收敛为 **层 (`Layer`)**、**动作 (`Action` / `HoldAction`)**、**工具 (`Tool`)** 与 **总览 (`Overview`)**；各层完全独立不穿透，单键支持 `tap` / `doubleTap` / `hold(.trigger | .repeat | .continuous)` 与按需零延迟消歧；
-  - 完整支持区分左右的**纯修饰键组合**（原生适配微信输入法 `左⌃左⇧左⌘` 开关语音与 `右⌃右⇧右⌘` 按住说话），蓝牙断连/休眠自动释放防卡键并关闭活跃工具。
+  - 完整支持区分左右的**纯修饰键组合**（原生适配微信输入法 `左⌃左⇧左⌘` 开关语音与 `右⌃右⇧右⌘` 按住说话），蓝牙断连/休眠自动释放防卡键并关闭活跃工具，且 **总览 / 网格指针 / 虚拟键盘统一支持 30 秒无操作自动退出**（任意按键自动续期）。
 - **统一全屏总览与内置交互工具**：
   - **全屏总览 (`Overview`)**：长按 `电源键` 打开并全量接管 13 键，一屏统一查阅全部 **层**（`默认 / 层 2 / 层 3`）与 **工具**（`网格指针 / 虚拟键盘`）的 SayAll 展开三手势图（中置 `RC003` + 贝塞尔引线）；支持 `←/→`（或 `音±`）切换、`↑/↓` 在层与工具间快跳、`OK` 直接切层或启动工具、`返回/电源` 关闭不漏键；
   - **内置网格指针工具 (`ToolID.gridPointer`)**：`OK` 长按对称进/退，采用 **6 级 `2×2` 四叉树（`1/4096` 精度）+ `3+2+1` 矢量方向箭头组合预览**（`8×8` 三箭头 → `4×4` 两箭头 → `2×2` 单箭头），内置 5 态点击动作（左/右/双击/仅移动/两段式平滑拖拽）与多屏切换；
@@ -26,7 +26,7 @@
 # 1. 首次运行：在登录钥匙串生成本地自签证书（"Keymote Local Dev"），避免重编掉权限
 ./scripts/setup-codesign.sh
 
-# 2. 运行 33 项单测、release 编译、签名并安装拉起 /Applications/Keymote.app
+# 2. 运行 34 项单测、release 编译、签名并安装拉起 /Applications/Keymote.app
 ./scripts/build-app.sh --install --launch
 
 # 仅跑核心状态机单元测试
@@ -79,14 +79,14 @@ open "dist/Keymote HID Probe.app"
 
 Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-handed wireless controller for macOS (designed for eyes-free pocket operation): built around a **13-key 1KRO independent-layer state machine**, **Clickey-style full-screen Overview & built-in Grid Pointer tool**, a **non-activating orthographic Virtual Keyboard**, **120 Hz smooth pointer & trackpad-phase scrolling**, and **dual-mode third-party voice input triggering**.
 
-> Current phase: **Phase 1 v1 app, built-in Grid Pointer, and built-in Virtual Keyboard are live (3-target SwiftPM architecture + 33 Swift Testing unit tests, installable to `/Applications/Keymote.app` for daily use)**.
+> Current phase: **Phase 1 v1 app, built-in Grid Pointer, and built-in Virtual Keyboard are live (3-target SwiftPM architecture + 34 Swift Testing unit tests, installable to `/Applications/Keymote.app` for daily use)**.
 
 ## What's Live in v1
 
 - **Zero-disassembly HID capture + native key shield**: Reads all 13 raw `RC003` keys via deduplicated `IOHIDDevice + IOHIDManager` callbacks while temporarily neutralizing macOS native actions via scoped `hidutil UserKeyMapping` (automatically restored on exit).
 - **Independent-layer 1KRO engine (`KeymoteCore`)**:
   - Clean terminology separating **Layers (`Layer`)**, **Actions (`Action` / `HoldAction`)**, **Tools (`Tool`)**, and **Overview (`Overview`)**; layers are strictly independent with zero fallthrough, supporting `tap` / `doubleTap` / `hold(.trigger | .repeat | .continuous)` and lazy zero-penalty disambiguation;
-  - Explicit left/right **modifier-only chords** (`KeyChord`) via `CGEvent` `flagsChanged` + device masks (supporting WeType's `Left ⌃⇧⌘` toggle & `Right ⌃⇧⌘` push-to-talk), with automatic anti-stuck-key and active-tool cleanup on disconnect or sleep.
+  - Explicit left/right **modifier-only chords** (`KeyChord`) via `CGEvent` `flagsChanged` + device masks (supporting WeType's `Left ⌃⇧⌘` toggle & `Right ⌃⇧⌘` push-to-talk), with automatic anti-stuck-key cleanup on disconnect/sleep and a unified **30-second idle auto-dismiss** across Overview, Grid Pointer, and Virtual Keyboard (refreshed on any remote key press).
 - **Unified full-screen Overview & built-in interactive tools**:
   - **Full-screen Overview (`Overview`)**: Hold `Power` to open a full-takeover SayAll-inspired 13-key reference covering both **Layers** (`Base / Layer 2 / Layer 3`) and **Tools** (`Grid Pointer / Virtual Keyboard`); browse with `←/→` (or `Vol±`), jump between layers & tools with `↑/↓`, press `OK` to switch layers or launch tools directly, and `Back`/`Power` to dismiss cleanly;
   - **Built-in Grid Pointer tool (`ToolID.gridPointer`)**: Symmetric `OK` long-press enter/exit, **6-level `2×2` quadtree (`1/4096` precision) with `3+2+1` vector-arrow combo previews** (`8×8` → `4×4` → `2×2` | `4×4` → `2×2` | `2×2`), 5-mode click cycle (left / right / double-click / move-only / smooth 2-stage drag), and multi-monitor switching;
@@ -99,7 +99,7 @@ Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-hande
 # 1. One-time: create a local self-signed Code Signing cert ("Keymote Local Dev") to keep TCC permissions across rebuilds
 ./scripts/setup-codesign.sh
 
-# 2. Run 33 unit tests, build release, sign, install to /Applications/Keymote.app, and launch
+# 2. Run 34 unit tests, build release, sign, install to /Applications/Keymote.app, and launch
 ./scripts/build-app.sh --install --launch
 
 # Run core state-machine unit tests only
