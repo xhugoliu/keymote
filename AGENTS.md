@@ -4,7 +4,7 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
 
 ## Current Phase (Gate)
 - **Hardware recon complete**: `Tools/HIDProbe` has validated the physical `RC003` unit on macOS 27.
-- **Current stage**: **Phase 1 v1 MVP + Built-in Grid Pointer & Virtual Keyboard Tools live** (`SwiftPM` package: `KeymoteCore` + `KeymoteMac` + `KeymoteApp` + 31 `KeymoteCoreTests` Swift Testing unit tests).
+- **Current stage**: **Phase 1 v1 MVP + Built-in Grid Pointer & Virtual Keyboard Tools live** (`SwiftPM` package: `KeymoteCore` + `KeymoteMac` + `KeymoteApp` + 32 `KeymoteCoreTests` Swift Testing unit tests).
 - Do **not** scaffold remaining Phase 2/3 features (Tool Palette, external config hot-reload, CoreBluetooth BLE/ATVV audio) without explicit user confirmation.
 
 ## Documentation Truth Hierarchy
@@ -53,7 +53,7 @@ Sources/
 └── KeymoteApp/                  # Menu bar app (LSUIElement), full-takeover Overview overlay
                                  # (OverviewOverlayView + HUDWindowController), ToolCoordinator,
                                  # GridPointerController, VirtualKeyboardController
-Tests/KeymoteCoreTests/          # 31 Swift Testing unit tests across 5 suites (CLT-only safe, no XCTest)
+Tests/KeymoteCoreTests/          # 32 Swift Testing unit tests across 5 suites (CLT-only safe, no XCTest)
 scripts/
 ├── build-app.sh                 # Tests, builds release KeymoteApp, signs & installs /Applications/Keymote.app
 └── setup-codesign.sh            # One-time local self-signed Code Signing cert ("Keymote Local Dev")

@@ -25,6 +25,22 @@ public enum DefaultKeymap {
         hudLabel: "切层"
     )
 
+    /// Shared Voice-key behavior (WeType short-tap toggle / hold push-to-talk),
+    /// temporarily copied into placeholder layers & tools while unbound elsewhere.
+    public static let voiceBehavior = KeyBehavior(
+        tap: .keyChord(weTypeToggleVoiceChord),
+        hold: .continuous(.holdChord(weTypePushToTalkChord)),
+        timing: TimingOverride(holdMs: 220),
+        hudLabel: "语音"
+    )
+
+    /// Temporary config-level placeholder keys that fall back to base-layer bindings
+    /// inside built-in tools until a tool explicitly claims them (not a hard rule).
+    public static let defaultToolFallbackKeys: [ToolID: Set<KeyID>] = [
+        .gridPointer: [.power, .voice],
+        .virtualKeyboard: [.power, .voice],
+    ]
+
     public static func make() -> Keymap {
         let baseLayer = Layer(
             id: .base,
@@ -113,14 +129,9 @@ public enum DefaultKeymap {
                 ),
 
                 // Voice: tap toggles WeType dictation; hold activates WeType PTT until release
-                .voice: KeyBehavior(
-                    tap: .keyChord(weTypeToggleVoiceChord),
-                    hold: .continuous(.holdChord(weTypePushToTalkChord)),
-                    timing: TimingOverride(holdMs: 220),
-                    hudLabel: "语音"
-                ),
+                .voice: voiceBehavior,
 
-                // TV: 0ms tap opens built-in Virtual Keyboard (symmetric TV tap inside tool closes it)
+                // TV: 0ms tap opens built-in Virtual Keyboard (short tap TV inside tool closes it; hold repositions)
                 .tv: KeyBehavior(
                     tap: .openTool(.virtualKeyboard),
                     hudLabel: "虚拟键盘"
@@ -134,6 +145,7 @@ public enum DefaultKeymap {
             accentHex: "#0A84FF",
             bindings: [
                 .power: powerCycleBehavior,
+                .voice: voiceBehavior,
             ]
         )
 
@@ -143,6 +155,7 @@ public enum DefaultKeymap {
             accentHex: "#FF9F0A",
             bindings: [
                 .power: powerCycleBehavior,
+                .voice: voiceBehavior,
             ]
         )
 

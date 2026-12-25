@@ -237,8 +237,8 @@ struct VirtualKeyboardEngineTests {
         #expect(volUp.effects == [.cancelTimer(.keyRepeat)])
     }
 
-    @Test("物理高频键：Back 退格连删、Home 空格、Menu 短按回车/长按切顶底、TV 0ms 退出")
-    func physicalShortcutsAndSymmetricTVDismiss() {
+    @Test("物理高频键：Back 退格连删、Home 空格、Menu 0ms 回车、TV 长按下上左右循环移位与短按退出")
+    func physicalShortcutsAndTVDockCycleAndDismiss() {
         var engine = VirtualKeyboardEngine()
 
         // Back: immediate delete + repeat on hold
@@ -260,27 +260,37 @@ struct VirtualKeyboardEngineTests {
         #expect(homeDown.effects.contains(.emitChord(KeyChord(key: .space))))
         _ = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(540))))
 
-        // Menu short tap -> Return
-        let menuTapDown = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(600))))
-        #expect(menuTapDown.effects == [.scheduleTimer(.menuHold, fireAtNs: ms(840))])
-        let menuTapUp = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(700))))
-        #expect(menuTapUp.effects == [
-            .cancelTimer(.menuHold),
-            .emitChord(KeyChord(key: .return)),
-        ])
+        // Menu: 0ms immediate Return on keyDown (no hold delay)
+        let menuDown = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(600))))
+        #expect(menuDown.effects == [.emitChord(KeyChord(key: .return))])
+        let menuUp = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(660))))
+        #expect(menuUp.effects.isEmpty)
 
-        // Menu hold >= 240ms -> toggles dock position (bottom -> top)
+        // TV hold >= 240ms cycles dock position: bottom -> top -> left -> right -> bottom without dismissing
         #expect(engine.dockPosition == .bottom)
-        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(900))))
-        let menuHold = engine.handle(.timerFired(.menuHold, atNs: ms(1140)))
-        #expect(engine.dockPosition == .top)
-        #expect(menuHold.effects == [.flashHint("已停靠顶部")])
-        let menuHoldUp = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(1200))))
-        #expect(menuHoldUp.effects.isEmpty)
+        let expectedCycle: [(VirtualKeyboardDockPosition, String)] = [
+            (.top, "已移至顶部"),
+            (.left, "已移至左侧"),
+            (.right, "已移至右侧"),
+            (.bottom, "已移至底部"),
+        ]
+        for (idx, (expectedPos, expectedHint)) in expectedCycle.enumerated() {
+            let baseT = ms(900 + UInt64(idx * 400))
+            let tvDown = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: baseT)))
+            #expect(tvDown.effects == [.scheduleTimer(.closeHold, fireAtNs: baseT + ms(240))])
+            let tvHold = engine.handle(.timerFired(.closeHold, atNs: baseT + ms(240)))
+            #expect(engine.dockPosition == expectedPos)
+            #expect(tvHold.effects == [.flashHint(expectedHint)])
+            #expect(!engine.isDone)
+            let tvUp = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: baseT + ms(300))))
+            #expect(tvUp.effects.isEmpty)
+        }
 
-        // TV key -> 0ms symmetric dismiss
-        let tvDown = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(1300))))
-        #expect(tvDown.effects == [.dismissed])
+        // TV short tap (< 240ms) dismisses cleanly on keyUp
+        let closeDown = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(3000))))
+        #expect(closeDown.effects == [.scheduleTimer(.closeHold, fireAtNs: ms(3240))])
+        let closeUp = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(3080))))
+        #expect(closeUp.effects == [.cancelTimer(.closeHold), .dismissed])
         #expect(engine.isDone)
     }
 }

@@ -556,10 +556,14 @@ struct KeymoteEngineTests {
         #expect(toGrid.hud.keySummaries[.ok]?.holdLabel == "退出工具")
         _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(930))))
 
+        // TV entry + Overview tool pages reflect temporary Power/Voice fallback placeholders
         let toVK = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(1000))))
         #expect(toVK.hud.overviewTarget == .tool(.virtualKeyboard))
         #expect(toVK.hud.keySummaries[.tv]?.tapLabel == "退出键盘")
+        #expect(toVK.hud.keySummaries[.tv]?.holdLabel == "移位(下上左右)")
         #expect(toVK.hud.keySummaries[.back]?.tapLabel == "退格 ⌫")
+        #expect(toVK.hud.keySummaries[.power]?.holdLabel == "总览")
+        #expect(toVK.hud.keySummaries[.voice]?.tapLabel == "左⌃左⇧左⌘")
         _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(1030))))
 
         // 4. Up/Down jumps from Tool group back to active layer, and back to Tool group
@@ -609,5 +613,64 @@ struct KeymoteEngineTests {
         // Releasing OK must NOT leak into the newly opened VirtualKeyboard tool
         let okToolUp = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(2640))))
         #expect(okToolUp.effects.isEmpty)
+    }
+
+    @Test("占位绑定：层 2/层 3 与工具内沿用默认层电源/语音（工具内语音不退工具，电源切层或直达对应工具总览）")
+    func placeholderPowerAndVoiceAcrossLayersAndTools() {
+        var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+
+        // 1. Layer 2 & Layer 3 both carry Voice placeholder behavior
+        _ = engine.handle(.selectLockedLayer(.layer2, atNs: ms(10)))
+        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(50))))
+        let l2VoiceTap = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(120))))
+        #expect(l2VoiceTap.effects == [
+            .cancelTimer(.hold),
+            .performAction(.keyChord(DefaultKeymap.weTypeToggleVoiceChord)),
+        ])
+
+        _ = engine.handle(.selectLockedLayer(.layer3, atNs: ms(200)))
+        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(250))))
+        let l3VoiceHold = engine.handle(.timerFired(.hold, atNs: ms(470)))
+        #expect(l3VoiceHold.effects == [.beginContinuous(.holdChord(DefaultKeymap.weTypePushToTalkChord))])
+        let l3VoiceUp = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(700))))
+        #expect(l3VoiceUp.effects == [.endContinuous(.holdChord(DefaultKeymap.weTypePushToTalkChord))])
+
+        // 2. Inside Virtual Keyboard: Voice tap & hold work WITHOUT closing the tool
+        _ = engine.handle(.selectLockedLayer(.base, atNs: ms(800)))
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(850))))
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(890))))
+        #expect(engine.activeToolID == .virtualKeyboard)
+
+        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(950))))
+        let vkVoiceTap = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(1020))))
+        #expect(vkVoiceTap.effects == [
+            .cancelTimer(.hold),
+            .performAction(.keyChord(DefaultKeymap.weTypeToggleVoiceChord)),
+        ])
+        #expect(vkVoiceTap.hud.activeToolID == .virtualKeyboard)
+
+        // 3. Inside Virtual Keyboard: Power hold closes tool and opens Overview right on VirtualKeyboard tab
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1100))))
+        let vkPowerHold = engine.handle(.timerFired(.hold, atNs: ms(1360)))
+        #expect(vkPowerHold.effects == [.closeTool(.virtualKeyboard)])
+        #expect(vkPowerHold.hud.activeToolID == nil)
+        #expect(vkPowerHold.hud.showOverview)
+        #expect(vkPowerHold.hud.overviewTarget == .tool(.virtualKeyboard))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1420))))
+
+        // 4. Inside Grid Pointer: Power tap closes tool and cycles to Layer 2
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(1500))))
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(1540))))
+        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(1600))))
+        _ = engine.handle(.timerFired(.hold, atNs: ms(1840)))
+        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(1900))))
+        #expect(engine.activeToolID == .gridPointer)
+
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(2000))))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(2060))))
+        let gridPowerTap = engine.handle(.timerFired(.doubleTap, atNs: ms(2290)))
+        #expect(gridPowerTap.effects == [.closeTool(.gridPointer)])
+        #expect(gridPowerTap.hud.activeToolID == nil)
+        #expect(gridPowerTap.hud.activeLayerID == .layer2)
     }
 }

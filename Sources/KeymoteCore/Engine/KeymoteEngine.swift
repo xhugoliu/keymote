@@ -26,6 +26,7 @@ public struct KeymoteEngine: Sendable {
 
     public private(set) var keymap: Keymap
     public let toolReferences: [HUDToolReference]
+    public let toolFallbackKeys: [ToolID: Set<KeyID>]
     public private(set) var frontmostBundleID: String?
     public private(set) var lockedLayerID: LayerID?
     public private(set) var activeToolID: ToolID?
@@ -40,10 +41,12 @@ public struct KeymoteEngine: Sendable {
         toolReferences: [HUDToolReference] = [
             GridPointerConfig.rc003Default().keymapReference(),
             VirtualKeyboardConfig.rc003Default().keymapReference(),
-        ]
+        ],
+        toolFallbackKeys: [ToolID: Set<KeyID>] = DefaultKeymap.defaultToolFallbackKeys
     ) {
         self.keymap = keymap
         self.toolReferences = toolReferences
+        self.toolFallbackKeys = toolFallbackKeys
     }
 
     /// Current read-only HUD state projection.
@@ -113,9 +116,20 @@ public struct KeymoteEngine: Sendable {
     // MARK: - Key Down / Up
 
     private mutating func handleKeyDown(_ edge: PhysicalKeyEdge, effects: inout [EngineEffect]) {
-        if let toolID = activeToolID {
-            effects.append(.forwardToTool(toolID: toolID, edge: edge))
-            return
+        if let toolID = activeToolID, !isToolFallbackKey(edge.key, for: toolID) {
+            // Flush any pending double-tap from a prior fallback key (e.g., Power tap) before routing to tool.
+            if let pending = pendingDoubleTap {
+                effects.append(.cancelTimer(.doubleTap))
+                pendingDoubleTap = nil
+                if let tapAction = pending.tapAction {
+                    executeAction(tapAction, nowNs: edge.timestampNs, effects: &effects)
+                }
+            }
+            if let stillActiveTool = activeToolID {
+                endCurrentPressIfNeeded(effects: &effects)
+                effects.append(.forwardToTool(toolID: stillActiveTool, edge: edge))
+                return
+            }
         }
 
         if overviewTarget != nil {
@@ -146,9 +160,16 @@ public struct KeymoteEngine: Sendable {
         // 2. Clean up any stale press (e.g. missed keyUp across BLE drop).
         endCurrentPressIfNeeded(effects: &effects)
 
-        // 3. Resolve binding from the single active independent layer (no cross-layer fallthrough).
-        let (layer, _) = resolveActiveLayer()
-        guard let behavior = layer.bindings[key], !behavior.isEmpty else {
+        // 3. Resolve binding from base layer for tool fallback keys, otherwise from the single active independent layer.
+        let resolvedBehavior: KeyBehavior?
+        if let toolID = activeToolID, isToolFallbackKey(key, for: toolID) {
+            resolvedBehavior = keymap.baseLayer.bindings[key]
+        } else {
+            let (layer, _) = resolveActiveLayer()
+            resolvedBehavior = layer.bindings[key]
+        }
+
+        guard let behavior = resolvedBehavior, !behavior.isEmpty else {
             // Unbound key while inside a transient layer cleanly dismisses the transient stack.
             if !transientStack.isEmpty {
                 clearTransientStack(effects: &effects)
@@ -200,14 +221,11 @@ public struct KeymoteEngine: Sendable {
 
     private mutating func handleKeyUp(_ edge: PhysicalKeyEdge, effects: inout [EngineEffect]) {
         if let toolID = activeToolID {
-            // If this keyUp is the release of the key that just opened the tool, swallow it cleanly
-            // instead of forwarding a stray release into the newly opened tool.
-            if case .holdingConsumed(let k) = pressState, k == edge.key {
-                pressState = .idle
+            // Swallow entry-key release or handle active fallback-key gestures (e.g., Power / Voice) in engine.
+            if !isPressOwnedByEngine(for: edge.key) && !isToolFallbackKey(edge.key, for: toolID) {
+                effects.append(.forwardToTool(toolID: toolID, edge: edge))
                 return
             }
-            effects.append(.forwardToTool(toolID: toolID, edge: edge))
-            return
         }
 
         if overviewTarget != nil {
@@ -353,20 +371,28 @@ public struct KeymoteEngine: Sendable {
                 overviewTarget = nil
             } else {
                 clearTransientStack(effects: &effects)
-                let (currentLayer, _) = resolveActiveLayer()
-                overviewTarget = .layer(currentLayer.id)
+                if let previousTool = activeToolID {
+                    activeToolID = nil
+                    effects.append(.closeTool(previousTool))
+                    overviewTarget = .tool(previousTool)
+                } else {
+                    let (currentLayer, _) = resolveActiveLayer()
+                    overviewTarget = .layer(currentLayer.id)
+                }
             }
 
         case .resetAll:
             performResetAll(effects: &effects)
 
         case .setLayer(let targetLayerID):
+            closeActiveToolIfNeeded(effects: &effects)
             clearTransientStack(effects: &effects)
             if keymap.layers[targetLayerID] != nil {
                 lockedLayerID = (targetLayerID == keymap.baseLayerID) ? nil : targetLayerID
             }
 
         case .toggleLayer(let targetLayerID):
+            closeActiveToolIfNeeded(effects: &effects)
             clearTransientStack(effects: &effects)
             guard keymap.layers[targetLayerID] != nil else { return }
             if lockedLayerID == targetLayerID {
@@ -376,6 +402,7 @@ public struct KeymoteEngine: Sendable {
             }
 
         case .cycleLayer(let step):
+            closeActiveToolIfNeeded(effects: &effects)
             clearTransientStack(effects: &effects)
             let order = keymap.orderedLayerIDs
             guard !order.isEmpty else { return }
@@ -387,6 +414,7 @@ public struct KeymoteEngine: Sendable {
             lockedLayerID = (targetID == keymap.baseLayerID) ? nil : targetID
 
         case .clearLockedLayer:
+            closeActiveToolIfNeeded(effects: &effects)
             clearTransientStack(effects: &effects)
             lockedLayerID = nil
 
@@ -513,6 +541,29 @@ public struct KeymoteEngine: Sendable {
         }
     }
 
+    private mutating func closeActiveToolIfNeeded(effects: inout [EngineEffect]) {
+        if let toolID = activeToolID {
+            activeToolID = nil
+            effects.append(.closeTool(toolID))
+        }
+    }
+
+    private func isToolFallbackKey(_ key: KeyID, for toolID: ToolID) -> Bool {
+        toolFallbackKeys[toolID]?.contains(key) == true
+    }
+
+    private func isPressOwnedByEngine(for key: KeyID) -> Bool {
+        switch pressState {
+        case .idle:
+            return false
+        case .holdingPending(let k, _, _),
+             .holdingRepeat(let k, _, _),
+             .holdingContinuous(let k, _),
+             .holdingConsumed(let k):
+            return k == key
+        }
+    }
+
     private mutating func clearTransientStack(effects: inout [EngineEffect]) {
         guard !transientStack.isEmpty else { return }
         transientStack.removeAll()
@@ -608,6 +659,29 @@ public struct KeymoteEngine: Sendable {
                         holdMode: slot.holdMode,
                         isPressed: pressedKey == key
                     )
+                }
+                // Reflect temporary base-layer fallback bindings (e.g., Power / Voice) for unbound tool keys.
+                if let fallbackKeys = toolFallbackKeys[toolID] {
+                    for key in fallbackKeys where summaries[key] == nil {
+                        if let behavior = keymap.baseLayer.bindings[key], !behavior.isEmpty {
+                            let holdMode: HUDHoldMode? = switch behavior.hold {
+                            case .trigger: .trigger
+                            case .repeat: .repeat
+                            case .continuous: .continuous
+                            case nil: nil
+                            }
+                            summaries[key] = HUDKeySlotSummary(
+                                key: key,
+                                primaryLabel: behavior.resolvedPrimaryHUDLabel,
+                                secondaryLabel: behavior.resolvedSecondaryHUDLabel,
+                                tapLabel: behavior.tap?.defaultHUDLabel,
+                                doubleTapLabel: behavior.doubleTap?.defaultHUDLabel,
+                                holdLabel: behavior.hold?.defaultHUDLabel,
+                                holdMode: holdMode,
+                                isPressed: pressedKey == key
+                            )
+                        }
+                    }
                 }
             } else {
                 overviewTitle = toolID.displayName

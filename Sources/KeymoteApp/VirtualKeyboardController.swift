@@ -231,13 +231,20 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
         ensurePanel()
         let visible = screen.visibleFrame
         let size = Self.panelSize
-        let x = (visible.midX - size.width / 2.0).rounded()
-        let y: CGFloat = switch dockPosition {
+        let rawOrigin: CGPoint = switch dockPosition {
         case .bottom:
-            (visible.minY + 26.0).rounded()
+            CGPoint(x: visible.midX - size.width / 2.0, y: visible.minY + 26.0)
         case .top:
-            (visible.maxY - size.height - 20.0).rounded()
+            CGPoint(x: visible.midX - size.width / 2.0, y: visible.maxY - size.height - 20.0)
+        case .left:
+            CGPoint(x: visible.minX + 22.0, y: visible.midY - size.height / 2.0)
+        case .right:
+            CGPoint(x: visible.maxX - size.width - 22.0, y: visible.midY - size.height / 2.0)
         }
+        let maxX = max(visible.minX + 8.0, visible.maxX - size.width - 8.0)
+        let maxY = max(visible.minY + 8.0, visible.maxY - size.height - 8.0)
+        let x = min(max(rawOrigin.x, visible.minX + 8.0), maxX).rounded()
+        let y = min(max(rawOrigin.y, visible.minY + 8.0), maxY).rounded()
         panel?.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
         panel?.orderFrontRegardless()
     }
@@ -410,7 +417,7 @@ private struct VirtualKeyboardOverlayView: View {
                             .overlay(Capsule().strokeBorder(OverlayTheme.hairline, lineWidth: 0.8))
                     )
 
-                Text(snap.dockPosition == .bottom ? "底" : "顶")
+                Text(snap.dockPosition.shortBadge)
                     .font(.system(size: 10, weight: .semibold, design: .rounded))
                     .foregroundStyle(OverlayTheme.textSecondary)
                     .padding(.horizontal, 6)
@@ -493,7 +500,7 @@ private struct VirtualKeyboardOverlayView: View {
 
         let isControlKey: Bool = {
             switch cell.kind {
-            case .clearModifiers, .switchInputSource, .toggleDockPosition, .switchMonitor, .dismiss, .media, .systemAction:
+            case .clearModifiers, .switchInputSource, .cycleDockPosition, .switchMonitor, .dismiss, .media, .systemAction:
                 return true
             default:
                 return false
@@ -612,7 +619,7 @@ private struct VirtualKeyboardOverlayView: View {
     // MARK: - Bottom Key Legend
 
     private var footerLegend: some View {
-        Text("↑↓←→ 移位(长按跳半行/顶底) · OK 确认/切修饰 · 返回 ⌫ · 主页 空格 · 菜单 ↩/长按顶底 · 音± 切页 · TV 退出")
+        Text("↑↓←→ 选键(长按半行/顶底) · OK 输入/切修饰 · 返回 ⌫ · 主页 空格 · 菜单 ↩ · 音± 切页 · TV 退出/长按移位")
             .font(.system(size: 10, weight: .medium, design: .rounded))
             .foregroundStyle(OverlayTheme.textSecondary)
             .lineLimit(1)

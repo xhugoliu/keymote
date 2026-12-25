@@ -6,7 +6,7 @@
 
 把 **小米蓝牙遥控器 2 Pro (`RC003`)** 改造成面向 macOS 的单手无线输入设备（支持冬天揣口袋盲操）：围绕 **13 键 1KRO 独立层状态机**、**Clickey 风格全屏总览与内置网格指针工具**、**内置无焦点正交虚拟键盘**、**120 Hz 平滑光标与触控板级滚轮**、以及 **第三方语音输入法双态唤醒**。
 
-> 当前阶段：**Phase 1 v1 应用、内置网格指针与内置虚拟键盘工具已落地（三个 SwiftPM 模块解耦工程 + 31 项 Swift Testing 单测，可安装至 `/Applications/Keymote.app` 直接真机日常使用）**。
+> 当前阶段：**Phase 1 v1 应用、内置网格指针与内置虚拟键盘工具已落地（三个 SwiftPM 模块解耦工程 + 32 项 Swift Testing 单测，可安装至 `/Applications/Keymote.app` 直接真机日常使用）**。
 
 ## v1 已实现能力
 
@@ -17,7 +17,7 @@
 - **统一全屏总览与内置交互工具**：
   - **全屏总览 (`Overview`)**：长按 `电源键` 打开并全量接管 13 键，一屏统一查阅全部 **层**（`默认 / 层 2 / 层 3`）与 **工具**（`网格指针 / 虚拟键盘`）的 SayAll 展开三手势图（中置 `RC003` + 贝塞尔引线）；支持 `←/→`（或 `音±`）切换、`↑/↓` 在层与工具间快跳、`OK` 直接切层或启动工具、`返回/电源` 关闭不漏键；
   - **内置网格指针工具 (`ToolID.gridPointer`)**：`OK` 长按对称进/退，采用 **6 级 `2×2` 四叉树（`1/4096` 精度）+ `3+2+1` 矢量方向箭头组合预览**（`8×8` 三箭头 → `4×4` 两箭头 → `2×2` 单箭头），内置 5 态点击动作（左/右/双击/仅移动/两段式平滑拖拽）与多屏切换；
-  - **内置无焦点虚拟键盘 (`ToolID.virtualKeyboard`)**：默认层 `TV` 单击 0ms 对称进/退，`.statusBar` 紧凑悬浮面板（不抢焦点、不遮挡中文输入法候选窗、支持顶/底停靠）；提供 **4 页 10×4 正交布局**（`字母`含微软双拼 `;`、`数符`含 `p31n` 风格九宫格主键盘数字 `0–9`、`导航`含十字导航与系统音量/亮度/媒体/截图、`功能`含 `F1–F20` 与 Carbon 中英切换）、`p31n` 对称左右可叠加三态修饰键栏（`关 → 单次粘滞 → 锁定`）、十字盘长按半行跳/纵跳顶底及物理键直出退格/空格/回车。
+  - **内置无焦点虚拟键盘 (`ToolID.virtualKeyboard`)**：默认层 `TV` 单击 0ms 打开，工具内短按 `TV` 退出、长按 `TV` 下→上→左→右循环移位，`.statusBar` 紧凑悬浮面板（不抢焦点、不遮挡中文输入法候选窗）；提供 **4 页 10×4 正交布局**（`字母`含微软双拼 `;`、`数符`含 `p31n` 风格九宫格主键盘数字 `0–9`、`导航`含十字导航与系统音量/亮度/媒体/截图、`功能`含 `F1–F20` 与 Carbon 中英切换）、`p31n` 对称左右可叠加三态修饰键栏（`关 → 单次粘滞 → 锁定`）、十字盘长按半行跳/纵跳顶底及物理键直出退格/空格/0ms 回车。
 - **120 Hz 平滑运动与网页浏览闭环**：十字盘单击方向键 / 长按平滑移光标，`Vol±` 单击翻页 / 双击回顶到底 / 长按 120 Hz 触控板级连续滚轮（带 `CGScrollPhase` 绕开 Mos 等工具劫持、对齐 `p31n` 速度曲线），`返回 / 主页` 覆盖切标签、`Cmd+W` 与原生调度中心。
 
 ## 快速构建与安装（仅需 Command Line Tools）
@@ -26,7 +26,7 @@
 # 1. 首次运行：在登录钥匙串生成本地自签证书（"Keymote Local Dev"），避免重编掉权限
 ./scripts/setup-codesign.sh
 
-# 2. 运行 31 项单测、release 编译、签名并安装拉起 /Applications/Keymote.app
+# 2. 运行 32 项单测、release 编译、签名并安装拉起 /Applications/Keymote.app
 ./scripts/build-app.sh --install --launch
 
 # 仅跑核心状态机单元测试
@@ -79,7 +79,7 @@ open "dist/Keymote HID Probe.app"
 
 Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-handed wireless controller for macOS (designed for eyes-free pocket operation): built around a **13-key 1KRO independent-layer state machine**, **Clickey-style full-screen Overview & built-in Grid Pointer tool**, a **non-activating orthographic Virtual Keyboard**, **120 Hz smooth pointer & trackpad-phase scrolling**, and **dual-mode third-party voice input triggering**.
 
-> Current phase: **Phase 1 v1 app, built-in Grid Pointer, and built-in Virtual Keyboard are live (3-target SwiftPM architecture + 31 Swift Testing unit tests, installable to `/Applications/Keymote.app` for daily use)**.
+> Current phase: **Phase 1 v1 app, built-in Grid Pointer, and built-in Virtual Keyboard are live (3-target SwiftPM architecture + 32 Swift Testing unit tests, installable to `/Applications/Keymote.app` for daily use)**.
 
 ## What's Live in v1
 
@@ -90,7 +90,7 @@ Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-hande
 - **Unified full-screen Overview & built-in interactive tools**:
   - **Full-screen Overview (`Overview`)**: Hold `Power` to open a full-takeover SayAll-inspired 13-key reference covering both **Layers** (`Base / Layer 2 / Layer 3`) and **Tools** (`Grid Pointer / Virtual Keyboard`); browse with `←/→` (or `Vol±`), jump between layers & tools with `↑/↓`, press `OK` to switch layers or launch tools directly, and `Back`/`Power` to dismiss cleanly;
   - **Built-in Grid Pointer tool (`ToolID.gridPointer`)**: Symmetric `OK` long-press enter/exit, **6-level `2×2` quadtree (`1/4096` precision) with `3+2+1` vector-arrow combo previews** (`8×8` → `4×4` → `2×2` | `4×4` → `2×2` | `2×2`), 5-mode click cycle (left / right / double-click / move-only / smooth 2-stage drag), and multi-monitor switching;
-  - **Built-in non-activating Virtual Keyboard (`ToolID.virtualKeyboard`)**: Symmetric 0ms `TV` tap enter/exit, compact `.statusBar` floating panel (never steals focus or obscures IME candidate popups; bottom/top dock toggle); **4 uniform 10×4 orthographic pages** (`Letters` with Shuangpin `;`, `Num/Sym` with a `p31n`-style 3×3 numpad emitting standard top-row `digit0–9` keys, `Nav/Sys` with cross-navigation plus volume/brightness/media/screenshots, and `Fn` with `F1–F20` + Carbon input-source switching), `p31n`-mirrored stackable left/right 3-state modifiers (`Off → Sticky → Lock`), D-pad hold half-row/edge jumps, and physical shortcuts for Backspace, Space, and Return.
+  - **Built-in non-activating Virtual Keyboard (`ToolID.virtualKeyboard`)**: 0ms `TV` tap to open, `TV` short-tap to dismiss / `TV` long-press to cycle screen-edge position (`Bottom → Top → Left → Right`), compact `.statusBar` floating panel (never steals focus or obscures IME candidate popups); **4 uniform 10×4 orthographic pages** (`Letters` with Shuangpin `;`, `Num/Sym` with a `p31n`-style 3×3 numpad emitting standard top-row `digit0–9` keys, `Nav/Sys` with cross-navigation plus volume/brightness/media/screenshots, and `Fn` with `F1–F20` + Carbon input-source switching), `p31n`-mirrored stackable left/right 3-state modifiers (`Off → Sticky → Lock`), D-pad hold half-row/edge jumps, and physical shortcuts for Backspace, Space, and 0ms Return.
 - **120 Hz smooth motion & web browsing bindings**: D-pad tap for arrows / hold for smooth pointer gliding; `Vol±` tap for `Page Up`/`Page Down`, double-tap for `Home`/`End`, hold for 120 Hz trackpad-phase pixel scrolling (`CGScrollPhase` bypasses scroll enhancers like Mos and matches a measured `p31n` curve); `Back`/`Home` tab switching, `Cmd+W`, and native Mission Control.
 
 ## Quick Build & Install (Command Line Tools Only)
@@ -99,7 +99,7 @@ Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-hande
 # 1. One-time: create a local self-signed Code Signing cert ("Keymote Local Dev") to keep TCC permissions across rebuilds
 ./scripts/setup-codesign.sh
 
-# 2. Run 31 unit tests, build release, sign, install to /Applications/Keymote.app, and launch
+# 2. Run 32 unit tests, build release, sign, install to /Applications/Keymote.app, and launch
 ./scripts/build-app.sh --install --launch
 
 # Run core state-machine unit tests only

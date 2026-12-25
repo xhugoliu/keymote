@@ -137,7 +137,7 @@ enum KeymoteSelfTest {
             return 1
         }
 
-        // 5. Verify VirtualKeyboardEngine 4-page p31n layout (Shuangpin `;`, 3×3 numpad, p31n modifiers) & TV dismiss
+        // 5. Verify VirtualKeyboardEngine 4-page p31n layout, TV hold 4-way dock cycle & TV tap dismiss
         var vk = VirtualKeyboardEngine()
         guard vk.config.pages.count == 4,
               vk.snapshot.rows == 4, vk.snapshot.cols == 10,
@@ -147,9 +147,17 @@ enum KeymoteSelfTest {
             fputs("Self-test failed: VirtualKeyboardEngine layout mismatch\n", stderr)
             return 1
         }
-        let vkClose = vk.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: 10_000_000)))
-        guard vkClose.effects == [.dismissed], vk.isDone else {
-            fputs("Self-test failed: VirtualKeyboardEngine TV dismiss mismatch\n", stderr)
+        _ = vk.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: 10_000_000)))
+        _ = vk.handle(.timerFired(.closeHold, atNs: 250_000_000))
+        _ = vk.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: 300_000_000)))
+        guard vk.dockPosition == .top, !vk.isDone else {
+            fputs("Self-test failed: VirtualKeyboardEngine TV hold dock cycle mismatch\n", stderr)
+            return 1
+        }
+        _ = vk.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: 400_000_000)))
+        let vkClose = vk.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: 460_000_000)))
+        guard vkClose.effects.contains(.dismissed), vk.isDone else {
+            fputs("Self-test failed: VirtualKeyboardEngine TV tap dismiss mismatch\n", stderr)
             return 1
         }
 

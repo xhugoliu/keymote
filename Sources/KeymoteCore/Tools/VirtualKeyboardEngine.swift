@@ -1,18 +1,37 @@
 import Foundation
 
-/// Vertical screen-edge dock alignment for the floating non-activating Virtual Keyboard panel.
+/// Screen-edge dock alignment for the floating non-activating Virtual Keyboard panel
+/// (cycles clockwise-style: bottom -> top -> left -> right -> bottom).
 public enum VirtualKeyboardDockPosition: String, Codable, Equatable, Hashable, Sendable {
     case bottom
     case top
+    case left
+    case right
 
-    public var toggled: VirtualKeyboardDockPosition {
-        self == .bottom ? .top : .bottom
+    public var nextCycle: VirtualKeyboardDockPosition {
+        switch self {
+        case .bottom: return .top
+        case .top: return .left
+        case .left: return .right
+        case .right: return .bottom
+        }
     }
 
     public var displayLabel: String {
         switch self {
         case .bottom: return "底部"
         case .top: return "顶部"
+        case .left: return "左侧"
+        case .right: return "右侧"
+        }
+    }
+
+    public var shortBadge: String {
+        switch self {
+        case .bottom: return "底"
+        case .top: return "顶"
+        case .left: return "左"
+        case .right: return "右"
         }
     }
 }
@@ -69,8 +88,8 @@ public enum VirtualKeyboardKeyKind: Codable, Equatable, Hashable, Sendable {
     case clearModifiers
     /// Switches macOS keyboard input source (e.g., ABC <-> WeType/Pinyin).
     case switchInputSource
-    /// Toggles floating dock alignment between bottom and top of screen.
-    case toggleDockPosition
+    /// Cycles floating dock alignment across bottom -> top -> left -> right.
+    case cycleDockPosition
     /// Moves floating keyboard to the next online display when multi-monitor is active.
     case switchMonitor
     /// Closes the Virtual Keyboard tool.
@@ -171,14 +190,14 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
     public var backRepeatIntervalMs: Int
     public var homeRepeatDelayMs: Int
     public var homeRepeatIntervalMs: Int
-    public var menuHoldDockMs: Int
+    public var closeHoldDockMs: Int
 
     // Physical RC003 shortcut bindings inside the tool
     public var closeKey: KeyID
     public var confirmKey: KeyID
     public var backspaceKey: KeyID
     public var spaceKey: KeyID
-    public var returnOrDockKey: KeyID
+    public var returnKey: KeyID
     public var prevPageKey: KeyID
     public var nextPageKey: KeyID
 
@@ -194,12 +213,12 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
         backRepeatIntervalMs: Int = 65,
         homeRepeatDelayMs: Int = 260,
         homeRepeatIntervalMs: Int = 75,
-        menuHoldDockMs: Int = 240,
+        closeHoldDockMs: Int = 240,
         closeKey: KeyID = .tv,
         confirmKey: KeyID = .ok,
         backspaceKey: KeyID = .back,
         spaceKey: KeyID = .home,
-        returnOrDockKey: KeyID = .menu,
+        returnKey: KeyID = .menu,
         prevPageKey: KeyID = .volUp,
         nextPageKey: KeyID = .volDown
     ) {
@@ -214,12 +233,12 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
         self.backRepeatIntervalMs = max(1, backRepeatIntervalMs)
         self.homeRepeatDelayMs = max(1, homeRepeatDelayMs)
         self.homeRepeatIntervalMs = max(1, homeRepeatIntervalMs)
-        self.menuHoldDockMs = max(1, menuHoldDockMs)
+        self.closeHoldDockMs = max(1, closeHoldDockMs)
         self.closeKey = closeKey
         self.confirmKey = confirmKey
         self.backspaceKey = backspaceKey
         self.spaceKey = spaceKey
-        self.returnOrDockKey = returnOrDockKey
+        self.returnKey = returnKey
         self.prevPageKey = prevPageKey
         self.nextPageKey = nextPageKey
     }
@@ -305,12 +324,12 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
                 .media("亮-", key: .brightnessDown),
                 .shortcut("截栏", modifiers: [.leftShift, .leftCommand], key: .digit5),
                 .media("上曲", key: .previousTrack), .media("播停", key: .playPause), .media("下曲", key: .nextTrack),
-                // Row 2: End ⌦ ↓ 中英 PgDn | 亮+ 调度 聚焦 顶/底 切屏
+                // Row 2: End ⌦ ↓ 中英 PgDn | 亮+ 调度 聚焦 移位 切屏
                 .ansi("End", key: .end), .ansi("⌦", key: .forwardDelete), .ansi("↓", key: .downArrow),
                 VirtualKeyboardCell(label: "中英", kind: .switchInputSource), .ansi("PgDn", key: .pageDown),
                 .media("亮+", key: .brightnessUp), .system("调度", action: .missionControl),
                 .shortcut("聚焦", modifiers: [.leftCommand], key: .space),
-                VirtualKeyboardCell(label: "顶/底", kind: .toggleDockPosition),
+                VirtualKeyboardCell(label: "移位", kind: .cycleDockPosition),
                 VirtualKeyboardCell(label: "切屏", kind: .switchMonitor),
             ] + sharedModifierRow
         )
@@ -329,11 +348,11 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
                 .ansi("F18", key: .f18), .ansi("F19", key: .f19), .ansi("F20", key: .f20),
                 .shortcut("剪贴", modifiers: [.leftCommand], key: .semicolon),
                 VirtualKeyboardCell(label: "中英", kind: .switchInputSource),
-                // Row 2: F11 F12 Esc Tab ↩ | 聚焦 调度 顶/底 切屏 退出
+                // Row 2: F11 F12 Esc Tab ↩ | 聚焦 调度 移位 切屏 退出
                 .ansi("F11", key: .f11), .ansi("F12", key: .f12), .ansi("Esc", key: .escape), .ansi("Tab", key: .tab), .ansi("↩", key: .return),
                 .shortcut("聚焦", modifiers: [.leftCommand], key: .space),
                 .system("调度", action: .missionControl),
-                VirtualKeyboardCell(label: "顶/底", kind: .toggleDockPosition),
+                VirtualKeyboardCell(label: "移位", kind: .cycleDockPosition),
                 VirtualKeyboardCell(label: "切屏", kind: .switchMonitor),
                 VirtualKeyboardCell(label: "退出", kind: .dismiss),
             ] + sharedModifierRow
@@ -377,10 +396,10 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
         setSlot(confirmKey, primary: "确认/修饰", tap: "输入/切修饰", hold: "连发输入", holdMode: .repeat)
         setSlot(backspaceKey, primary: "退格", tap: "退格 ⌫", hold: "连续退格", holdMode: .repeat)
         setSlot(spaceKey, primary: "空格", tap: "空格 Space", hold: "连发空格", holdMode: .repeat)
-        setSlot(returnOrDockKey, primary: "回车/停靠", tap: "回车 ↩", hold: "停靠底↔顶", holdMode: .trigger)
+        setSlot(returnKey, primary: "回车", tap: "回车 ↩")
         setSlot(prevPageKey, primary: "上一页", tap: "上一页")
         setSlot(nextPageKey, primary: "下一页", tap: "下一页")
-        setSlot(closeKey, primary: "退出", tap: "退出键盘")
+        setSlot(closeKey, primary: "退出/移位", tap: "退出键盘", hold: "移位(下上左右)", holdMode: .trigger)
 
         return HUDToolReference(
             id: .virtualKeyboard,
@@ -396,7 +415,7 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
 public enum VirtualKeyboardTimerKind: String, CaseIterable, Hashable, Sendable {
     case directionHold
     case keyRepeat
-    case menuHold
+    case closeHold
 }
 
 public enum VirtualKeyboardInput: Equatable, Sendable {
@@ -495,7 +514,7 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
         case direction(key: KeyID, dir: Direction2D, startRow: Int)
         case repeatingChord(key: KeyID, baseModifiers: [ModifierKey], logicalKey: KeyboardKey, intervalMs: Int, pressedCell: Int?)
         case repeatingMedia(key: KeyID, mediaKey: MediaKey, intervalMs: Int, pressedCell: Int?)
-        case menuPending
+        case closePending
         case consumed(key: KeyID, pressedCell: Int?)
     }
 
@@ -577,9 +596,10 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
         cancelActivePressTimers(effects: &effects)
         activePress = .idle
 
-        // 1. Symmetric close key (`TV`): 0ms dismiss
+        // 1. Close / Reposition key (`TV`): short tap dismisses; hold cycles dock (bottom -> top -> left -> right)
         if key == config.closeKey {
-            dismissLocked(effects: &effects)
+            activePress = .closePending
+            effects.append(.scheduleTimer(.closeHold, fireAtNs: addMs(nowNs, config.closeHoldDockMs)))
             return
         }
 
@@ -634,10 +654,11 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
             return
         }
 
-        // 6. Physical Return / Dock Toggle (`Menu`): short tap -> Return, hold -> toggle Bottom/Top dock
-        if key == config.returnOrDockKey {
-            activePress = .menuPending
-            effects.append(.scheduleTimer(.menuHold, fireAtNs: addMs(nowNs, config.menuHoldDockMs)))
+        // 6. Physical Return (`Menu`): 0ms immediate Return, inherits active modifiers
+        if key == config.returnKey {
+            let chord = composeAndConsumeModifiers(baseModifiers: [], key: .return)
+            effects.append(.emitChord(chord))
+            activePress = .consumed(key: key, pressedCell: nil)
             return
         }
 
@@ -670,12 +691,9 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
             effects.append(.cancelTimer(.keyRepeat))
             activePress = .idle
 
-        case .menuPending:
-            guard key == config.returnOrDockKey else { return }
-            effects.append(.cancelTimer(.menuHold))
-            activePress = .idle
-            let chord = composeAndConsumeModifiers(baseModifiers: [], key: .return)
-            effects.append(.emitChord(chord))
+        case .closePending:
+            guard key == config.closeKey else { return }
+            dismissLocked(effects: &effects)
 
         case .consumed(let heldKey, _):
             guard heldKey == key else { return }
@@ -709,11 +727,11 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
                 break
             }
 
-        case .menuHold:
-            guard case .menuPending = activePress else { return }
-            activePress = .consumed(key: config.returnOrDockKey, pressedCell: nil)
-            dockPosition = dockPosition.toggled
-            effects.append(.flashHint("已停靠\(dockPosition.displayLabel)"))
+        case .closeHold:
+            guard case .closePending = activePress else { return }
+            activePress = .consumed(key: config.closeKey, pressedCell: nil)
+            dockPosition = dockPosition.nextCycle
+            effects.append(.flashHint("已移至\(dockPosition.displayLabel)"))
         }
     }
 
@@ -799,9 +817,9 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
             effects.append(.switchInputSource)
             activePress = .consumed(key: config.confirmKey, pressedCell: cellIdx)
 
-        case .toggleDockPosition:
-            dockPosition = dockPosition.toggled
-            effects.append(.flashHint("已停靠\(dockPosition.displayLabel)"))
+        case .cycleDockPosition:
+            dockPosition = dockPosition.nextCycle
+            effects.append(.flashHint("已移至\(dockPosition.displayLabel)"))
             activePress = .consumed(key: config.confirmKey, pressedCell: cellIdx)
 
         case .switchMonitor:
@@ -916,8 +934,8 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
             effects.append(.cancelTimer(.directionHold))
         case .repeatingChord, .repeatingMedia:
             effects.append(.cancelTimer(.keyRepeat))
-        case .menuPending:
-            effects.append(.cancelTimer(.menuHold))
+        case .closePending:
+            effects.append(.cancelTimer(.closeHold))
         case .idle, .consumed:
             break
         }
