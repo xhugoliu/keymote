@@ -1,20 +1,71 @@
 # Keymote v1 架构与数据结构规范
 
-> 状态：**已拍板（2026-12-23）**，作为 Phase 1 SwiftPM 落地的唯一设计基线。  
+> 状态：**活跃设计基线（2026-12-25 同步至 `57e6780`）**，作为 Keymote 模块边界、数据模型、工具解耦及多端/开放配置演进约束的唯一设计规范。  
 > 硬件真值边界遵循 [hardware-dossier.md](hardware-dossier.md) 与 [2026-12-21-hid-matrix-report.md](experiments/2026-12-21-hid-matrix-report.md)（严格 `1KRO`、`VID=0x2717 / PID=0x32B8`、`hidutil` 屏蔽与退出恢复）。
 
 ---
 
-## 1. 模块边界（SwiftPM 强制编译期解耦）
+## 1. 模块边界与全景架构图（SwiftPM 强制编译期解耦）
 
 | Target | 依赖 | 职责 |
 | --- | --- | --- |
 | `KeymoteCore` | 仅 `Foundation`（**禁止 `AppKit`/`IOKit`/`CoreGraphics`**） | 纯值类型配置模型（`Codable & Sendable`）、RC003 原始报文解析与边沿差分、虚拟时钟驱动的纯状态机 `KeymoteEngine`、内置网格指针引擎 `GridPointerEngine`、内置正交虚拟键盘引擎 `VirtualKeyboardEngine`、v1 硬编码默认键位实例 `DefaultKeymap` |
-| `KeymoteMac` | `KeymoteCore` + `IOKit` + `CoreGraphics` + `AppKit` + `Carbon` | 权限检查、`NativeKeyShield`（`hidutil`）、`RC003HIDSource`（`device+manager` 双路回调去重）、前台应用监听、`CGEvent` 键鼠合成（支持左右纯修饰键、`F1–F20`、系统音量/亮度/媒体键、定点双击、多帧拖拽）、120 Hz 平滑指针与带 `CGScrollPhase` 的平滑滚轮驱动、Carbon 输入法状态读取与切换 `InputSourceManager`、`ToolRouter` 协议、运行时总控 `KeymoteRuntime` |
+| `KeymoteMac` | `KeymoteCore` + `IOKit` + `CoreGraphics` + `AppKit` + `Carbon` | 权限检查、`NativeKeyShield`（`hidutil`）、`RC003HIDSource`（`device+manager` 双路回调去重）、前台应用监听、`CGEvent` 键鼠合成（支持左右纯修饰键、`F1–F20`、`Keypad` 18 键、系统音量/媒体键、定点双击、多帧拖拽）、120 Hz 平滑指针与带 `CGScrollPhase` 的平滑滚轮驱动、`NSWorkspace` LaunchServices 原生调用（兼容 macOS 27 AMFI Launch Constraints）、Carbon 输入法状态读取与切换 `InputSourceManager`、独立串行 `macroQueue`、`ToolRouter` 协议、运行时总控 `KeymoteRuntime` |
 | `KeymoteApp` | `KeymoteCore` + `KeymoteMac` + `SwiftUI` + `AppKit` | 菜单栏控制中心（连接/权限/当前层/JSON 导出/复位/退出自动恢复屏蔽）、底部轻角标 + Clickey 风格全屏 **总览 (`OverviewOverlayView`)**（SayAll 展开式 13 键三手势 + 贝塞尔引线，统一纳管所有层与工具）、多工具路由 `ToolCoordinator`、内置全屏网格指针工具 `GridPointerController`、内置无焦点悬浮虚拟键盘 `VirtualKeyboardController` |
 | `KeymoteCoreTests` | `KeymoteCore` + `Testing`（Swift Testing） | 36 项确定性单测（5 个 Suite）：虚拟时钟状态机、统一 `Action` 四分类抽象与总览全量接管、30 秒统一超时自动退出、网格指针 `3+2+1` 6 级裁剪与拖拽、虚拟键盘 5 页 10×5 正交布局与通用 `Action`/专有控制解耦、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
 
-**核心迭代原则**：v1 只在 `DefaultKeymap.swift` 里写死**配置数据实例**，引擎和驱动绝不硬编码任何具体按键规则。后续接入 JSON/TOML 热重载、配置 GUI、虚拟键盘/工具盘或新遥控器硬件时，`KeymoteCore` 零重写。
+```mermaid
+flowchart LR
+  subgraph HW["硬件与输入采集 (Hardware + KeymoteMac)"]
+    RC003["RC003 蓝牙遥控器
+13 键 · 严格 1KRO · Report 0x01"]
+    Capture["NativeKeyShield (hidutil)
+RC003HIDSource 双路去重
+FrontmostAppMonitor"]
+    RC003 --> Capture
+  end
+
+  subgraph Core["KeymoteCore (纯 Foundation · 零平台依赖)"]
+    Parser["RC003ReportParser
+HIDEdgeTracker"]
+    Engine["KeymoteEngine 状态机
+6 级路由 · 按需消歧 · 30s 超时"]
+    ToolCore["内置工具引擎
+GridPointerEngine (6 级四叉树)
+VirtualKeyboardEngine (5 页 10×5)"]
+    Parser --> Engine
+  end
+
+  subgraph Mac["KeymoteMac (运行总控与执行管线)"]
+    Runtime["KeymoteRuntime
+engineQueue · 单调定时器 · ToolRouter"]
+    Executor["ActionExecutor
+Input / OS / Macro 统一分发"]
+    Drivers["macOS 驱动层
+CGEvent · 120Hz 运动驱动
+NSWorkspace · Carbon TIS · macroQueue"]
+    Runtime --> Executor --> Drivers
+  end
+
+  subgraph App["KeymoteApp (SwiftUI + AppKit 无焦点外壳)"]
+    Menu["StatusBarController
+菜单栏 · 权限 · JSON 导出"]
+    OverviewUI["HUDWindowController
+OverviewOverlayView · 轻角标"]
+    ToolsUI["ToolCoordinator
+GridPointer · VirtualKeyboard 悬浮窗"]
+  end
+
+  Capture --> Parser
+  Engine --> Runtime
+  Runtime --> Menu
+  Runtime --> OverviewUI
+  Runtime --> ToolsUI
+  ToolsUI -. "边沿事件 / Snapshot" .-> ToolCore
+  ToolCore -. "统一 performAction" .-> Runtime
+```
+
+**核心迭代原则**：v1 只在 `DefaultKeymap.swift` 与 `rc003Default()` 里写死**配置数据实例**，引擎和驱动绝不硬编码任何具体按键规则。后续接入 JSON/TOML 热重载、配置 GUI、工具盘、新硬件或多端移植时，`KeymoteCore` 零重写。
 
 ---
 
@@ -37,11 +88,74 @@
 - **总览 (`Overview` / `Action.toggleOverview`)**：长按 `Power` 主动打开的全屏接管视图（`OverviewOverlayView`），统一展示全部 **层**（`默认 / 层 2 / 层 3`）与 **工具**（`网格指针 / 虚拟键盘`）的 13 键三手势说明；打开后全量接管物理按键，支持 `←/→`（或 `音±`）切换、`↑/↓` 在层组与工具组间快跳、`OK` 直接切入该层或启动该工具、`返回/电源` 纯关闭不漏键。
 - **键位组合 (`KeyChord`)**：由 `modifiers: [ModifierKey]`（严格区分左右修饰键 `leftControl/rightControl/...`）与可选 `key: KeyboardKey?` 组成；当 `key == nil` 时表示**纯修饰键组合**（原生支持微信输入法 `左⌃左⇧左⌘` 与 `右⌃右⇧右⌘`）。
 
+```mermaid
+flowchart LR
+  subgraph Entry["绑定入口 (同一动作 · 不同路径)"]
+    LayerKey["物理层 13 键 (KeyBehavior)
+短路径高频入口"]
+    OSKCell["虚拟键盘格子 (VirtualKeyboardKeyKind)
+全量兜底入口"]
+  end
+
+  subgraph GlobalAction["全局统一 Action 四分类 (可开放给用户配置)"]
+    EngAct["EngineAction (.engine)
+切层 · 总览 · 启工具 · 复位"]
+    InAct["InputAction (.input)
+键码/快捷键 · 鼠标 · 滚轮 · 媒体键"]
+    OSAct["OSAction (.os)
+调度/桌面/窗览 · 截栏 · 切中英 · App · CLI"]
+    MacAct["MacroAction (.macro)
+有序 MacroStep (.input / .os / .delay)"]
+  end
+
+  subgraph PrivateCtrl["工具私有控制 (不进全局 Action)"]
+    VKCtrl["VirtualKeyboardControl
+留白 · 修饰三态 · 清饰 · 移位 · 切屏 · 退出"]
+    GridCtrl["GridPointer 空间裁剪控制"]
+  end
+
+  subgraph Exec["统一执行管线 (零重复逻辑)"]
+    CoreExec["KeymoteEngine
+内部状态流转"]
+    HostExec["ActionExecutor
+CGEvent · NSWorkspace · Carbon TIS · macroQueue"]
+  end
+
+  LayerKey --> GlobalAction
+  OSKCell --> GlobalAction
+  OSKCell -. "工具私有分支" .-> VKCtrl
+  EngAct --> CoreExec
+  InAct --> HostExec
+  OSAct --> HostExec
+  MacAct --> HostExec
+```
+
 ---
 
 ## 3. 输入路由与层选择优先级（单层生效）
 
 任意时刻按以下优先级路由物理按键（层间无键级合并/穿透）：
+
+```mermaid
+flowchart TD
+  Edge["物理按键边沿 (KeyID Down/Up)"] --> T1["1. 交互工具 Tool (网格指针 / 虚拟键盘)
+全量接管 · 电源/语音暂作配置级回退"]
+  T1 -- "未打开" --> T2["2. 全屏总览 Overview
+电源长按全量接管 · 浏览/切层/启工具"]
+  T2 -- "未打开" --> T3["3. 临时前缀层栈 Transient (&osl / Leader)
+犹豫弹提示 · 触发或超时自动清栈"]
+  T3 -- "空栈" --> T4["4. 手动层 Locked (角标: 手动)
+高于应用自动层 · 切窗口不打断"]
+  T4 -- "未锁定" --> T5["5. 应用自动层 App-Aware (角标: 应用)
+按前台窗口自动匹配独立层"]
+  T5 -- "未命中" --> T6["6. 默认底座层 Base (角标: 默认)"]
+
+  Guard["统一安全闭环
+30s overlayIdle 自动收起 (按键续期 · 语音按住顺延)
+断连 / 休眠 / 退出自动清修饰与关工具"]
+  T1 -.-> Guard
+  T2 -.-> Guard
+```
 
 1. **工具 (`Tool`)**（网格指针、虚拟键盘等；开启时全量接管原始按键边沿事件）
 2. **总览 (`Overview`)**（长按电源主动开启时全量接管 13 键，供浏览并切入各层与工具）
@@ -113,3 +227,27 @@
 ## 8. 构建、签名与安装
 
 - **持久化签名与安装**：运行 `./scripts/setup-codesign.sh` 生成本机 10 年期自签证书 `Keymote Local Dev`，随后用 `./scripts/build-app.sh --install --launch` 自动跑 36 项单测、release 编译、固定 Designated Requirement 签名并覆盖安装到 `/Applications/Keymote.app`，跨版本重编不掉 TCC 权限。
+
+---
+
+## 9. 长期演进边界：开放用户配置与多端（macOS / Windows / Linux）预留
+
+> **阶段纪律**：当前仍处于单端快速打磨交互与手感的阶段，**不提前为了跨端重写引擎或过早堆叠配置 GUI**；以下约束作为后续 Phase 2/3 演进时的架构红线与接口预留，迭代期间只需持续守住 `KeymoteCore` 零平台依赖与 `Action` 分类清晰即可。
+
+### 9.1 开放用户配置预留（Phase 2 目标）
+
+1. **顶层配置收口 (`KeymoteProfile`)**：将当前分散的 `Keymap`、`VirtualKeyboardConfig`、`GridPointerConfig` 与 `toolFallbackKeys` 收口为单一带 `schemaVersion` 的顶层配置对象。
+2. **预设 + 增量覆盖（Preset + Override/Patch）**：允许用户只覆盖默认层或虚拟键盘中的少量键位，而非维护整份完整配置，确保官方默认预设升级时无合并冲突。
+3. **人类可读扁平 DSL**：对外开放配置时在 `Codable` 内部结构之外提供简洁扁平的 JSON / TOML 编解码层（如 `{ "action": "key", "chord": "primary+c" }`），配合 Schema 校验与字段级错误提示，避免暴露 Swift 关联值 enum 默认生成的深层嵌套 JSON。
+4. **外部配置安全边界**：`OSAction.runCommand` 具备执行本地命令能力；未来支持导入或分享社区配置时，须对 `runCommand` 做显式审核确认或禁用开关。
+
+### 9.2 多端（macOS / Windows / Linux）演进预留（Phase 3+ 目标）
+
+| 维度 | 当前 v1 (macOS) | 跨端抽象演进方向 |
+| --- | --- | --- |
+| **核心引擎与协议** | `KeymoteCore`（纯 Swift `Foundation`，36 项虚拟时钟单测） | 死守零平台依赖与单向 `Input → (Effects, Snapshot)` 协议；未来既可「共享配置协议 + 各端原生薄宿主」，也可将纯逻辑内核按单测一比一迁至 Rust |
+| **修饰键语义** | 显式区分左右 `leftCommand / leftOption / ...` | 保留物理左右修饰键的同时，在配置层补充逻辑主修饰键 **`primary`**（macOS → `⌘`，Win/Linux → `⌃`）及 `super/meta/alt` 别名，使同一份快捷键配置可跨系统复用 |
+| **前台应用匹配** | `AppLayerRule.bundleIDs`（macOS 专属） | 抽象为跨端 `AppMatcher`（支持 `bundleID` / 进程名 `exe` / Linux `wmClass` / 窗口标题正则） |
+| **原生系统动作** | `OSAction`（macOS 经 `NSWorkspace` LaunchServices + Carbon TIS 调用，满足 macOS 27 AMFI Launch Constraints） | 维持与快捷键解耦的语义化 `OSAction`（桌面/窗口总览/应用启动/截屏/输入法切换），由各端驱动映射到系统原生能力（Win `Win+Tab`/TSF，Linux Wayland·X11 IPC/Fcitx5·IBus） |
+| **设备硬件描述** | `KeyID` 已解耦为开放字符串，`RC003HardwareSpec` 与总览坐标暂内置 | 后续外置为 `DeviceProfile`（键位 ID + HID Usage + 总览面板坐标），零改引擎即可兼容其他遥控器或单手小键盘 |
+| **底层 HID 采集差异** | macOS：`IOHIDDevice + hidutil UserKeyMapping`（稳且无驱动） | Windows：需应对系统 `kbdhid` 拦截（`Raw Input` 按设备句柄区分遥控器 + 低级钩子/过滤驱动）；Linux：`evdev EVIOCGRAB + uinput`（但需按 Wayland 合成器适配无焦点透明浮窗与前台窗口感知） |

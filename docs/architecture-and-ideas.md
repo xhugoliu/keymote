@@ -4,7 +4,7 @@
 
 | 路线 | 形态 | 当前决策 | 理由与备忘 |
 | --- | --- | --- | --- |
-| **路线 A** | 零拆机，macOS 原生宿主引擎（Swift `IOHIDManager` + `CoreBluetooth`） | **✅ 选定（前期仅 macOS）** | 零硬件破坏、保留 1.2 µA 原厂省电、macOS 原生拿到全部 13 键原始 HID 报告（无 Windows `kbdhid` 吞键问题）、完全契合现有 Swift 工具链（`filmwm` / `p31n-insight`） |
+| **路线 A** | 零拆机，原生宿主引擎（当前先以 Swift `IOHIDManager` + `CoreBluetooth` 跑透 macOS，长期面向 macOS / Windows / Linux） | **✅ 选定（前期先攻 macOS 单端快迭代）** | 零硬件破坏、保留 1.2 µA 原厂省电、macOS 原生拿到全部 13 键原始 HID 报告（无 Windows `kbdhid` 吞键问题）、完全契合现有 Swift 工具链（`filmwm` / `p31n-insight`）；核心状态机 `KeymoteCore` 零平台依赖，待交互与配置协议定型后再向 Win/Linux 延展 |
 | 路线 B | 硬件中间人 Dongle（nRF52840 / ESP32-S3 做 BLE Central → USB HID + UAC） | ⏸ 暂不考虑 | 跨平台免驱和可控连接参数有吸引力，但多带硬件且改不了原厂 60s HTT 限制；等路线 A 交互跑透后再评估 |
 | 路线 C | 拆壳 J-Link SWD 给 `OM6623` 刷自制固件 | ⏸ 暂不考虑 | 调研已证实**不能直接刷 ZMK**（`onmicro/zephyr` 仅 2023 年旧上游 fork，无公开 OM662x BLE 移植；社区方案如 `zxcirr/freeink` 是 OnMicro BSD-3 C SDK + 闭源 BLE ROM 库 + GCC 12.3.1），且存在卡扣损壳、eFuse SWD 读保护、OM6623 vs OM6626 差异等高沉没成本 |
 
@@ -91,9 +91,10 @@
    - 核心场景动作：120 Hz 平滑光标与带 `CGScrollPhase`（防 Mos 劫持、对齐 `p31n` 曲线）的平滑滚屏、支持左右纯修饰键的微信输入法双态语音唤醒、网页浏览/调度中心快捷键；
    - Clickey 风格全屏 **总览 (`Overview`)**（长按电源全量接管浏览全部层与工具并支持 `OK` 切层/直启工具）+ 内置 `3+2+1` 6 级矢量箭头网格指针工具；
    - 本机固定自签证书 + `/Applications/Keymote.app` 一键测试安装脚本。
-2. **Phase 2 — 虚拟键盘、外部配置热重载与微工具（进行中）**：
+2. **Phase 2 — 虚拟键盘、开放用户配置与微工具（进行中）**：
    - ✅ 内置无焦点 D-Pad 虚拟键盘（`ToolID.virtualKeyboard`，5 页 10×5 正交布局含留白跳空 + 中英文条件标点渲染 + 顶排标准数字 `1–0` + 成对自动置中符号宏 + 独立 `Keypad` 小键盘 + 常用编辑快捷 + `F1–F20` 与原生 macOS 系统合并页 + `p31n` 风格左右可叠加粘滞/锁定修饰键 + `返/主/音±` 长按快切左修饰 + `菜单` 长按 Carbon 中英切换；与物理层彻底共用统一 `Action` 四分类抽象 `EngineAction / InputAction / OSAction / MacroAction`，工具内部控制隔离于 `VirtualKeyboardControl`）；
-   - ⏳ JSON / TOML 声明式配置热重载与 App-Aware 场景层细化（浏览器 / AI 对话 / `filmwmctl` 窗口层）；
+   - ⏳ 开放用户配置体系（收口顶层 `KeymoteProfile`、预设 + 增量覆盖、面向人类的扁平 JSON/TOML DSL 热重载、`runCommand` 导入安全审核）与 App-Aware 场景层细化（浏览器 / AI 对话 / `filmwmctl` 窗口层）；
    - ⏳ 方向键快捷工具盘（切 App / 系统控制 / 自定义动作）。
-3. **Phase 3 — 可选 BLE 扩展**：
-   - 可选 `CoreBluetooth` 电池/充电状态（`2A19` + `2BED`）及 ATVV 无线麦支持。
+3. **Phase 3 — 可选 BLE 扩展与多端延展（macOS / Windows / Linux）**：
+   - 可选 `CoreBluetooth` 电池/充电状态（`2A19` + `2BED`）及 ATVV 无线麦支持；
+   - 待单端交互与 `KeymoteProfile` 配置协议稳定后，按 [v1-architecture-spec.md 第 9 节](v1-architecture-spec.md#9-长期演进边界开放用户配置与多端macos--windows--linux预留) 推进跨平台抽象（`primary` 逻辑主修饰键、`AppMatcher`、`DeviceProfile`、Win/Linux HID 与输入后端）。

@@ -42,7 +42,7 @@ swift test --enable-swift-testing --disable-xctest
 
 ## 文档索引
 
-- [v1 架构与数据结构规范](docs/v1-architecture-spec.md) — SwiftPM 模块边界、独立层与 `Tool` 交互模型、`KeyBehavior` 手势、网格指针配置与默认键位表。
+- [v1 架构与数据结构规范](docs/v1-architecture-spec.md) — SwiftPM 模块边界与全景架构图、统一 `Action` 四分类与工具控制解耦、6 级路由优先级、默认键位表，以及开放用户配置与多端（macOS / Windows / Linux）演进边界。
 - [硬件与协议探底档案](docs/hardware-dossier.md) — 设备指纹、主控芯片证据链、外设盘点、86 字节 HID Report Descriptor 拆解、9 个 GATT 服务全景、ATVV 限制与实测清单。
 - [架构路线与交互构想](docs/architecture-and-ideas.md) — 路线取舍、真实使用画像、13 键 1KRO 状态机与分阶段演进路线。
 - [脑暴灵感池](docs/brainstorm-ideas.md) — 跨项目借鉴（`Touckey` / `Clickey` / `FilmWM` / `P31n` / `KeyPulse`）与口袋盲操发散点子汇总。
@@ -115,7 +115,7 @@ swift test --enable-swift-testing --disable-xctest
 
 ## Documentation Index
 
-- [v1 Architecture & Data-Model Spec](docs/v1-architecture-spec.md) — SwiftPM module boundaries, independent-layer & `Tool` session model, `KeyBehavior` gestures, Grid Pointer topology, and default keymap.
+- [v1 Architecture & Data-Model Spec](docs/v1-architecture-spec.md) — SwiftPM module boundaries & architecture diagrams, unified 4-category `Action` taxonomy vs tool-private controls, 6-tier routing priority, default keymap, and evolution boundaries for open user config & multi-platform (macOS / Windows / Linux) support.
 - [Hardware & Protocol Dossier](docs/hardware-dossier.md) — Device fingerprint, SoC evidence chain, peripheral inventory, 86-byte HID Report Descriptor breakdown, 9 GATT services, ATVV limits, and test checklist.
 - [Architecture & Interaction Ideas](docs/architecture-and-ideas.md) — Path trade-offs, usage profiles, 13-key 1KRO state machine, and phased roadmap.
 - [Brainstorm Vault](docs/brainstorm-ideas.md) — Cross-project takeaways (`Touckey` / `Clickey` / `FilmWM` / `P31n` / `KeyPulse`) and eyes-free pocket ideas.

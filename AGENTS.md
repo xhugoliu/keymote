@@ -12,7 +12,7 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
    - [docs/hardware-dossier.md](docs/hardware-dossier.md) — `RC003` SoC (`OM6623`/`OM662x`), 13-key Usage Page `0x07` map, 86-byte HID descriptor, 9 GATT services, ATVV limits, charge-only USB-C.
    - [2026-12-21-hid-matrix-report.md](docs/experiments/2026-12-21-hid-matrix-report.md) — Redacted probe report (`13/13` single-key pass, `0/22` 2KRO = strict `1KRO`, Report IDs `6/7/8` = 0 hits).
 2. **Active Design Baseline**:
-   - [docs/v1-architecture-spec.md](docs/v1-architecture-spec.md) — Converged SwiftPM module boundaries, strict terminology (`Layer` / `Action` / `Tool` / `Overview`, Grid `Level`, OSK `Page`), `KeyBehavior` gestures, `Tool` sessions (`GridPointer` & `VirtualKeyboard`), `KeyChord` left/right modifiers, and v1 `DefaultKeymap`.
+   - [docs/v1-architecture-spec.md](docs/v1-architecture-spec.md) — Converged SwiftPM module boundaries & Mermaid architecture diagrams, strict terminology (`Layer` / `Action` / `Tool` / `Overview`, Grid `Level`, OSK `Page`), unified 4-category `Action` taxonomy (`EngineAction` / `InputAction` / `OSAction` / `MacroAction`) vs tool-private controls, 6-tier routing + 30s `overlayIdle`, v1 `DefaultKeymap`, and Phase 2/3 evolution boundaries for open user config & multi-platform (macOS / Windows / Linux).
    - [docs/architecture-and-ideas.md](docs/architecture-and-ideas.md) — Path A decision, usage profiles, 1KRO state machine, input division, Phase 1–3 plan.
 3. **Inspiration / Archive ONLY (DO NOT auto-implement as requirements)**:
    - [docs/brainstorm-ideas.md](docs/brainstorm-ideas.md) — Uncommitted idea vault (opt-in only).
@@ -33,7 +33,7 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
 | --- | --- |
 | Hardware specs, HID Usages, GATT UUIDs, ATVV | [docs/hardware-dossier.md](docs/hardware-dossier.md) |
 | Verified 1KRO & single-key probe data | [2026-12-21-hid-matrix-report.md](docs/experiments/2026-12-21-hid-matrix-report.md) |
-| v1 SwiftPM data model, Tool sessions, & default keymap | [docs/v1-architecture-spec.md](docs/v1-architecture-spec.md) |
+| v1 SwiftPM architecture diagrams, Action taxonomy, Tool sessions & multi-platform/config boundaries | [docs/v1-architecture-spec.md](docs/v1-architecture-spec.md) |
 | Path A architecture, 1KRO state machine, Phase 1–3 | [docs/architecture-and-ideas.md](docs/architecture-and-ideas.md) |
 | macOS 27 `IOHIDManager` + `hidutil` reference | [HIDMonitor.swift](Tools/HIDProbe/Sources/HIDMonitor.swift) |
 | Opt-in ideas / historical archive (read-only) | [brainstorm-ideas.md](docs/brainstorm-ideas.md), [community-references.md](docs/community-references.md), `docs/notes/*.md` |
