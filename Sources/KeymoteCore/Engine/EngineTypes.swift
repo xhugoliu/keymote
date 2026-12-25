@@ -21,7 +21,7 @@ public enum TimerKind: String, CaseIterable, Hashable, Sendable {
     case hold
     case `repeat`
     case doubleTap
-    case whichKey
+    case prefixHint
     case transientTimeout
 }
 
@@ -57,7 +57,7 @@ public enum ActiveLayerSource: Equatable, Sendable {
         switch self {
         case .base: return "默认"
         case .app: return "应用"
-        case .locked: return "锁定"
+        case .locked: return "手动"
         case .transient(let depth): return depth > 1 ? "前缀×\(depth)" : "前缀"
         }
     }
@@ -111,10 +111,45 @@ public struct HUDKeySlotSummary: Equatable, Sendable {
 public struct HUDLayerItem: Equatable, Identifiable, Sendable {
     public let id: LayerID
     public let name: String
+    public let accentHex: String?
 
-    public init(id: LayerID, name: String) {
+    public init(id: LayerID, name: String, accentHex: String? = nil) {
         self.id = id
         self.name = name
+        self.accentHex = accentHex
+    }
+}
+
+/// Identifies which tab is currently displayed in the full-screen Overview (`总览`).
+public enum OverviewTarget: Equatable, Hashable, Sendable {
+    case layer(LayerID)
+    case tool(ToolID)
+}
+
+/// Declarative 13-key reference projection for a built-in interactive Tool (`GridPointer`, `VirtualKeyboard`, etc.)
+/// so the full-screen Overview can display all tool-owned key bindings uniformly alongside regular layers.
+public struct HUDToolReference: Equatable, Identifiable, Sendable {
+    public let id: ToolID
+    public let name: String
+    public let symbolName: String
+    public let accentHex: String?
+    public let subtitle: String
+    public let keySummaries: [KeyID: HUDKeySlotSummary]
+
+    public init(
+        id: ToolID,
+        name: String,
+        symbolName: String,
+        accentHex: String?,
+        subtitle: String,
+        keySummaries: [KeyID: HUDKeySlotSummary]
+    ) {
+        self.id = id
+        self.name = name
+        self.symbolName = symbolName
+        self.accentHex = accentHex
+        self.subtitle = subtitle
+        self.keySummaries = keySummaries
     }
 }
 
@@ -125,11 +160,17 @@ public struct HUDSnapshot: Equatable, Sendable {
     public let activeLayerAccentHex: String?
     public let source: ActiveLayerSource
     public let activeToolID: ToolID?
-    public let showWhichKeyCard: Bool
+    public let showOverview: Bool
+    public let isOverviewInteractive: Bool
+    public let overviewTarget: OverviewTarget
+    public let overviewTitle: String
+    public let overviewAccentHex: String?
+    public let overviewSubtitle: String?
     public let pressedKey: KeyID?
     public let activeContinuousLabel: String?
     public let keySummaries: [KeyID: HUDKeySlotSummary]
     public let availableLayers: [HUDLayerItem]
+    public let availableTools: [HUDToolReference]
 
     public init(
         activeLayerID: LayerID,
@@ -137,22 +178,34 @@ public struct HUDSnapshot: Equatable, Sendable {
         activeLayerAccentHex: String?,
         source: ActiveLayerSource,
         activeToolID: ToolID?,
-        showWhichKeyCard: Bool,
+        showOverview: Bool,
+        isOverviewInteractive: Bool = false,
+        overviewTarget: OverviewTarget? = nil,
+        overviewTitle: String? = nil,
+        overviewAccentHex: String? = nil,
+        overviewSubtitle: String? = nil,
         pressedKey: KeyID?,
         activeContinuousLabel: String?,
         keySummaries: [KeyID: HUDKeySlotSummary],
-        availableLayers: [HUDLayerItem]
+        availableLayers: [HUDLayerItem],
+        availableTools: [HUDToolReference] = []
     ) {
         self.activeLayerID = activeLayerID
         self.activeLayerName = activeLayerName
         self.activeLayerAccentHex = activeLayerAccentHex
         self.source = source
         self.activeToolID = activeToolID
-        self.showWhichKeyCard = showWhichKeyCard
+        self.showOverview = showOverview
+        self.isOverviewInteractive = isOverviewInteractive
+        self.overviewTarget = overviewTarget ?? .layer(activeLayerID)
+        self.overviewTitle = overviewTitle ?? activeLayerName
+        self.overviewAccentHex = overviewAccentHex ?? activeLayerAccentHex
+        self.overviewSubtitle = overviewSubtitle
         self.pressedKey = pressedKey
         self.activeContinuousLabel = activeContinuousLabel
         self.keySummaries = keySummaries
         self.availableLayers = availableLayers
+        self.availableTools = availableTools
     }
 }
 

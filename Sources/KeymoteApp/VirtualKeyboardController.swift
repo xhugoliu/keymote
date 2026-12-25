@@ -316,18 +316,18 @@ private struct VirtualKeyboardOverlayView: View {
         .shadow(color: .black.opacity(0.55), radius: 20, y: 8)
         .padding(8)
         .animation(.easeOut(duration: 0.08), value: snap.cursorCellIndex)
-        .animation(.easeOut(duration: 0.10), value: snap.layerIndex)
+        .animation(.easeOut(duration: 0.10), value: snap.pageIndex)
         .animation(.easeOut(duration: 0.10), value: viewModel.hintText)
     }
 
-    // MARK: - Header Bar (Layer Tabs + Active Modifier Pills + Input Source)
+    // MARK: - Header Bar (Page Tabs + Active Modifier Pills + Input Source)
 
     private func headerBar(snap: VirtualKeyboardSnapshot) -> some View {
         HStack(spacing: 10) {
-            // Left: Inner Layer Tabs
+            // Left: Virtual Keyboard Page Tabs
             HStack(spacing: 4) {
-                ForEach(Array(snap.layerNames.enumerated()), id: \.offset) { idx, name in
-                    let isSelected = idx == snap.layerIndex
+                ForEach(Array(snap.pageNames.enumerated()), id: \.offset) { idx, name in
+                    let isSelected = idx == snap.pageIndex
                     Text(name)
                         .font(.system(size: 11, weight: isSelected ? .bold : .medium, design: .rounded))
                         .foregroundStyle(isSelected ? Color.white : OverlayTheme.textSecondary)
@@ -434,7 +434,7 @@ private struct VirtualKeyboardOverlayView: View {
                         keyRowView(snap: snap, row: row)
                     }
                 }
-                if snap.cols == 10 && snap.layerIndex > 0 {
+                if snap.cols == 10 && snap.pageIndex > 0 {
                     Rectangle()
                         .fill(Color.white.opacity(0.16))
                         .frame(width: 1)
@@ -612,7 +612,7 @@ private struct VirtualKeyboardOverlayView: View {
     // MARK: - Bottom Key Legend
 
     private var footerLegend: some View {
-        Text("↑↓←→ 移位(长按跳半行/顶底) · OK 确认/切修饰 · 返回 ⌫ · 主页 空格 · 菜单 ↩/长按顶底 · 音± 切层 · TV 退出")
+        Text("↑↓←→ 移位(长按跳半行/顶底) · OK 确认/切修饰 · 返回 ⌫ · 主页 空格 · 菜单 ↩/长按顶底 · 音± 切页 · TV 退出")
             .font(.system(size: 10, weight: .medium, design: .rounded))
             .foregroundStyle(OverlayTheme.textSecondary)
             .lineLimit(1)

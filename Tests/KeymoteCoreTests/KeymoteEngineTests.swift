@@ -343,13 +343,13 @@ struct KeymoteEngineTests {
         #expect(unlockOut.hud.source == .base)
     }
 
-    @Test("临时层栈（&osl / Leader）延迟弹出 which-key 且按未绑定键自动取消")
-    func transientLeaderStackWhichKeyAndUnboundDismiss() {
+    @Test("临时层栈（&osl / Leader）延迟弹出前缀提示且按未绑定键自动取消")
+    func transientLeaderStackPrefixHintAndUnboundDismiss() {
         let l1 = LayerID("leader_root")
         let l2 = LayerID("leader_sub")
 
         let keymap = Keymap(
-            timing: TimingConfig(transientTimeoutMs: 1200, whichKeyDelayMs: 180),
+            timing: TimingConfig(transientTimeoutMs: 1200, prefixHintDelayMs: 180),
             baseLayerID: .base,
             layers: [
                 .base: Layer(
@@ -374,23 +374,24 @@ struct KeymoteEngineTests {
 
         let push1 = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(100))))
         #expect(push1.hud.activeLayerID == l1)
-        #expect(!push1.hud.showWhichKeyCard)
-        #expect(push1.effects.contains(.scheduleTimer(.whichKey, fireAtNs: ms(280))))
+        #expect(!push1.hud.showOverview)
+        #expect(push1.effects.contains(.scheduleTimer(.prefixHint, fireAtNs: ms(280))))
 
-        let showCard = engine.handle(.timerFired(.whichKey, atNs: ms(280)))
-        #expect(showCard.hud.showWhichKeyCard)
+        let showHint = engine.handle(.timerFired(.prefixHint, atNs: ms(280)))
+        #expect(showHint.hud.showOverview)
+        #expect(!showHint.hud.isOverviewInteractive)
 
         _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(300))))
         let push2 = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(320))))
         #expect(push2.hud.activeLayerID == l2)
         #expect(push2.hud.source == .transient(depth: 2))
-        #expect(push2.hud.showWhichKeyCard)
+        #expect(push2.hud.showOverview)
 
         _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(340))))
         let dismiss = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(360))))
         #expect(dismiss.hud.activeLayerID == .base)
-        #expect(!dismiss.hud.showWhichKeyCard)
-        #expect(dismiss.effects.contains(.cancelTimer(.whichKey)))
+        #expect(!dismiss.hud.showOverview)
+        #expect(dismiss.effects.contains(.cancelTimer(.prefixHint)))
         #expect(dismiss.effects.contains(.cancelTimer(.transientTimeout)))
     }
 
@@ -507,71 +508,106 @@ struct KeymoteEngineTests {
         #expect(revToLayer2.hud.activeLayerID == .layer2)
     }
 
-    @Test("电源键长按开关（toggle）键位卡，松手常驻并支持在键位卡界面切层")
-    func powerHoldTogglesWhichKeyCardAndAllowsLayerCycling() {
+    @Test("总览全量接管：支持十字盘/音±浏览层与工具、↑↓跳组、OK 切层或启动工具、返回/电源关闭不漏键")
+    func powerHoldOverviewFullTakeoverBrowsesLayersAndTools() {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
-        #expect(!engine.hudSnapshot.showWhichKeyCard)
+        #expect(!engine.hudSnapshot.showOverview)
+        #expect(engine.hudSnapshot.availableTools.map(\.id) == [.gridPointer, .virtualKeyboard])
 
-        // 1. Long press Power -> toggles card ON without switching layer
+        // 1. Long press Power -> enters interactive Overview takeover on active layer (.base)
         let downOut = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(100))))
         #expect(downOut.effects == [.scheduleTimer(.hold, fireAtNs: ms(360))])
-        #expect(!downOut.hud.showWhichKeyCard)
+        #expect(!downOut.hud.showOverview)
 
         let holdOn = engine.handle(.timerFired(.hold, atNs: ms(360)))
         #expect(holdOn.effects.isEmpty)
-        #expect(holdOn.hud.showWhichKeyCard)
+        #expect(holdOn.hud.showOverview)
+        #expect(holdOn.hud.isOverviewInteractive)
+        #expect(holdOn.hud.overviewTarget == .layer(.base))
         #expect(holdOn.hud.activeLayerID == .base)
+        #expect(holdOn.hud.keySummaries[.power]?.holdLabel == "总览")
+        #expect(holdOn.hud.keySummaries[.tv]?.tapLabel == "虚拟键盘")
 
-        let powerSummary = holdOn.hud.keySummaries[.power]
-        #expect(powerSummary?.tapLabel == "下一层")
-        #expect(powerSummary?.doubleTapLabel == "上一层")
-        #expect(powerSummary?.holdLabel == "键位卡")
-        #expect(powerSummary?.holdMode == .trigger)
-
-        let voiceSummary = holdOn.hud.keySummaries[.voice]
-        #expect(voiceSummary?.tapLabel == "左⌃左⇧左⌘")
-        #expect(voiceSummary?.doubleTapLabel == nil)
-        #expect(voiceSummary?.holdLabel == "右⌃右⇧右⌘")
-        #expect(voiceSummary?.holdMode == .continuous)
-
-        // 2. Releasing Power keeps the keymap card visible
+        // Release Power -> swallowed, Overview stays open
         let upOn = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(500))))
         #expect(upOn.effects.isEmpty)
-        #expect(upOn.hud.showWhichKeyCard)
-        #expect(upOn.hud.activeLayerID == .base)
+        #expect(upOn.hud.showOverview)
 
-        // 3. Single tap Power while card is open -> switches to Layer 2 and keeps card open
-        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(700))))
-        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(740))))
-        let toLayer2 = engine.handle(.timerFired(.doubleTap, atNs: ms(970)))
-        #expect(toLayer2.hud.activeLayerID == .layer2)
-        #expect(toLayer2.hud.showWhichKeyCard)
+        // 2. Non-navigation keys (e.g. Menu / Home / Voice) are intercepted with zero OS effects
+        let strayMenu = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(600))))
+        #expect(strayMenu.effects.isEmpty)
+        #expect(strayMenu.hud.pressedKey == .menu)
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(640))))
 
-        // 4. Double tap Power while card is open -> switches back to Base and keeps card open
-        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1100))))
-        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1140))))
-        let backToBase = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1240))))
-        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1280))))
-        #expect(backToBase.hud.activeLayerID == .base)
-        #expect(backToBase.hud.showWhichKeyCard)
+        // 3. Right / Vol- cycles through layers -> tools (Base -> Layer 2 -> Layer 3 -> GridPointer -> VirtualKeyboard)
+        let toLayer2 = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(700))))
+        #expect(toLayer2.effects.isEmpty)
+        #expect(toLayer2.hud.overviewTarget == .layer(.layer2))
+        #expect(toLayer2.hud.activeLayerID == .base) // Previewing does not alter underlying layer until OK
+        _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(730))))
 
-        // 5. Long press Power again -> toggles card OFF
+        let toLayer3 = engine.handle(.keyEdge(.init(key: .volDown, kind: .down, timestampNs: ms(800))))
+        #expect(toLayer3.hud.overviewTarget == .layer(.layer3))
+        _ = engine.handle(.keyEdge(.init(key: .volDown, kind: .up, timestampNs: ms(830))))
+
+        let toGrid = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(900))))
+        #expect(toGrid.hud.overviewTarget == .tool(.gridPointer))
+        #expect(toGrid.hud.keySummaries[.ok]?.tapLabel == "点击中心")
+        #expect(toGrid.hud.keySummaries[.ok]?.holdLabel == "退出工具")
+        _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(930))))
+
+        let toVK = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(1000))))
+        #expect(toVK.hud.overviewTarget == .tool(.virtualKeyboard))
+        #expect(toVK.hud.keySummaries[.tv]?.tapLabel == "退出键盘")
+        #expect(toVK.hud.keySummaries[.back]?.tapLabel == "退格 ⌫")
+        _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(1030))))
+
+        // 4. Up/Down jumps from Tool group back to active layer, and back to Tool group
+        let jumpBackToLayer = engine.handle(.keyEdge(.init(key: .up, kind: .down, timestampNs: ms(1100))))
+        #expect(jumpBackToLayer.hud.overviewTarget == .layer(.base))
+        _ = engine.handle(.keyEdge(.init(key: .up, kind: .up, timestampNs: ms(1130))))
+
+        let jumpToTools = engine.handle(.keyEdge(.init(key: .down, kind: .down, timestampNs: ms(1200))))
+        #expect(jumpToTools.hud.overviewTarget == .tool(.gridPointer))
+        _ = engine.handle(.keyEdge(.init(key: .down, kind: .up, timestampNs: ms(1230))))
+
+        // 5. Back dismisses Overview without changing active layer, and swallows Back release
+        let backClose = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(1300))))
+        #expect(backClose.effects.isEmpty)
+        #expect(!backClose.hud.showOverview)
+        #expect(backClose.hud.activeLayerID == .base)
+        let backUp = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(1340))))
+        #expect(backUp.effects.isEmpty)
+
+        // 6. Reopen Overview -> browse to Layer 2 -> press OK -> switches to Layer 2 & closes Overview
         _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1500))))
-        let holdOff = engine.handle(.timerFired(.hold, atNs: ms(1760)))
-        #expect(!holdOff.hud.showWhichKeyCard)
-        let upOff = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1900))))
-        #expect(!upOff.hud.showWhichKeyCard)
-        #expect(upOff.hud.activeLayerID == .base)
+        _ = engine.handle(.timerFired(.hold, atNs: ms(1760)))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1800))))
+        _ = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(1850))))
+        _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(1880))))
+        let confirmLayer = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(1920))))
+        #expect(confirmLayer.effects.isEmpty)
+        #expect(!confirmLayer.hud.showOverview)
+        #expect(confirmLayer.hud.activeLayerID == .layer2)
+        #expect(confirmLayer.hud.source == .locked)
+        #expect(confirmLayer.hud.source.badgeText == "手动")
+        let okLayerUp = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(1960))))
+        #expect(okLayerUp.effects.isEmpty)
 
-        // 6. Opening a Tool or disconnecting also clears pinned card cleanly
+        // 7. Reopen Overview -> jump to Tools -> navigate to VirtualKeyboard -> press OK -> launches VirtualKeyboard directly
         _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(2100))))
-        let reopen = engine.handle(.timerFired(.hold, atNs: ms(2360)))
-        #expect(reopen.hud.showWhichKeyCard)
-        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(2450))))
-
-        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(2600))))
-        let openTool = engine.handle(.timerFired(.hold, atNs: ms(2840)))
-        #expect(openTool.hud.activeToolID == .gridPointer)
-        #expect(!openTool.hud.showWhichKeyCard)
+        _ = engine.handle(.timerFired(.hold, atNs: ms(2360)))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(2400))))
+        _ = engine.handle(.keyEdge(.init(key: .down, kind: .down, timestampNs: ms(2450))))
+        _ = engine.handle(.keyEdge(.init(key: .down, kind: .up, timestampNs: ms(2480))))
+        _ = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(2520))))
+        _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(2550))))
+        let launchTool = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(2600))))
+        #expect(launchTool.effects == [.openTool(.virtualKeyboard)])
+        #expect(!launchTool.hud.showOverview)
+        #expect(launchTool.hud.activeToolID == .virtualKeyboard)
+        // Releasing OK must NOT leak into the newly opened VirtualKeyboard tool
+        let okToolUp = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(2640))))
+        #expect(okToolUp.effects.isEmpty)
     }
 }

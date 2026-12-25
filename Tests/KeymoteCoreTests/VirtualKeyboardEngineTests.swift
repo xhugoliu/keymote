@@ -6,36 +6,36 @@ import Testing
 struct VirtualKeyboardEngineTests {
     private func ms(_ value: UInt64) -> UInt64 { value * 1_000_000 }
 
-    @Test("默认 4 套 10×4 正交层完整无缺，复刻 p31n 修饰键序、双拼分号 `;` 与九宫格数字")
-    func defaultP31nAlignedFourLayerLayoutAndNumpad() throws {
+    @Test("默认 4 页 10×4 正交布局完整无缺，复刻 p31n 修饰键序、双拼分号 `;` 与九宫格数字")
+    func defaultP31nAlignedFourPageLayoutAndNumpad() throws {
         let config = VirtualKeyboardConfig.rc003Default()
-        #expect(config.layers.count == 4)
-        #expect(config.layers.map(\.name) == ["字母", "数符", "导航", "功能"])
-        for layer in config.layers {
-            #expect(layer.rows == 4)
-            #expect(layer.cols == 10)
-            #expect(layer.cells.count == 40)
+        #expect(config.pages.count == 4)
+        #expect(config.pages.map(\.name) == ["字母", "数符", "导航", "功能"])
+        for page in config.pages {
+            #expect(page.rows == 4)
+            #expect(page.cols == 10)
+            #expect(page.cells.count == 40)
             // Bottom row: p31n outer-to-inner mirror + fn / 清饰 in center
-            #expect(layer.cell(row: 3, col: 0)?.kind == .modifier(.leftOption))
-            #expect(layer.cell(row: 3, col: 1)?.kind == .modifier(.leftCommand))
-            #expect(layer.cell(row: 3, col: 2)?.kind == .modifier(.leftShift))
-            #expect(layer.cell(row: 3, col: 3)?.kind == .modifier(.leftControl))
-            #expect(layer.cell(row: 3, col: 4)?.kind == .modifier(.fn))
-            #expect(layer.cell(row: 3, col: 5)?.kind == .clearModifiers)
-            #expect(layer.cell(row: 3, col: 6)?.kind == .modifier(.rightControl))
-            #expect(layer.cell(row: 3, col: 7)?.kind == .modifier(.rightShift))
-            #expect(layer.cell(row: 3, col: 8)?.kind == .modifier(.rightCommand))
-            #expect(layer.cell(row: 3, col: 9)?.kind == .modifier(.rightOption))
+            #expect(page.cell(row: 3, col: 0)?.kind == .modifier(.leftOption))
+            #expect(page.cell(row: 3, col: 1)?.kind == .modifier(.leftCommand))
+            #expect(page.cell(row: 3, col: 2)?.kind == .modifier(.leftShift))
+            #expect(page.cell(row: 3, col: 3)?.kind == .modifier(.leftControl))
+            #expect(page.cell(row: 3, col: 4)?.kind == .modifier(.fn))
+            #expect(page.cell(row: 3, col: 5)?.kind == .clearModifiers)
+            #expect(page.cell(row: 3, col: 6)?.kind == .modifier(.rightControl))
+            #expect(page.cell(row: 3, col: 7)?.kind == .modifier(.rightShift))
+            #expect(page.cell(row: 3, col: 8)?.kind == .modifier(.rightCommand))
+            #expect(page.cell(row: 3, col: 9)?.kind == .modifier(.rightOption))
         }
 
-        // Layer 0 (字母): Row 1 Col 9 must be `;` (shifted `:`) for Microsoft Shuangpin
-        let semi = config.layers[0].cell(row: 1, col: 9)
+        // Page 0 (字母): Row 1 Col 9 must be `;` (shifted `:`) for Microsoft Shuangpin
+        let semi = config.pages[0].cell(row: 1, col: 9)
         #expect(semi?.label == ";")
         #expect(semi?.shiftedLabel == ":")
         #expect(semi?.kind == .key(.semicolon))
 
-        // Layer 1 (数符): Right 5×3 matches p31n fn3_layer numpad (+ 7 8 9 * / - 4 5 6 / / 0 1 2 3 .)
-        let numSym = config.layers[1]
+        // Page 1 (数符): Right 5×3 matches p31n fn3_layer numpad (+ 7 8 9 * / - 4 5 6 / / 0 1 2 3 .)
+        let numSym = config.pages[1]
         #expect(numSym.cell(row: 0, col: 6)?.kind == .key(.digit7))
         #expect(numSym.cell(row: 0, col: 7)?.kind == .key(.digit8))
         #expect(numSym.cell(row: 0, col: 8)?.kind == .key(.digit9))
@@ -177,8 +177,8 @@ struct VirtualKeyboardEngineTests {
         #expect(engine.modifierStates.isEmpty)
     }
 
-    @Test("切层保留修饰键、符号直出 Shift 去重、导航层音量按住连发与调度中心")
-    func layerSwitchShiftDedupAndNavMediaRepeat() {
+    @Test("切页保留修饰键、符号直出 Shift 去重、导航页音量按住连发与调度中心")
+    func pageSwitchShiftDedupAndNavMediaRepeat() {
         var engine = VirtualKeyboardEngine()
 
         // Navigate to Row 3 Col 7 (右⇧) and arm sticky
@@ -194,10 +194,10 @@ struct VirtualKeyboardEngineTests {
         _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(530))))
         #expect(engine.modifierStates[.rightShift] == .sticky)
 
-        // Vol- switches to Layer 1 (数符), keeping 右⇧ active
+        // Vol- switches to Page 1 (数符), keeping 右⇧ active
         let toNumSym = engine.handle(.keyEdge(.init(key: .volDown, kind: .down, timestampNs: ms(600))))
-        #expect(engine.layerIndex == 1)
-        #expect(toNumSym.snapshot.layerName == "数符")
+        #expect(engine.pageIndex == 1)
+        #expect(toNumSym.snapshot.pageName == "数符")
         #expect(engine.modifierStates[.rightShift] == .sticky)
         _ = engine.handle(.keyEdge(.init(key: .volDown, kind: .up, timestampNs: ms(630))))
 
@@ -217,10 +217,10 @@ struct VirtualKeyboardEngineTests {
         #expect(engine.modifierStates.isEmpty)
         _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(1130))))
 
-        // Vol- switches to Layer 2 (导航); cursor is already at Row 0 Col 9 (`音+` = volumeUp)
+        // Vol- switches to Page 2 (导航); cursor is already at Row 0 Col 9 (`音+` = volumeUp)
         let toNav = engine.handle(.keyEdge(.init(key: .volDown, kind: .down, timestampNs: ms(1200))))
-        #expect(engine.layerIndex == 2)
-        #expect(toNav.snapshot.layerName == "导航")
+        #expect(engine.pageIndex == 2)
+        #expect(toNav.snapshot.pageName == "导航")
         _ = engine.handle(.keyEdge(.init(key: .volDown, kind: .up, timestampNs: ms(1230))))
 
         let volDown = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(1300))))

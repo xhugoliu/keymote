@@ -5,9 +5,9 @@ import KeymoteMac
 import SwiftUI
 
 /// Manages two non-activating, click-through overlay panels:
-/// 1. `pillPanel`: minimal bottom-center status badge during active layer/continuous feedback.
-/// 2. `overlayPanel`: Clickey-style full-screen translucent keymap overlay (shown on Power long-press toggle,
-///    peek, or transient prefix `which-key`), covering the display containing the mouse cursor.
+/// 1. `pillPanel`: minimal bottom-center status badge during layer switch flash, transient prefix, or continuous feedback.
+/// 2. `overlayPanel`: Clickey-style full-screen translucent Overview (`总览`, toggled by Power long-press
+///    or shown as transient prefix hint), covering the display containing the mouse cursor.
 @MainActor
 final class HUDWindowController {
     private let pillPanel: NSPanel
@@ -24,7 +24,7 @@ final class HUDWindowController {
             level: .statusBar
         )
         self.overlayPanel = Self.makeNonActivatingPanel(
-            rootView: KeymapFullScreenOverlayView(viewModel: viewModel),
+            rootView: OverviewOverlayView(viewModel: viewModel),
             level: .screenSaver
         )
 
@@ -88,7 +88,7 @@ final class HUDWindowController {
 
         let screen = activeMouseScreen()
 
-        if snapshot.hud.showWhichKeyCard {
+        if snapshot.hud.showOverview {
             pillPanel.orderOut(nil)
             if let frame = screen?.frame {
                 overlayPanel.setFrame(frame, display: true)
@@ -99,10 +99,10 @@ final class HUDWindowController {
 
         overlayPanel.orderOut(nil)
 
+        let isTransient: Bool = if case .transient = snapshot.hud.source { true } else { false }
         let showPill = layerFlashActive ||
-            snapshot.hud.source != .base ||
-            snapshot.hud.activeContinuousLabel != nil ||
-            snapshot.hud.pressedKey != nil
+            isTransient ||
+            snapshot.hud.activeContinuousLabel != nil
 
         guard showPill else {
             pillPanel.orderOut(nil)
@@ -110,7 +110,7 @@ final class HUDWindowController {
         }
 
         if let visibleFrame = screen?.visibleFrame {
-            let size = NSSize(width: 260, height: 46)
+            let size = NSSize(width: 280, height: 46)
             let x = visibleFrame.midX - size.width / 2
             let y = visibleFrame.minY + 26
             pillPanel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
@@ -141,20 +141,27 @@ private struct LayerPillRootView: View {
             Text(hud.activeLayerName)
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white)
+                .lineLimit(1)
+                .fixedSize()
 
             Text(hud.source.badgeText)
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.72))
-                .padding(.horizontal, 5)
+                .font(.system(size: 10, weight: .medium, design: .rounded))
+                .foregroundStyle(.white.opacity(0.76))
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 6)
                 .padding(.vertical, 2)
-                .background(Capsule().fill(Color.white.opacity(0.12)))
+                .background(Capsule().fill(Color.white.opacity(0.14)))
 
             if let activity = hud.activeContinuousLabel {
                 Text(activity)
                     .font(.system(size: 11, weight: .medium, design: .rounded))
                     .foregroundStyle(accent)
+                    .lineLimit(1)
+                    .fixedSize()
             }
         }
+        .fixedSize()
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
         .background(
@@ -166,6 +173,6 @@ private struct LayerPillRootView: View {
                 )
         )
         .shadow(color: .black.opacity(0.32), radius: 8, y: 3)
-        .padding(4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

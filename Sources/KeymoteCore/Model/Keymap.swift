@@ -7,7 +7,7 @@ public struct TimingConfig: Codable, Equatable, Hashable, Sendable {
     public var repeatDelayMs: Int
     public var repeatIntervalMs: Int
     public var transientTimeoutMs: Int
-    public var whichKeyDelayMs: Int
+    public var prefixHintDelayMs: Int
 
     public init(
         holdMs: Int = 240,
@@ -15,14 +15,14 @@ public struct TimingConfig: Codable, Equatable, Hashable, Sendable {
         repeatDelayMs: Int = 220,
         repeatIntervalMs: Int = 65,
         transientTimeoutMs: Int = 1500,
-        whichKeyDelayMs: Int = 180
+        prefixHintDelayMs: Int = 180
     ) {
         self.holdMs = holdMs
         self.doubleTapWindowMs = doubleTapWindowMs
         self.repeatDelayMs = repeatDelayMs
         self.repeatIntervalMs = repeatIntervalMs
         self.transientTimeoutMs = transientTimeoutMs
-        self.whichKeyDelayMs = whichKeyDelayMs
+        self.prefixHintDelayMs = prefixHintDelayMs
     }
 }
 

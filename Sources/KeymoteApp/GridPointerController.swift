@@ -311,7 +311,7 @@ private struct GridPointerOverlayView: View {
                 let cellH = rh / CGFloat(rows)
 
                 // Subtle highlight inside the active region when zoomed past root
-                if step.layerIndex > 0 {
+                if step.levelIndex > 0 {
                     context.fill(Path(regionRect), with: .color(Color.white.opacity(0.04)))
                 }
 
@@ -477,8 +477,8 @@ private struct GridPointerOverlayView: View {
     }
 
     private var bottomLegend: some View {
-        let stepNum = (viewModel.displayStep?.layerIndex ?? 0) + 1
-        let totalSteps = viewModel.displayStep?.totalLayers ?? 6
+        let stepNum = (viewModel.displayStep?.levelIndex ?? 0) + 1
+        let totalSteps = viewModel.displayStep?.totalLevels ?? 6
         let actionText = viewModel.clickAction.displayLabel(dragStartPicked: viewModel.dragStartPoint != nil)
 
         return HStack(spacing: 12) {
@@ -489,7 +489,7 @@ private struct GridPointerOverlayView: View {
             Text("·")
                 .foregroundStyle(OverlayTheme.textMuted)
 
-            Text("第 \(stepNum)/\(totalSteps) 层")
+            Text("第 \(stepNum)/\(totalSteps) 级")
                 .font(.system(size: 11, weight: .medium, design: .monospaced))
                 .foregroundStyle(OverlayTheme.textPrimary)
 

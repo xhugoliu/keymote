@@ -12,7 +12,7 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
    - [docs/hardware-dossier.md](docs/hardware-dossier.md) — `RC003` SoC (`OM6623`/`OM662x`), 13-key Usage Page `0x07` map, 86-byte HID descriptor, 9 GATT services, ATVV limits, charge-only USB-C.
    - [2026-12-21-hid-matrix-report.md](docs/experiments/2026-12-21-hid-matrix-report.md) — Redacted probe report (`13/13` single-key pass, `0/22` 2KRO = strict `1KRO`, Report IDs `6/7/8` = 0 hits).
 2. **Active Design Baseline**:
-   - [docs/v1-architecture-spec.md](docs/v1-architecture-spec.md) — Converged SwiftPM module boundaries, independent-layer model, `KeyBehavior` gestures, `Tool` sessions (`GridPointer` & `VirtualKeyboard`), `KeyChord` left/right modifiers, and v1 `DefaultKeymap`.
+   - [docs/v1-architecture-spec.md](docs/v1-architecture-spec.md) — Converged SwiftPM module boundaries, strict terminology (`Layer` / `Action` / `Tool` / `Overview`, Grid `Level`, OSK `Page`), `KeyBehavior` gestures, `Tool` sessions (`GridPointer` & `VirtualKeyboard`), `KeyChord` left/right modifiers, and v1 `DefaultKeymap`.
    - [docs/architecture-and-ideas.md](docs/architecture-and-ideas.md) — Path A decision, usage profiles, 1KRO state machine, input division, Phase 1–3 plan.
 3. **Inspiration / Archive ONLY (DO NOT auto-implement as requirements)**:
    - [docs/brainstorm-ideas.md](docs/brainstorm-ideas.md) — Uncommitted idea vault (opt-in only).
@@ -25,7 +25,7 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
    - **Strict `1KRO`**: Firmware never reports concurrent keys (`0/22` pairs; only `Home + Menu` triggers BLE pairing). Never design around physical `&combo`, `&mo`, `&lt`, or `&mt` holds — use modal layers (`&to`), `&osl`/Leader prefixes, single-key tap/double-tap/hold/repeat, app-aware auto-layers, and non-activating HUDs.
    - **Charge-only USB-C**: BLE only, zero USB/serial enumeration. Never blind-write Xiaomi service `8A7A0001-...` or OTA `0xFE59`; ATVV is HTT-only with ~60s cap.
 3. **macOS HID suppression**: Cannot seize keyboard HID on macOS 27+. Suppress native keys via `hidutil UserKeyMapping` scoped to `RC003` (`VID=0x2717`, `PID=0x32B8`) with **automatic restore on exit** (see [HIDMonitor.swift](Tools/HIDProbe/Sources/HIDMonitor.swift)); requires Input Monitoring.
-4. **Input division**: Third-party voice hotkey trigger is primary (including left/right pure-modifier chords); built-in pure-Swift Grid Pointer Tool (`ToolID.gridPointer`) is live and **decoupled from external Clickey**; built-in non-activating D-Pad Virtual Keyboard (`ToolID.virtualKeyboard`, 4-layer 10×4 orthographic layout with stackable left/right sticky/locked modifiers & top-row digit numpad) is live on default layer `TV`.
+4. **Input division**: Third-party voice hotkey trigger is primary (including left/right pure-modifier chords); built-in pure-Swift Grid Pointer Tool (`ToolID.gridPointer`, 6-level quadtree) is live and **decoupled from external Clickey**; built-in non-activating D-Pad Virtual Keyboard (`ToolID.virtualKeyboard`, 4-page 10×4 orthographic layout with stackable left/right sticky/locked modifiers & top-row digit numpad) is live on default layer `TV`; full-takeover `Overview` (`总览`) browses and activates all layers and tools.
 5. **Privacy**: Never commit personal MAC addresses (`C0:5D:39:XX:XX:XX`), unique serials, or hardcoded home paths; export redacted reports only.
 
 ## Task-to-Doc Routing
@@ -50,8 +50,8 @@ Sources/
 │                                # FrontmostAppMonitor, CGEventKeySynthesizer, ContinuousMotionDriver
 │                                # (120Hz pointer + CGScrollPhase scroll), InputSourceManager (Carbon TIS),
 │                                # ActionExecutor (ToolRouter), KeymoteRuntime
-└── KeymoteApp/                  # Menu bar app (LSUIElement), Clickey-style full-screen keymap overlay
-                                 # (KeymapOverlayView + HUDWindowController), ToolCoordinator,
+└── KeymoteApp/                  # Menu bar app (LSUIElement), full-takeover Overview overlay
+                                 # (OverviewOverlayView + HUDWindowController), ToolCoordinator,
                                  # GridPointerController, VirtualKeyboardController
 Tests/KeymoteCoreTests/          # 31 Swift Testing unit tests across 5 suites (CLT-only safe, no XCTest)
 scripts/

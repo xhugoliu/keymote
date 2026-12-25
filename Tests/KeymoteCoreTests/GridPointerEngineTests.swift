@@ -5,7 +5,7 @@ import Testing
 struct GridPointerEngineTests {
     private let screen = GridRegion(x: 0, y: 0, width: 1600, height: 1000)
 
-    @Test("默认 6 层四叉树（3+2+1 组合预览）：8×8 → 4×4 → 2×2 | 4×4 → 2×2 | 2×2 至 1/4096 自动点击")
+    @Test("默认 6 级四叉树（3+2+1 组合预览）：8×8 → 4×4 → 2×2 | 4×4 → 2×2 | 2×2 至 1/4096 自动点击")
     func sixLevelQuadtreeWithThreeTwoOnePreviewGroups() {
         var engine = GridPointerEngine(initialRegion: screen)
 
@@ -68,7 +68,7 @@ struct GridPointerEngineTests {
         #expect(engine.isDone)
     }
 
-    @Test("任意层按 OK 直接点击当前选框中心；Back 逐步撤销，顶层退出")
+    @Test("任意级按 OK 直接点击当前选框中心；Back 逐步撤销，顶层退出")
     func directClickAndUndoStack() {
         var engine = GridPointerEngine(initialRegion: screen)
 
@@ -156,11 +156,11 @@ struct GridPointerEngineTests {
         #expect(engine.isDone)
     }
 
-    @Test("兼容 Clickey 两步 combo 层模式（先选列再选行）")
-    func comboLayerModeWorks() {
+    @Test("兼容 Clickey 两步 combo 级模式（先选列再选行）")
+    func comboLevelModeWorks() {
         let cols = GridStageSpec(rows: 1, cols: 4, keys: [.left, .up, .down, .right], labels: ["L", "U", "D", "R"])
         let rows = GridStageSpec(rows: 4, cols: 1, keys: [.up, .left, .right, .down], labels: ["U", "L", "R", "D"])
-        let config = GridPointerConfig(layers: [.combo(stage0: cols, stage1: rows)])
+        let config = GridPointerConfig(levels: [.combo(stage0: cols, stage1: rows)])
 
         var engine = GridPointerEngine(config: config, initialRegion: screen)
         #expect(engine.currentDisplayStep?.rows == 4)

@@ -19,10 +19,11 @@ enum OverlayTheme {
     static let leaderLineEmpty = Color.white.opacity(0.12)
 }
 
-/// Full-screen non-activating keymap overlay:
+/// Full-screen non-activating Overview (`总览`) overlay:
 /// Clickey-style translucent dark backdrop + SayAll-inspired centered RC003 silhouette
-/// with 13 expanded 3-gesture cards (单击 / 双击 / 按住) linked by Bézier leader lines.
-struct KeymapFullScreenOverlayView: View {
+/// with 13 expanded 3-gesture cards (单击 / 双击 / 按住) linked by Bézier leader lines,
+/// covering both regular Layers (`层`) and built-in Tools (`工具`).
+struct OverviewOverlayView: View {
     @ObservedObject var viewModel: AppViewModel
 
     // Logical design canvas (uniformly scaled to any display resolution)
@@ -37,7 +38,7 @@ struct KeymapFullScreenOverlayView: View {
 
     var body: some View {
         let hud = viewModel.snapshot.hud
-        let accent = Color(hex: hud.activeLayerAccentHex) ?? .green
+        let accent = Color(hex: hud.overviewAccentHex ?? hud.activeLayerAccentHex) ?? .green
 
         ZStack {
             // 1. Clickey-style full-screen translucent dark mask + subtle center vignette
@@ -55,14 +56,14 @@ struct KeymapFullScreenOverlayView: View {
             // 2. Responsive scaled stage
             GeometryReader { geo in
                 let padX: CGFloat = 40
-                let padY: CGFloat = 28
-                let headerHeight: CGFloat = 58
+                let padY: CGFloat = 24
+                let headerHeight: CGFloat = hud.overviewSubtitle != nil ? 78 : 56
                 let footerHeight: CGFloat = 34
                 let availW = max(320, geo.size.width - padX * 2)
                 let availH = max(240, geo.size.height - padY * 2 - headerHeight - footerHeight)
                 let scale = min(availW / Self.canvasWidth, availH / Self.canvasHeight, 1.08)
 
-                VStack(spacing: 12) {
+                VStack(spacing: 10) {
                     topBar(hud: hud, accent: accent)
                         .frame(height: headerHeight)
 
@@ -83,89 +84,162 @@ struct KeymapFullScreenOverlayView: View {
                 .padding(.vertical, padY)
             }
         }
-        .animation(.easeOut(duration: 0.10), value: hud.activeLayerID)
+        .animation(.easeOut(duration: 0.10), value: hud.overviewTarget)
         .animation(.easeOut(duration: 0.08), value: hud.pressedKey)
     }
 
     // MARK: - Top & Footer Chrome (Clickey pill styling)
 
     private func topBar(hud: HUDSnapshot, accent: Color) -> some View {
-        HStack(spacing: 14) {
-            // App identity + active layer badge
-            HStack(spacing: 8) {
-                Image(systemName: "av.remote.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(accent)
-                Text("Keymote")
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
-                    .foregroundStyle(OverlayTheme.textPrimary)
-                Text("RC003")
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(OverlayTheme.textSecondary)
+        let activeLayerColor = Color(hex: hud.activeLayerAccentHex) ?? .green
+        let statusPillText: String = {
+            switch hud.overviewTarget {
+            case .tool:
+                return "工具 · 全量接管"
+            case .layer(let targetID):
+                if targetID == hud.activeLayerID {
+                    return hud.source.badgeText
+                }
+                return "预览 · OK 切入"
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(Color.black.opacity(0.45))
-                    .overlay(Capsule().strokeBorder(OverlayTheme.hairline, lineWidth: 1))
-            )
+        }()
 
-            // Layer tabs
-            HStack(spacing: 6) {
-                ForEach(hud.availableLayers) { layer in
-                    let isActive = layer.id == hud.activeLayerID
-                    HStack(spacing: 6) {
-                        if isActive {
-                            Circle()
-                                .fill(accent)
-                                .frame(width: 7, height: 7)
+        return VStack(spacing: 6) {
+            HStack(spacing: 12) {
+                // App identity
+                HStack(spacing: 8) {
+                    Image(systemName: "av.remote.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(accent)
+                    Text("总览")
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundStyle(OverlayTheme.textPrimary)
+                    Text("RC003")
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .foregroundStyle(OverlayTheme.textSecondary)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(Color.black.opacity(0.45))
+                        .overlay(Capsule().strokeBorder(OverlayTheme.hairline, lineWidth: 1))
+                )
+
+                // Unified Layer Tabs + Tool Tabs
+                HStack(spacing: 5) {
+                    ForEach(hud.availableLayers) { layer in
+                        let isSelected = hud.overviewTarget == .layer(layer.id)
+                        let isActiveUnderlying = layer.id == hud.activeLayerID
+                        let tabAccent = Color(hex: layer.accentHex) ?? accent
+
+                        HStack(spacing: 6) {
+                            if isSelected || isActiveUnderlying {
+                                Circle()
+                                    .fill(isSelected ? tabAccent : activeLayerColor.opacity(0.75))
+                                    .frame(width: isSelected ? 7 : 5, height: isSelected ? 7 : 5)
+                            }
+                            Text(layer.name)
+                                .font(.system(size: 13, weight: isSelected ? .semibold : .medium, design: .rounded))
+                                .foregroundStyle(isSelected ? Color.white : OverlayTheme.textSecondary)
                         }
-                        Text(layer.name)
-                            .font(.system(size: 13, weight: isActive ? .semibold : .medium, design: .rounded))
-                            .foregroundStyle(isActive ? Color.white : OverlayTheme.textSecondary)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(isSelected ? tabAccent.opacity(0.24) : Color.clear)
+                                .overlay(
+                                    Capsule(style: .continuous)
+                                        .strokeBorder(isSelected ? tabAccent.opacity(0.78) : Color.clear, lineWidth: 1)
+                                )
+                        )
                     }
-                    .padding(.horizontal, 12)
+
+                    if !hud.availableTools.isEmpty {
+                        Rectangle()
+                            .fill(OverlayTheme.hairline)
+                            .frame(width: 1, height: 18)
+                            .padding(.horizontal, 4)
+
+                        ForEach(hud.availableTools) { tool in
+                            let isSelected = hud.overviewTarget == .tool(tool.id)
+                            let toolAccent = Color(hex: tool.accentHex) ?? accent
+
+                            HStack(spacing: 5) {
+                                Image(systemName: tool.symbolName)
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(isSelected ? toolAccent : OverlayTheme.textSecondary)
+                                Text(tool.name)
+                                    .font(.system(size: 13, weight: isSelected ? .semibold : .medium, design: .rounded))
+                                    .foregroundStyle(isSelected ? Color.white : OverlayTheme.textSecondary)
+                            }
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 6)
+                            .background(
+                                Capsule(style: .continuous)
+                                    .fill(isSelected ? toolAccent.opacity(0.24) : Color.clear)
+                                    .overlay(
+                                        Capsule(style: .continuous)
+                                            .strokeBorder(isSelected ? toolAccent.opacity(0.78) : Color.clear, lineWidth: 1)
+                                    )
+                            )
+                        }
+                    }
+                }
+                .padding(4)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(Color.black.opacity(0.45))
+                        .overlay(Capsule().strokeBorder(OverlayTheme.hairline, lineWidth: 1))
+                )
+
+                // Source / mode indicator pill
+                Text(statusPillText)
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .foregroundStyle(accent)
+                    .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .background(
                         Capsule(style: .continuous)
-                            .fill(isActive ? accent.opacity(0.24) : Color.clear)
-                            .overlay(
-                                Capsule(style: .continuous)
-                                    .strokeBorder(isActive ? accent.opacity(0.75) : Color.clear, lineWidth: 1)
-                            )
+                            .fill(accent.opacity(0.16))
+                            .overlay(Capsule().strokeBorder(accent.opacity(0.45), lineWidth: 1))
                     )
-                }
             }
-            .padding(4)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(Color.black.opacity(0.45))
-                    .overlay(Capsule().strokeBorder(OverlayTheme.hairline, lineWidth: 1))
-            )
+            .shadow(color: .black.opacity(0.45), radius: 10, y: 3)
 
-            // Source indicator pill
-            Text(hud.source.badgeText)
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                .foregroundStyle(accent)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(accent.opacity(0.16))
-                        .overlay(Capsule().strokeBorder(accent.opacity(0.45), lineWidth: 1))
-                )
+            if let subtitle = hud.overviewSubtitle {
+                Text(subtitle)
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .foregroundStyle(OverlayTheme.textSecondary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 3)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(Color.black.opacity(0.36))
+                            .overlay(Capsule().strokeBorder(OverlayTheme.hairlineMuted, lineWidth: 0.8))
+                    )
+            }
         }
-        .shadow(color: .black.opacity(0.45), radius: 10, y: 3)
     }
 
     private func footerBar(hud: HUDSnapshot) -> some View {
-        let hint: String = switch hud.source {
-        case .transient:
-            "按下目标键执行命令 · 按未绑定键或等待超时自动关闭"
-        default:
-            "单击电源下一层 · 双击电源上一层 · 再次长按电源关闭键位遮罩"
-        }
+        let hint: String = {
+            if hud.isOverviewInteractive {
+                switch hud.overviewTarget {
+                case .tool:
+                    return "←/→ 或 音± 切换 · ↑/↓ 跳回层 · OK 直接启动「\(hud.overviewTitle)」 · 返回/电源 关闭"
+                case .layer(let targetID):
+                    if targetID == hud.activeLayerID {
+                        return "←/→ 或 音± 切换 · ↑/↓ 跳至工具 · 返回/电源 关闭总览"
+                    }
+                    return "←/→ 或 音± 切换 · ↑/↓ 跳至工具 · OK 切至「\(hud.overviewTitle)」 · 返回/电源 关闭"
+                }
+            }
+            if case .transient = hud.source {
+                return "按下目标键执行命令 · 按未绑定键或等待超时自动关闭"
+            }
+            return "长按电源打开总览 · 可查阅并切入全部层与工具"
+        }()
 
         return Text(hint)
             .font(.system(size: 12, weight: .medium, design: .rounded))

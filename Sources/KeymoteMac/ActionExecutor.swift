@@ -38,7 +38,7 @@ public final class ActionExecutor: @unchecked Sendable {
                 motionDriver.startPointer(direction: dir, profile: profile)
             case .smoothScroll(let dir, let profile):
                 motionDriver.startScroll(direction: dir, profile: profile)
-            case .peekWhichKeyCard:
+            case .peekOverview:
                 break
             }
 
@@ -48,7 +48,7 @@ public final class ActionExecutor: @unchecked Sendable {
                 synthesizer.endHoldChord(chord)
             case .movePointer, .smoothScroll:
                 motionDriver.stop()
-            case .peekWhichKeyCard:
+            case .peekOverview:
                 break
             }
 
@@ -100,7 +100,7 @@ public final class ActionExecutor: @unchecked Sendable {
                 }
             }
 
-        case .setLayer, .toggleLayer, .cycleLayer, .clearLockedLayer, .pushTransient, .popTransient, .toggleWhichKeyCard, .resetAll, .openTool:
+        case .setLayer, .toggleLayer, .cycleLayer, .clearLockedLayer, .pushTransient, .popTransient, .toggleOverview, .resetAll, .openTool:
             break
         }
     }

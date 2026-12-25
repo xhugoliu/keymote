@@ -6,7 +6,7 @@ public struct KeymoteEngine: Sendable {
     private struct TransientFrame: Equatable, Sendable {
         let layerID: LayerID
         let deadlineNs: UInt64
-        var whichKeyVisible: Bool
+        var prefixHintVisible: Bool
     }
 
     private struct PendingDoubleTap: Equatable, Sendable {
@@ -25,6 +25,7 @@ public struct KeymoteEngine: Sendable {
     }
 
     public private(set) var keymap: Keymap
+    public let toolReferences: [HUDToolReference]
     public private(set) var frontmostBundleID: String?
     public private(set) var lockedLayerID: LayerID?
     public private(set) var activeToolID: ToolID?
@@ -32,10 +33,17 @@ public struct KeymoteEngine: Sendable {
     private var transientStack: [TransientFrame] = []
     private var pressState: PressState = .idle
     private var pendingDoubleTap: PendingDoubleTap?
-    private var whichKeyCardPinned: Bool = false
+    private var overviewTarget: OverviewTarget?
 
-    public init(keymap: Keymap) {
+    public init(
+        keymap: Keymap,
+        toolReferences: [HUDToolReference] = [
+            GridPointerConfig.rc003Default().keymapReference(),
+            VirtualKeyboardConfig.rc003Default().keymapReference(),
+        ]
+    ) {
         self.keymap = keymap
+        self.toolReferences = toolReferences
     }
 
     /// Current read-only HUD state projection.
@@ -64,7 +72,7 @@ public struct KeymoteEngine: Sendable {
 
         case .deviceDisconnected:
             cleanupActivePressAndPending(effects: &effects)
-            whichKeyCardPinned = false
+            overviewTarget = nil
             if let toolID = activeToolID {
                 activeToolID = nil
                 effects.append(.closeTool(toolID))
@@ -73,6 +81,7 @@ public struct KeymoteEngine: Sendable {
         case .reloadKeymap(let newKeymap, _):
             cleanupActivePressAndPending(effects: &effects)
             clearTransientStack(effects: &effects)
+            overviewTarget = nil
             keymap = newKeymap
             if let locked = lockedLayerID, keymap.layers[locked] == nil {
                 lockedLayerID = nil
@@ -81,6 +90,7 @@ public struct KeymoteEngine: Sendable {
         case .selectLockedLayer(let layerID, _):
             cleanupActivePressAndPending(effects: &effects)
             clearTransientStack(effects: &effects)
+            overviewTarget = nil
             if let layerID, keymap.layers[layerID] != nil {
                 lockedLayerID = (layerID == keymap.baseLayerID) ? nil : layerID
             } else {
@@ -105,6 +115,11 @@ public struct KeymoteEngine: Sendable {
     private mutating func handleKeyDown(_ edge: PhysicalKeyEdge, effects: inout [EngineEffect]) {
         if let toolID = activeToolID {
             effects.append(.forwardToTool(toolID: toolID, edge: edge))
+            return
+        }
+
+        if overviewTarget != nil {
+            handleOverviewKeyDown(edge, effects: &effects)
             return
         }
 
@@ -195,6 +210,13 @@ public struct KeymoteEngine: Sendable {
             return
         }
 
+        if overviewTarget != nil {
+            if case .holdingConsumed(let k) = pressState, k == edge.key {
+                pressState = .idle
+            }
+            return
+        }
+
         let key = edge.key
         let nowNs = edge.timestampNs
 
@@ -281,9 +303,9 @@ public struct KeymoteEngine: Sendable {
                 executeAction(tap, nowNs: nowNs, effects: &effects)
             }
 
-        case .whichKey:
+        case .prefixHint:
             guard !transientStack.isEmpty else { return }
-            transientStack[transientStack.count - 1].whichKeyVisible = true
+            transientStack[transientStack.count - 1].prefixHintVisible = true
 
         case .transientTimeout:
             clearTransientStack(effects: &effects)
@@ -298,21 +320,21 @@ public struct KeymoteEngine: Sendable {
             guard keymap.layers[targetLayerID] != nil else { return }
             let effectiveTimeout = max(1, timeoutMs ?? keymap.timing.transientTimeoutMs)
             let deadline = addMs(nowNs, effectiveTimeout)
-            let alreadyShowingCard = transientStack.last?.whichKeyVisible ?? false
+            let alreadyShowingHint = transientStack.last?.prefixHintVisible ?? false
             transientStack.append(
                 TransientFrame(
                     layerID: targetLayerID,
                     deadlineNs: deadline,
-                    whichKeyVisible: alreadyShowingCard
+                    prefixHintVisible: alreadyShowingHint
                 )
             )
             effects.append(.scheduleTimer(.transientTimeout, fireAtNs: deadline))
-            if !alreadyShowingCard {
-                let delayMs = max(0, keymap.timing.whichKeyDelayMs)
+            if !alreadyShowingHint {
+                let delayMs = max(0, keymap.timing.prefixHintDelayMs)
                 if delayMs == 0 {
-                    transientStack[transientStack.count - 1].whichKeyVisible = true
+                    transientStack[transientStack.count - 1].prefixHintVisible = true
                 } else {
-                    effects.append(.scheduleTimer(.whichKey, fireAtNs: addMs(nowNs, delayMs)))
+                    effects.append(.scheduleTimer(.prefixHint, fireAtNs: addMs(nowNs, delayMs)))
                 }
             }
 
@@ -322,12 +344,18 @@ public struct KeymoteEngine: Sendable {
             if let top = transientStack.last {
                 effects.append(.scheduleTimer(.transientTimeout, fireAtNs: top.deadlineNs))
             } else {
-                effects.append(.cancelTimer(.whichKey))
+                effects.append(.cancelTimer(.prefixHint))
                 effects.append(.cancelTimer(.transientTimeout))
             }
 
-        case .toggleWhichKeyCard:
-            whichKeyCardPinned.toggle()
+        case .toggleOverview:
+            if overviewTarget != nil {
+                overviewTarget = nil
+            } else {
+                clearTransientStack(effects: &effects)
+                let (currentLayer, _) = resolveActiveLayer()
+                overviewTarget = .layer(currentLayer.id)
+            }
 
         case .resetAll:
             performResetAll(effects: &effects)
@@ -364,7 +392,7 @@ public struct KeymoteEngine: Sendable {
 
         case .openTool(let toolID):
             clearTransientStack(effects: &effects)
-            whichKeyCardPinned = false
+            overviewTarget = nil
             if let existing = activeToolID, existing != toolID {
                 effects.append(.closeTool(existing))
             }
@@ -383,10 +411,77 @@ public struct KeymoteEngine: Sendable {
         cleanupActivePressAndPending(effects: &effects)
         clearTransientStack(effects: &effects)
         lockedLayerID = nil
-        whichKeyCardPinned = false
+        overviewTarget = nil
         if let toolID = activeToolID {
             activeToolID = nil
             effects.append(.closeTool(toolID))
+        }
+    }
+
+    // MARK: - Interactive Overview Takeover (Browse & Activate Layers / Tools)
+
+    private var allOverviewTargets: [OverviewTarget] {
+        keymap.orderedLayerIDs.map { .layer($0) } + toolReferences.map { .tool($0.id) }
+    }
+
+    private mutating func handleOverviewKeyDown(_ edge: PhysicalKeyEdge, effects: inout [EngineEffect]) {
+        guard let currentTarget = overviewTarget else { return }
+        cleanupActivePressAndPending(effects: &effects)
+
+        let key = edge.key
+        let targets = allOverviewTargets
+
+        switch key {
+        case .right, .volDown:
+            if !targets.isEmpty {
+                let idx = targets.firstIndex(of: currentTarget) ?? 0
+                overviewTarget = targets[(idx + 1) % targets.count]
+            }
+            pressState = .holdingConsumed(key: key)
+
+        case .left, .volUp:
+            if !targets.isEmpty {
+                let idx = targets.firstIndex(of: currentTarget) ?? 0
+                overviewTarget = targets[(idx - 1 + targets.count) % targets.count]
+            }
+            pressState = .holdingConsumed(key: key)
+
+        case .up, .down:
+            switch currentTarget {
+            case .layer:
+                if let firstTool = toolReferences.first {
+                    overviewTarget = .tool(firstTool.id)
+                } else if !targets.isEmpty {
+                    let step = (key == .down) ? 1 : -1
+                    let idx = targets.firstIndex(of: currentTarget) ?? 0
+                    overviewTarget = targets[((idx + step) % targets.count + targets.count) % targets.count]
+                }
+            case .tool:
+                let (activeLayer, _) = resolveActiveLayer()
+                overviewTarget = .layer(activeLayer.id)
+            }
+            pressState = .holdingConsumed(key: key)
+
+        case .ok:
+            overviewTarget = nil
+            switch currentTarget {
+            case .layer(let targetLayerID):
+                if keymap.layers[targetLayerID] != nil {
+                    lockedLayerID = (targetLayerID == keymap.baseLayerID) ? nil : targetLayerID
+                }
+            case .tool(let toolID):
+                activeToolID = toolID
+                effects.append(.openTool(toolID))
+            }
+            pressState = .holdingConsumed(key: key)
+
+        case .back, .power:
+            overviewTarget = nil
+            pressState = .holdingConsumed(key: key)
+
+        default:
+            // Swallow all other keys while Overview is active so nothing leaks to background apps.
+            pressState = .holdingConsumed(key: key)
         }
     }
 
@@ -421,7 +516,7 @@ public struct KeymoteEngine: Sendable {
     private mutating func clearTransientStack(effects: inout [EngineEffect]) {
         guard !transientStack.isEmpty else { return }
         transientStack.removeAll()
-        effects.append(.cancelTimer(.whichKey))
+        effects.append(.cancelTimer(.prefixHint))
         effects.append(.cancelTimer(.transientTimeout))
     }
 
@@ -466,36 +561,71 @@ public struct KeymoteEngine: Sendable {
             activeContinuousLabel = nil
         }
 
+        let resolvedOverviewTarget = overviewTarget ?? .layer(layer.id)
+        let overviewTitle: String
+        let overviewAccentHex: String?
+        let overviewSubtitle: String?
         var summaries: [KeyID: HUDKeySlotSummary] = [:]
-        for (key, behavior) in layer.bindings where !behavior.isEmpty {
-            let holdMode: HUDHoldMode? = switch behavior.hold {
-            case .trigger: .trigger
-            case .repeat: .repeat
-            case .continuous: .continuous
-            case nil: nil
+
+        switch resolvedOverviewTarget {
+        case .layer(let targetLayerID):
+            let displayLayer = keymap.layers[targetLayerID] ?? layer
+            overviewTitle = displayLayer.name
+            overviewAccentHex = displayLayer.accentHex
+            overviewSubtitle = nil
+            for (key, behavior) in displayLayer.bindings where !behavior.isEmpty {
+                let holdMode: HUDHoldMode? = switch behavior.hold {
+                case .trigger: .trigger
+                case .repeat: .repeat
+                case .continuous: .continuous
+                case nil: nil
+                }
+                summaries[key] = HUDKeySlotSummary(
+                    key: key,
+                    primaryLabel: behavior.resolvedPrimaryHUDLabel,
+                    secondaryLabel: behavior.resolvedSecondaryHUDLabel,
+                    tapLabel: behavior.tap?.defaultHUDLabel,
+                    doubleTapLabel: behavior.doubleTap?.defaultHUDLabel,
+                    holdLabel: behavior.hold?.defaultHUDLabel,
+                    holdMode: holdMode,
+                    isPressed: pressedKey == key
+                )
             }
-            summaries[key] = HUDKeySlotSummary(
-                key: key,
-                primaryLabel: behavior.resolvedPrimaryHUDLabel,
-                secondaryLabel: behavior.resolvedSecondaryHUDLabel,
-                tapLabel: behavior.tap?.defaultHUDLabel,
-                doubleTapLabel: behavior.doubleTap?.defaultHUDLabel,
-                holdLabel: behavior.hold?.defaultHUDLabel,
-                holdMode: holdMode,
-                isPressed: pressedKey == key
-            )
+
+        case .tool(let toolID):
+            if let ref = toolReferences.first(where: { $0.id == toolID }) {
+                overviewTitle = ref.name
+                overviewAccentHex = ref.accentHex
+                overviewSubtitle = ref.subtitle
+                for (key, slot) in ref.keySummaries {
+                    summaries[key] = HUDKeySlotSummary(
+                        key: slot.key,
+                        primaryLabel: slot.primaryLabel,
+                        secondaryLabel: slot.secondaryLabel,
+                        tapLabel: slot.tapLabel,
+                        doubleTapLabel: slot.doubleTapLabel,
+                        holdLabel: slot.holdLabel,
+                        holdMode: slot.holdMode,
+                        isPressed: pressedKey == key
+                    )
+                }
+            } else {
+                overviewTitle = toolID.displayName
+                overviewAccentHex = layer.accentHex
+                overviewSubtitle = nil
+            }
         }
 
         let sortedLayers: [HUDLayerItem] = keymap.orderedLayerIDs.compactMap { id in
             guard let item = keymap.layers[id] else { return nil }
-            return HUDLayerItem(id: item.id, name: item.name)
+            return HUDLayerItem(id: item.id, name: item.name, accentHex: item.accentHex)
         }
 
-        let isPeekingCard: Bool
-        if case .holdingContinuous(_, .peekWhichKeyCard) = pressState {
-            isPeekingCard = true
+        let isPeekingOverview: Bool
+        if case .holdingContinuous(_, .peekOverview) = pressState {
+            isPeekingOverview = true
         } else {
-            isPeekingCard = false
+            isPeekingOverview = false
         }
 
         return HUDSnapshot(
@@ -504,11 +634,17 @@ public struct KeymoteEngine: Sendable {
             activeLayerAccentHex: layer.accentHex,
             source: source,
             activeToolID: activeToolID,
-            showWhichKeyCard: (transientStack.last?.whichKeyVisible ?? false) || isPeekingCard || whichKeyCardPinned,
+            showOverview: (transientStack.last?.prefixHintVisible ?? false) || isPeekingOverview || (overviewTarget != nil),
+            isOverviewInteractive: overviewTarget != nil,
+            overviewTarget: resolvedOverviewTarget,
+            overviewTitle: overviewTitle,
+            overviewAccentHex: overviewAccentHex,
+            overviewSubtitle: overviewSubtitle,
             pressedKey: pressedKey,
             activeContinuousLabel: activeContinuousLabel,
             keySummaries: summaries,
-            availableLayers: sortedLayers
+            availableLayers: sortedLayers,
+            availableTools: toolReferences
         )
     }
 

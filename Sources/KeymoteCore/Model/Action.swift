@@ -268,7 +268,7 @@ public enum Action: Codable, Equatable, Hashable, Sendable {
     case clearLockedLayer
     case pushTransient(LayerID, timeoutMs: Int? = nil)
     case popTransient
-    case toggleWhichKeyCard
+    case toggleOverview
     case resetAll
 
     // OS input / system / external drivers
@@ -291,7 +291,7 @@ public enum Action: Codable, Equatable, Hashable, Sendable {
         case .clearLockedLayer: return "回默认"
         case .pushTransient(let id, _): return "前缀:\(id.rawValue)"
         case .popTransient: return "退回"
-        case .toggleWhichKeyCard: return "键位卡"
+        case .toggleOverview: return "总览"
         case .resetAll: return "复位"
         case .keyChord(let chord): return chord.displayLabel
         case .mouseClick(let btn): return btn.displayLabel
@@ -310,14 +310,14 @@ public enum ContinuousAction: Codable, Equatable, Hashable, Sendable {
     case holdChord(KeyChord)
     case movePointer(Direction2D, profile: PointerSpeedProfile = .default)
     case smoothScroll(ScrollDirection, profile: ScrollSpeedProfile = .default)
-    case peekWhichKeyCard
+    case peekOverview
 
     public var defaultHUDLabel: String {
         switch self {
         case .holdChord(let chord): return chord.displayLabel
         case .movePointer(let dir, _): return "指针\(dir.symbol)"
         case .smoothScroll(let dir, _): return dir.displayLabel
-        case .peekWhichKeyCard: return "键位卡"
+        case .peekOverview: return "总览"
         }
     }
 }

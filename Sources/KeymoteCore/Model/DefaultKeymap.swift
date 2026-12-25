@@ -16,11 +16,11 @@ public enum DefaultKeymap {
     )
 
     /// Shared Power-key behavior copied into each independent layer at config-build time:
-    /// tap -> next layer, doubleTap -> previous layer, hold -> toggle 13-key overlay card.
+    /// tap -> next layer, doubleTap -> previous layer, hold -> toggle full-screen Overview.
     public static let powerCycleBehavior = KeyBehavior(
         tap: .cycleLayer(step: 1),
         doubleTap: .cycleLayer(step: -1),
-        hold: .trigger(.toggleWhichKeyCard),
+        hold: .trigger(.toggleOverview),
         timing: TimingOverride(holdMs: 260),
         hudLabel: "切层"
     )

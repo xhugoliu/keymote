@@ -63,7 +63,7 @@ public struct GridStageSpec: Codable, Equatable, Hashable, Sendable {
     }
 }
 
-public enum GridLayerSpec: Codable, Equatable, Hashable, Sendable {
+public enum GridLevelSpec: Codable, Equatable, Hashable, Sendable {
     case single(GridStageSpec)
     case combo(stage0: GridStageSpec, stage1: GridStageSpec)
 }
@@ -84,12 +84,12 @@ public struct GridDisplayStep: Equatable, Sendable {
     public let rows: Int
     public let cols: Int
     public let labels: [String]
-    /// Number of lookahead layers combined into this display grid (e.g. 3 -> 8×8 "LUD", 2 -> 4×4 "UD", 1 -> 2×2 "D").
+    /// Number of lookahead subdivision levels combined into this display grid (e.g. 3 -> 8×8 "←↑↓", 2 -> 4×4 "↑↓", 1 -> 2×2 "↓").
     public let subGridDepth: Int
     public let baseRows: Int
     public let baseCols: Int
-    public let layerIndex: Int
-    public let totalLayers: Int
+    public let levelIndex: Int
+    public let totalLevels: Int
 
     public init(
         rows: Int,
@@ -98,8 +98,8 @@ public struct GridDisplayStep: Equatable, Sendable {
         subGridDepth: Int = 1,
         baseRows: Int? = nil,
         baseCols: Int? = nil,
-        layerIndex: Int,
-        totalLayers: Int
+        levelIndex: Int,
+        totalLevels: Int
     ) {
         self.rows = rows
         self.cols = cols
@@ -107,15 +107,15 @@ public struct GridDisplayStep: Equatable, Sendable {
         self.subGridDepth = max(1, subGridDepth)
         self.baseRows = baseRows ?? rows
         self.baseCols = baseCols ?? cols
-        self.layerIndex = layerIndex
-        self.totalLayers = totalLayers
+        self.levelIndex = levelIndex
+        self.totalLevels = totalLevels
     }
 }
 
 public struct GridPointerConfig: Codable, Equatable, Sendable {
-    public var layers: [GridLayerSpec]
-    /// Partition sizes for multi-layer combo preview groups (e.g. `[3, 2, 1]` over 6 layers:
-    /// layers 0..2 preview as 8×8 -> 4×4 -> 2×2; layers 3..4 preview as 4×4 -> 2×2; layer 5 is 2×2).
+    public var levels: [GridLevelSpec]
+    /// Partition sizes for multi-level combo preview groups (e.g. `[3, 2, 1]` over 6 levels:
+    /// levels 0..2 preview as 8×8 -> 4×4 -> 2×2; levels 3..4 preview as 4×4 -> 2×2; level 5 is 2×2).
     public var previewGroups: [Int]
     public var actionCycle: [GridClickAction]
     public var showGrid: Bool
@@ -130,7 +130,7 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
     public var nextMonitorKey: KeyID
 
     public init(
-        layers: [GridLayerSpec],
+        levels: [GridLevelSpec],
         previewGroups: [Int] = [],
         actionCycle: [GridClickAction] = [.left, .right, .doubleLeft, .moveOnly, .drag],
         showGrid: Bool = true,
@@ -144,7 +144,7 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
         prevActionAltKey: KeyID? = .volUp,
         nextMonitorKey: KeyID = .menu
     ) {
-        self.layers = layers
+        self.levels = levels
         self.previewGroups = previewGroups.filter { $0 > 0 }
         self.actionCycle = actionCycle.isEmpty ? [.left] : actionCycle
         self.showGrid = showGrid
@@ -159,11 +159,11 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
         self.nextMonitorKey = nextMonitorKey
     }
 
-    /// Default RC003 single-thumb D-pad `2×2` quadtree (`↑ / → / ← / ↓`), 6 levels (`1/4096` precision):
-    /// - Group 1 (layers 0..2): `8×8` (`←↑↓`) -> `4×4` (`↑↓`) -> `2×2` (`↓`)
-    /// - Group 2 (layers 3..4): `4×4` (`→←`) -> `2×2` (`←`)
-    /// - Group 3 (layer 5): `2×2` (`↑ / → / ← / ↓`) -> leaf click (~23×15 px)
-    /// - `OK` clicks the center crosshair immediately at any layer.
+    /// Default RC003 single-thumb D-pad `2×2` quadtree (`↑ / → / ← / ↓`), 6 subdivision levels (`1/4096` precision):
+    /// - Group 1 (levels 0..2): `8×8` (`←↑↓`) -> `4×4` (`↑↓`) -> `2×2` (`↓`)
+    /// - Group 2 (levels 3..4): `4×4` (`→←`) -> `2×2` (`←`)
+    /// - Group 3 (level 5): `2×2` (`↑ / → / ← / ↓`) -> leaf click (~23×15 px)
+    /// - `OK` clicks the center crosshair immediately at any level.
     public static func rc003Default() -> GridPointerConfig {
         let quadStage = GridStageSpec(
             rows: 2,
@@ -172,19 +172,91 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
             labels: ["↑", "→", "←", "↓"]
         )
         return GridPointerConfig(
-            layers: Array(repeating: .single(quadStage), count: 6),
+            levels: Array(repeating: .single(quadStage), count: 6),
             previewGroups: [3, 2, 1]
+        )
+    }
+
+    /// Generates a 13-key reference summary for the unified full-screen Overview (`总览`).
+    public func keymapReference() -> HUDToolReference {
+        var slots: [KeyID: HUDKeySlotSummary] = [:]
+
+        func setSlot(
+            _ key: KeyID,
+            primary: String,
+            tap: String? = nil,
+            doubleTap: String? = nil,
+            hold: String? = nil,
+            holdMode: HUDHoldMode? = nil
+        ) {
+            slots[key] = HUDKeySlotSummary(
+                key: key,
+                primaryLabel: primary,
+                secondaryLabel: hold.map { "长:\($0)" },
+                tapLabel: tap,
+                doubleTapLabel: doubleTap,
+                holdLabel: hold,
+                holdMode: holdMode,
+                isPressed: false
+            )
+        }
+
+        // Quadtree / stage directional keys
+        if let firstLevel = levels.first {
+            let stageKeys: [KeyID] = switch firstLevel {
+            case .single(let spec): spec.keys
+            case .combo(let s0, let s1): s0.keys + s1.keys
+            }
+            for key in stageKeys {
+                let label: String = switch key {
+                case .up: "裁剪左上"
+                case .right: "裁剪右上"
+                case .left: "裁剪左下"
+                case .down: "裁剪右下"
+                default: "裁剪选区"
+                }
+                setSlot(key, primary: label, tap: label)
+            }
+        }
+
+        setSlot(
+            directClickKey,
+            primary: "点击/退出",
+            tap: "点击中心",
+            hold: "退出工具",
+            holdMode: .trigger
+        )
+        setSlot(undoKey, primary: "撤销", tap: "撤销/退出")
+        setSlot(switchActionKey, primary: "切动作", tap: "下个动作")
+        if let prevKey = prevActionAltKey {
+            setSlot(prevKey, primary: "上个动作", tap: "上个动作")
+        }
+        if let nextKey = nextActionAltKey {
+            setSlot(nextKey, primary: "下个动作", tap: "下个动作")
+        }
+        setSlot(nextMonitorKey, primary: "切屏", tap: "切换屏幕")
+        if let cancelKey {
+            setSlot(cancelKey, primary: "退出", tap: "退出工具")
+        }
+
+        return HUDToolReference(
+            id: .gridPointer,
+            name: ToolID.gridPointer.displayName,
+            symbolName: "viewfinder",
+            accentHex: "#BF5AF2",
+            subtitle: "6 级四叉树 3+2+1 网格裁剪 · 5 态点击与两段拖拽（全量接管）",
+            keySummaries: slots
         )
     }
 }
 
 public struct GridPointerSnapshot: Equatable, Sendable {
-    public let layerIndex: Int
+    public let levelIndex: Int
     public let stage: Int
     public let region: GridRegion
 
-    public init(layerIndex: Int, stage: Int, region: GridRegion) {
-        self.layerIndex = layerIndex
+    public init(levelIndex: Int, stage: Int, region: GridRegion) {
+        self.levelIndex = levelIndex
         self.stage = stage
         self.region = region
     }
@@ -206,7 +278,7 @@ public struct GridPointerEngine: Equatable, Sendable {
     public private(set) var monitorCount: Int
     public private(set) var baseRegion: GridRegion
     public private(set) var region: GridRegion
-    public private(set) var layerIndex: Int = 0
+    public private(set) var levelIndex: Int = 0
     public private(set) var stage: Int = 0
     public private(set) var history: [GridPointerSnapshot] = []
     public private(set) var clickAction: GridClickAction
@@ -225,7 +297,7 @@ public struct GridPointerEngine: Equatable, Sendable {
         self.monitorIndex = monitorIndex
         self.monitorCount = max(1, monitorCount)
         self.clickAction = config.actionCycle.first ?? .left
-        self.isDone = config.layers.isEmpty
+        self.isDone = config.levels.isEmpty
     }
 
     public static func cropRegion(_ current: GridRegion, rows: Int, cols: Int, index: Int) -> GridRegion {
@@ -244,17 +316,17 @@ public struct GridPointerEngine: Equatable, Sendable {
     }
 
     public var currentDisplayStep: GridDisplayStep? {
-        guard !isDone, layerIndex < config.layers.count else { return nil }
-        switch config.layers[layerIndex] {
+        guard !isDone, levelIndex < config.levels.count else { return nil }
+        switch config.levels[levelIndex] {
         case .single(let spec):
-            if let groupEnd = previewGroupEnd(for: layerIndex) {
+            if let groupEnd = previewGroupEnd(for: levelIndex) {
                 var stages: [GridStageSpec] = []
-                for idx in layerIndex..<min(groupEnd, config.layers.count) {
-                    guard case .single(let s) = config.layers[idx] else { break }
+                for idx in levelIndex..<min(groupEnd, config.levels.count) {
+                    guard case .single(let s) = config.levels[idx] else { break }
                     stages.append(s)
                 }
                 if stages.count > 1 {
-                    return expandMultiLayerPreview(stages: stages, startLayerIndex: layerIndex)
+                    return expandMultiLevelPreview(stages: stages, startLevelIndex: levelIndex)
                 }
             }
             return GridDisplayStep(
@@ -264,8 +336,8 @@ public struct GridPointerEngine: Equatable, Sendable {
                 subGridDepth: 1,
                 baseRows: spec.rows,
                 baseCols: spec.cols,
-                layerIndex: layerIndex,
-                totalLayers: config.layers.count
+                levelIndex: levelIndex,
+                totalLevels: config.levels.count
             )
         case .combo(let stage0, let stage1):
             if stage == 0 {
@@ -282,8 +354,8 @@ public struct GridPointerEngine: Equatable, Sendable {
                     subGridDepth: 1,
                     baseRows: stage1.labels.count,
                     baseCols: stage0.labels.count,
-                    layerIndex: layerIndex,
-                    totalLayers: config.layers.count
+                    levelIndex: levelIndex,
+                    totalLevels: config.levels.count
                 )
             } else {
                 return GridDisplayStep(
@@ -293,8 +365,8 @@ public struct GridPointerEngine: Equatable, Sendable {
                     subGridDepth: 1,
                     baseRows: stage1.rows,
                     baseCols: stage1.cols,
-                    layerIndex: layerIndex,
-                    totalLayers: config.layers.count
+                    levelIndex: levelIndex,
+                    totalLevels: config.levels.count
                 )
             }
         }
@@ -312,7 +384,7 @@ public struct GridPointerEngine: Equatable, Sendable {
         return nil
     }
 
-    private func expandMultiLayerPreview(stages: [GridStageSpec], startLayerIndex: Int) -> GridDisplayStep {
+    private func expandMultiLevelPreview(stages: [GridStageSpec], startLevelIndex: Int) -> GridDisplayStep {
         var cells: [(row: Int, col: Int, label: String)] = [(0, 0, "")]
         var totalRows = 1
         var totalCols = 1
@@ -357,8 +429,8 @@ public struct GridPointerEngine: Equatable, Sendable {
             subGridDepth: stages.count,
             baseRows: first.rows,
             baseCols: first.cols,
-            layerIndex: startLayerIndex,
-            totalLayers: config.layers.count
+            levelIndex: startLevelIndex,
+            totalLevels: config.levels.count
         )
     }
 
@@ -366,10 +438,10 @@ public struct GridPointerEngine: Equatable, Sendable {
         monitorIndex = index
         baseRegion = newBaseRegion
         region = newBaseRegion
-        layerIndex = 0
+        levelIndex = 0
         stage = 0
         history.removeAll()
-        isDone = config.layers.isEmpty
+        isDone = config.levels.isEmpty
     }
 
     public mutating func cancel() -> GridPointerOutcome {
@@ -389,7 +461,7 @@ public struct GridPointerEngine: Equatable, Sendable {
         if key == config.undoKey {
             if let prev = history.popLast() {
                 region = prev.region
-                layerIndex = prev.layerIndex
+                levelIndex = prev.levelIndex
                 stage = prev.stage
                 return .updated(showActionHint: false)
             }
@@ -429,10 +501,10 @@ public struct GridPointerEngine: Equatable, Sendable {
         }
 
         let nextRegion = Self.cropRegion(region, rows: step.rows, cols: step.cols, index: keyIdx)
-        history.append(GridPointerSnapshot(layerIndex: layerIndex, stage: stage, region: region))
+        history.append(GridPointerSnapshot(levelIndex: levelIndex, stage: stage, region: region))
         region = nextRegion
 
-        let reachedLeaf = advanceLayerAndStage()
+        let reachedLeaf = advanceLevelAndStage()
         if reachedLeaf {
             return commitTargetPoint(nextRegion.center)
         }
@@ -467,14 +539,14 @@ public struct GridPointerEngine: Equatable, Sendable {
 
     private mutating func resetRegionToBase() {
         region = baseRegion
-        layerIndex = 0
+        levelIndex = 0
         stage = 0
         history.removeAll()
     }
 
     private func activeStageSpec() -> GridStageSpec? {
-        guard layerIndex < config.layers.count else { return nil }
-        switch config.layers[layerIndex] {
+        guard levelIndex < config.levels.count else { return nil }
+        switch config.levels[levelIndex] {
         case .single(let spec):
             return spec
         case .combo(let stage0, let stage1):
@@ -482,16 +554,16 @@ public struct GridPointerEngine: Equatable, Sendable {
         }
     }
 
-    /// Advances `(layerIndex, stage)`. Returns `true` when the final layer completes.
-    private mutating func advanceLayerAndStage() -> Bool {
-        guard layerIndex < config.layers.count else { return true }
-        switch config.layers[layerIndex] {
+    /// Advances `(levelIndex, stage)`. Returns `true` when the final subdivision level completes.
+    private mutating func advanceLevelAndStage() -> Bool {
+        guard levelIndex < config.levels.count else { return true }
+        switch config.levels[levelIndex] {
         case .single:
-            let nextLayer = layerIndex + 1
-            if nextLayer >= config.layers.count {
+            let nextLevel = levelIndex + 1
+            if nextLevel >= config.levels.count {
                 return true
             }
-            layerIndex = nextLayer
+            levelIndex = nextLevel
             stage = 0
             return false
 
@@ -500,11 +572,11 @@ public struct GridPointerEngine: Equatable, Sendable {
                 stage = 1
                 return false
             }
-            let nextLayer = layerIndex + 1
-            if nextLayer >= config.layers.count {
+            let nextLevel = levelIndex + 1
+            if nextLevel >= config.levels.count {
                 return true
             }
-            layerIndex = nextLayer
+            levelIndex = nextLevel
             stage = 0
             return false
         }

@@ -11,38 +11,44 @@
 | --- | --- | --- |
 | `KeymoteCore` | 仅 `Foundation`（**禁止 `AppKit`/`IOKit`/`CoreGraphics`**） | 纯值类型配置模型（`Codable & Sendable`）、RC003 原始报文解析与边沿差分、虚拟时钟驱动的纯状态机 `KeymoteEngine`、内置网格指针引擎 `GridPointerEngine`、内置正交虚拟键盘引擎 `VirtualKeyboardEngine`、v1 硬编码默认键位实例 `DefaultKeymap` |
 | `KeymoteMac` | `KeymoteCore` + `IOKit` + `CoreGraphics` + `AppKit` + `Carbon` | 权限检查、`NativeKeyShield`（`hidutil`）、`RC003HIDSource`（`device+manager` 双路回调去重）、前台应用监听、`CGEvent` 键鼠合成（支持左右纯修饰键、`F1–F20`、系统音量/亮度/媒体键、定点双击、多帧拖拽）、120 Hz 平滑指针与带 `CGScrollPhase` 的平滑滚轮驱动、Carbon 输入法状态读取与切换 `InputSourceManager`、`ToolRouter` 协议、运行时总控 `KeymoteRuntime` |
-| `KeymoteApp` | `KeymoteCore` + `KeymoteMac` + `SwiftUI` + `AppKit` | 菜单栏控制中心（连接/权限/当前层/JSON 导出/复位/退出自动恢复屏蔽）、底部轻角标 + Clickey 风格全屏遮罩键位卡（SayAll 展开式 13 键三手势 + 贝塞尔引线）、多工具路由 `ToolCoordinator`、内置全屏网格指针工具 `GridPointerController`、内置无焦点悬浮虚拟键盘 `VirtualKeyboardController` |
-| `KeymoteCoreTests` | `KeymoteCore` + `Testing`（Swift Testing） | 31 项确定性单测（5 个 Suite）：虚拟时钟状态机、网格指针 `3+2+1` 裁剪与拖拽、虚拟键盘 4 层正交布局与左右修饰键三态叠加、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
+| `KeymoteApp` | `KeymoteCore` + `KeymoteMac` + `SwiftUI` + `AppKit` | 菜单栏控制中心（连接/权限/当前层/JSON 导出/复位/退出自动恢复屏蔽）、底部轻角标 + Clickey 风格全屏 **总览 (`OverviewOverlayView`)**（SayAll 展开式 13 键三手势 + 贝塞尔引线，统一纳管所有层与工具）、多工具路由 `ToolCoordinator`、内置全屏网格指针工具 `GridPointerController`、内置无焦点悬浮虚拟键盘 `VirtualKeyboardController` |
+| `KeymoteCoreTests` | `KeymoteCore` + `Testing`（Swift Testing） | 31 项确定性单测（5 个 Suite）：虚拟时钟状态机与总览全量接管、网格指针 `3+2+1` 6 级裁剪与拖拽、虚拟键盘 4 页正交布局与左右修饰键三态叠加、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
 
 **核心迭代原则**：v1 只在 `DefaultKeymap.swift` 里写死**配置数据实例**，引擎和驱动绝不硬编码任何具体按键规则。后续接入 JSON/TOML 热重载、配置 GUI、虚拟键盘/工具盘或新遥控器硬件时，`KeymoteCore` 零重写。
 
 ---
 
-## 2. 术语与核心模型
+## 2. 统一术语与核心模型
+
+为避免“层”字滥用，项目收敛为 **4 个顶层一等概念**，并严格区分工具内部的「页」与「级」：
 
 - **物理按键 (`KeyID`)**：开放字符串包装类型（`RawRepresentable, Codable, Hashable, Sendable`），提供 RC003 13 键静态常量（`.power`, `.voice`, `.up`, `.down`, `.left`, `.right`, `.ok`, `.back`, `.home`, `.menu`, `.volUp`, `.volDown`, `.tv`），与底层 HID Usage 彻底解耦。
-- **层 (`Layer`)**：**各层完全独立，不做跨层继承或按键穿透**。每层持有一张 `bindings: [KeyID: KeyBehavior]`，未出现的键与未填写的手势默认均为空（无动作）。
-- **键行为 (`KeyBehavior`)**：描述单颗键在某一层下的 3 种手势绑定：
+- **层 (`Layer`)**：**仅指遥控器 13 键主映射**。各层完全独立，不做跨层继承或按键穿透；每层持有一张 `bindings: [KeyID: KeyBehavior]`，未出现的键与未填写的手势默认均为空（无动作）。
+- **动作 (`Action` / `KeyBehavior`)**：描述单颗键在某一层下的 3 种手势绑定：
   - `tap: Action?` — 单击
   - `doubleTap: Action?` — 双击
   - `hold: HoldAction?` — 按住行为（三选一互斥）：
     - `.trigger(Action)` — 达长按阈值触发一次
     - `.repeat(Action, fireOnDown:delayMs:intervalMs:)` — 按住周期连发，松手即停
-    - `.continuous(ContinuousAction)` — 按下开始、松手或断连必结束的持续态（如 PTT 按住说话、平滑移动光标、平滑滚轮、长按预览键位卡）
-- **交互工具 (`ToolID` / `Action.openTool`)**：区别于静态层与普通动作的内置交互微应用（已落地 `ToolID.gridPointer` 网格指针与 `ToolID.virtualKeyboard` 虚拟键盘，后续可扩展工具盘）。打开后临时接管全部物理按键并展示专属界面，完成、取消或蓝牙断连/休眠后自动关闭并归还控制权。
+    - `.continuous(ContinuousAction)` — 按下开始、松手或断连必结束的持续态（如 PTT 按住说话、平滑移动光标、平滑滚轮、长按预览总览）
+- **工具 (`ToolID` / `Action.openTool`)**：区别于静态层与普通动作的内置交互微应用（已落地 `ToolID.gridPointer` 网格指针与 `ToolID.virtualKeyboard` 虚拟键盘，后续可扩展工具盘）。打开后全量接管全部 13 颗物理按键并展示专属界面，完成、取消或蓝牙断连/休眠后自动关闭并归还控制权。
+  - 网格指针内的四叉树递归深度统一称为 **级 (`Level` / `GridLevelSpec`)**（共 6 级，不再称“层”）；
+  - 虚拟键盘内的字符分组统一称为 **页 (`Page` / `VirtualKeyboardPageSpec`)**（共 4 页，不再称“层”）。
+- **总览 (`Overview` / `Action.toggleOverview`)**：长按 `Power` 主动打开的全屏接管视图（`OverviewOverlayView`），统一展示全部 **层**（`默认 / 层 2 / 层 3`）与 **工具**（`网格指针 / 虚拟键盘`）的 13 键三手势说明；打开后全量接管物理按键，支持 `←/→`（或 `音±`）切换、`↑/↓` 在层组与工具组间快跳、`OK` 直接切入该层或启动该工具、`返回/电源` 纯关闭不漏键。
 - **键位组合 (`KeyChord`)**：由 `modifiers: [ModifierKey]`（严格区分左右修饰键 `leftControl/rightControl/...`）与可选 `key: KeyboardKey?` 组成；当 `key == nil` 时表示**纯修饰键组合**（原生支持微信输入法 `左⌃左⇧左⌘` 与 `右⌃右⇧右⌘`）。
 
 ---
 
-## 3. 层选择优先级（单层生效）
+## 3. 输入路由与层选择优先级（单层生效）
 
-任意时刻只有 **1 个当前生效层**，按以下优先级直接选中（无键级合并/穿透）：
+任意时刻按以下优先级路由物理按键（层间无键级合并/穿透）：
 
-1. **交互工具 (`Tool`)**（如内置网格指针，未来虚拟键盘/工具盘；开启时临时接管原始按键边沿事件）
-2. **临时层栈 (`Transient`)**（统一 `&osl` 一次性层与 Leader 多步命令树；犹豫超过 `whichKeyDelayMs` 弹出 13 键卡，触发叶子动作或按未绑定键/超时后自动清栈）
-3. **锁定层 (`Locked Layer`)**（`&to` / `&tog` 手动切入，优先级高于 App 自动层，不被切换窗口打断）
-4. **App 自动层 (`App-Aware`)**（根据前台应用 `bundleID` 自动匹配）
-5. **底座层 (`Base`)**
+1. **工具 (`Tool`)**（网格指针、虚拟键盘等；开启时全量接管原始按键边沿事件）
+2. **总览 (`Overview`)**（长按电源主动开启时全量接管 13 键，供浏览并切入各层与工具）
+3. **临时前缀层栈 (`Transient`)**（统一 `&osl` 一次性层与 Leader 多步命令树；犹豫超过 `prefixHintDelayMs` 自动弹出非接管前缀提示，触发叶子动作或按未绑定键/超时后自动清栈）
+4. **手动层 (`Locked Layer`，角标显示 `手动`)**（`&to` / `&tog` 或在总览按 `OK` 手动切入，优先级高于应用自动层，不被切换窗口打断）
+5. **应用自动层 (`App-Aware`，角标显示 `应用`)**（根据前台应用 `bundleID` 自动匹配）
+6. **底座层 (`Base`，角标显示 `默认`)**
 
 ---
 
@@ -63,14 +69,14 @@
 - 3 个独立层通过 `Keymap.layerOrder` 排序，共同绑定 `Power` 键：
   - **单击**：`cycleLayer(step: 1)` 正向循环切层（`默认 → 层 2 → 层 3 → 默认`）
   - **双击**：`cycleLayer(step: -1)` 逆向循环切层
-  - **长按（≥ 260ms）**：`Action.toggleWhichKeyCard` 开关当前层 13 键键位卡（toggle 常驻，开启后可直接单击/双击电源在键位卡界面切层，再次长按关闭）
+  - **长按（≥ 260ms）**：`Action.toggleOverview` 打开全屏 **总览 (`Overview`)**（全量接管 13 键，用 `←/→` 或 `音±` 浏览所有层与工具、`↑/↓` 跳层/工具、`OK` 切层或直接启动工具、`返回/电源` 关闭）
 - `层 2`、`层 3` 其余 12 键留空待按场景填充；`Base`（`默认`）层绑定如下：
 
 | 物理键 | 手势 | 动作 |
 | --- | --- | --- |
-| `Power` | `tap` / `doubleTap` / `hold (.trigger)` | 单击下一层 / 双击上一层 / 长按开关（toggle）13 键键位卡（可在键位卡界面直接切层） |
+| `Power` | `tap` / `doubleTap` / `hold (.trigger)` | 单击下一层 / 双击上一层 / 长按打开全屏 **总览 (`Overview`)**（可浏览所有层与工具并按 `OK` 直接切入/启动） |
 | `↑ / ↓ / ← / →` | `tap` / `hold (.continuous)` | 单击：方向键（`↑ / ↓ / ← / →`）；按住（≥ 180ms）：120 Hz 平滑变速移动鼠标光标（加速至 `1200 pt/s`） |
-| `OK` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：鼠标左键；双击：回车（`Return`）；长按（≥ 240ms）：打开内置 **网格指针工具 (`ToolID.gridPointer`)**（6 层四叉树 `1/4096`，`3+2+1` 组合预览矢量箭头，`OK` 短按点击 / **长按对称退出**，`返回` 撤销，`主页`/`音±` 切 5 态点击动作含拖拽，`菜单` 切屏） |
+| `OK` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：鼠标左键；双击：回车（`Return`）；长按（≥ 240ms）：打开内置 **网格指针工具 (`ToolID.gridPointer`)**（6 级四叉树 `1/4096`，`3+2+1` 组合预览矢量箭头，`OK` 短按点击 / **长按对称退出**，`返回` 撤销，`主页`/`音±` 切 5 态点击动作含拖拽，`菜单` 切屏） |
 | `Back` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Ctrl+Tab`；双击：`Ctrl+Shift+Tab`；长按（≥ 320ms）：`Cmd+W` |
 | `Home` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Ctrl+Option+N`；双击：`Ctrl+Option+B`；长按（≥ 280ms）：调度中心（`Mission Control`） |
 | `Menu` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：下一曲（`NX_KEYTYPE_FAST`）；双击：上一曲（`NX_KEYTYPE_REWIND`）；长按（≥ 260ms）：播放/暂停（`NX_KEYTYPE_PLAY`） |
@@ -81,25 +87,25 @@
 
 ---
 
-## 6. 内置网格指针工具 (`ToolID.gridPointer`) 与构建安装
+## 6. 内置网格指针工具 (`ToolID.gridPointer`)
 
-- **裁剪拓扑**：默认 6 层 `2×2` 四叉树（`1/4096` ≈ `23×15 px`），通过 `GridPointerConfig.previewGroups = [3, 2, 1]` 分三组预览：
-  1. 第 1～3 层：`8×8`（三箭头如 `←↑↓`）→ `4×4`（两箭头如 `↑↓`）→ `2×2`（单箭头）
-  2. 第 4～5 层：`4×4`（两箭头如 `→←`）→ `2×2`（单箭头）
-  3. 第 6 层：`2×2`（单箭头），末拍自动执行动作
-- **视觉与接管键位**：与全屏键位卡共用 `OverlayTheme`（Clickey `#000000` 暗遮罩 + 层次线 + 矢量方向箭头 + 中心准星点 + 拖拽虚线预览）；进入/退出对称绑定为 **`OK` 长按（≥ 240ms）**，工具内 `↑↓←→` 0ms 裁剪、`OK` 短按点击、`返回` 撤销、`主页/音±` 切换 5 态点击动作（左/右/双击/仅移动/拖拽）、`菜单` 切外接显示器。
+- **裁剪拓扑**：默认 **6 级** `2×2` 四叉树（`GridLevelSpec`，`1/4096` ≈ `23×15 px`），通过 `GridPointerConfig.previewGroups = [3, 2, 1]` 分三组预览：
+  1. 第 1～3 级：`8×8`（三箭头如 `←↑↓`）→ `4×4`（两箭头如 `↑↓`）→ `2×2`（单箭头）
+  2. 第 4～5 级：`4×4`（两箭头如 `→←`）→ `2×2`（单箭头）
+  3. 第 6 级：`2×2`（单箭头），末拍自动执行动作
+- **视觉与接管键位**：与全屏总览共用 `OverlayTheme`（Clickey `#000000` 暗遮罩 + 层次线 + 矢量方向箭头 + 中心准星点 + 拖拽虚线预览）；进入/退出对称绑定为 **`OK` 长按（≥ 240ms）**，工具内 `↑↓←→` 0ms 裁剪、`OK` 短按点击、`返回` 撤销、`主页/音±` 切换 5 态点击动作（左/右/双击/仅移动/拖拽）、`菜单` 切外接显示器。
 
 ---
 
 ## 7. 内置虚拟键盘工具 (`ToolID.virtualKeyboard`)
 
 - **进出与窗口层级**：默认层 **`TV` 单击 0ms 对称进/退**；采用非激活紧凑悬浮 `NSPanel`（`.statusBar` 层级），绝不抢夺当前输入框焦点，同时不遮挡微信/系统中文输入法候选词浮窗；支持 `Menu` 长按随时切换底部 ↔ 顶部停靠以避让聊天/终端底部输入框。
-- **4 套 10×4 统一正交矩阵（对齐 `p31n` 肌肉记忆，`Vol±` 循环切层）**：
+- **4 页 10×4 统一正交矩阵（`VirtualKeyboardPageSpec`，对齐 `p31n` 肌肉记忆，`Vol±` 循环切页）**：
   1. **`字母`**：标准 QWERTY 正交铺开，`R1C9` 放 `;`（Shift 显示 `:`）适配微软双拼。
   2. **`数符`**：左 5×3 覆盖全部剩余 ASCII/Shift 符号，右 5×3 复刻 `p31n` `fn3_layer` **九宫格数字（`+ 7 8 9 *` / `- 4 5 6 /` / `0 1 2 3 .`）**；数字键均发送**主键盘字母上方数字键码（`digit0–digit9`，非小键盘 Keypad 键码）**，保证中文输入法选词与 `⌘1–9` 切标签行为一致。
   3. **`导航`**：左 5×3 复刻 `p31n` `fn7_layer` 十字导航与编辑键；右 5×3 补齐系统音量（`音-/静音/音+`，按住 `OK` 连发）、屏幕亮度（`亮-/亮+`）、媒体播放、macOS 截屏（`⇧⌘3/4/5`）、调度中心、聚焦（`⌘Space`）与停靠/切屏控制。
   4. **`功能`**：左 5×3 复刻 `p31n` `fn4_layer` `F1–F12` 5 列排布，右 5×3 提供 `F13–F20`、`剪贴 (⌘;)`、`中英`（Carbon `TISSelectInputSource` 可靠切换并实时显示状态）与工具控制。
-- **左右独立可叠加修饰键栏**：4 层底行统一为 `左⌥ 左⌘ 左⇧ 左⌃ fn | 清饰 右⌃ 右⇧ 右⌘ 右⌥`（与 `Q–P` 逐列对齐），每颗独立三态循环 **`关 → 单次粘滞(单) → 锁定(锁) → 关`**，支持任意多修饰键叠加与跨子层保留，敲击普通键后自动消耗粘滞态、保留锁定态，退出或断连自动清空。
+- **左右独立可叠加修饰键栏**：4 页底行统一为 `左⌥ 左⌘ 左⇧ 左⌃ fn | 清饰 右⌃ 右⇧ 右⌘ 右⌥`（与 `Q–P` 逐列对齐），每颗独立三态循环 **`关 → 单次粘滞(单) → 锁定(锁) → 关`**，支持任意多修饰键叠加与跨页保留，敲击普通键后自动消耗粘滞态、保留锁定态，退出或断连自动清空。
 - **光标移动加速与物理高频直出**：`↑↓←→` 0ms 移 1 格（带边缘环绕），长按 ≥ 200ms 横向跳半行（+5 格） / 纵向直达顶行或底行修饰栏（无回弹）；物理键 `返回` 退格连删、`主页` 空格连发、`菜单` 短按回车/长按切顶底（均继承当前激活修饰键）。
 
 ---

@@ -132,8 +132,8 @@ public struct VirtualKeyboardCell: Codable, Equatable, Hashable, Sendable {
     }
 }
 
-/// One uniform rectangular (`rows × cols`) sub-layer inside the Virtual Keyboard.
-public struct VirtualKeyboardLayerSpec: Codable, Equatable, Hashable, Sendable {
+/// One uniform rectangular (`rows × cols`) page (`页`) inside the Virtual Keyboard.
+public struct VirtualKeyboardPageSpec: Codable, Equatable, Hashable, Sendable {
     public let id: String
     public let name: String
     public let rows: Int
@@ -158,7 +158,7 @@ public struct VirtualKeyboardLayerSpec: Codable, Equatable, Hashable, Sendable {
 
 /// Complete configuration for the built-in D-Pad Virtual Keyboard tool.
 public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
-    public var layers: [VirtualKeyboardLayerSpec]
+    public var pages: [VirtualKeyboardPageSpec]
     public var initialRow: Int
     public var initialCol: Int
     public var initialDockPosition: VirtualKeyboardDockPosition
@@ -179,11 +179,11 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
     public var backspaceKey: KeyID
     public var spaceKey: KeyID
     public var returnOrDockKey: KeyID
-    public var prevLayerKey: KeyID
-    public var nextLayerKey: KeyID
+    public var prevPageKey: KeyID
+    public var nextPageKey: KeyID
 
     public init(
-        layers: [VirtualKeyboardLayerSpec],
+        pages: [VirtualKeyboardPageSpec],
         initialRow: Int = 1,
         initialCol: Int = 4,
         initialDockPosition: VirtualKeyboardDockPosition = .bottom,
@@ -200,10 +200,10 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
         backspaceKey: KeyID = .back,
         spaceKey: KeyID = .home,
         returnOrDockKey: KeyID = .menu,
-        prevLayerKey: KeyID = .volUp,
-        nextLayerKey: KeyID = .volDown
+        prevPageKey: KeyID = .volUp,
+        nextPageKey: KeyID = .volDown
     ) {
-        self.layers = layers
+        self.pages = pages
         self.initialRow = initialRow
         self.initialCol = initialCol
         self.initialDockPosition = initialDockPosition
@@ -220,8 +220,8 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
         self.backspaceKey = backspaceKey
         self.spaceKey = spaceKey
         self.returnOrDockKey = returnOrDockKey
-        self.prevLayerKey = prevLayerKey
-        self.nextLayerKey = nextLayerKey
+        self.prevPageKey = prevPageKey
+        self.nextPageKey = nextPageKey
     }
 
     /// Canonical display & synthesis order for left/right modifiers aligned with `p31n` outer-to-inner symmetry:
@@ -247,13 +247,13 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
         .modifier(.rightOption),
     ]
 
-    /// Default RC003 10×4 uniform orthographic layout across 4 inner layers tailored to `p31n` muscle memory:
+    /// Default RC003 10×4 uniform orthographic layout across 4 pages (`页`) tailored to `p31n` muscle memory:
     /// 1. `字母`: Authentic QWERTY (`Q-P` / `A-;` with Shuangpin `;` / `Z-/`) + `p31n` modifier row
     /// 2. `数符`: Left 5×3 all remaining ASCII & Shift symbols + Right 5×3 `p31n` (`fn3_layer`) 3×3 numpad (`+ 7 8 9 *` / `- 4 5 6 /` / `0 1 2 3 .`)
     /// 3. `导航`: Left 5×3 `p31n` (`fn7_layer`) cross-nav & edits + Right 5×3 `p31n` (`fn5_layer`) volume/mute/brightness/media/screenshots/controls
     /// 4. `功能`: Left 5×3 `p31n` (`fn4_layer`) `F1–F12` 5-col grid + Right 5×3 `F13–F20` & quick shortcuts/controls
     public static func rc003Default() -> VirtualKeyboardConfig {
-        let lettersLayer = VirtualKeyboardLayerSpec(
+        let lettersPage = VirtualKeyboardPageSpec(
             id: "letters",
             name: "字母",
             rows: 4,
@@ -271,7 +271,7 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
             ] + sharedModifierRow
         )
 
-        let numSymLayer = VirtualKeyboardLayerSpec(
+        let numSymPage = VirtualKeyboardPageSpec(
             id: "numsym",
             name: "数符",
             rows: 4,
@@ -289,7 +289,7 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
             ] + sharedModifierRow
         )
 
-        let navSystemLayer = VirtualKeyboardLayerSpec(
+        let navSystemPage = VirtualKeyboardPageSpec(
             id: "nav",
             name: "导航",
             rows: 4,
@@ -315,7 +315,7 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
             ] + sharedModifierRow
         )
 
-        let functionLayer = VirtualKeyboardLayerSpec(
+        let functionPage = VirtualKeyboardPageSpec(
             id: "function",
             name: "功能",
             rows: 4,
@@ -340,9 +340,55 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
         )
 
         return VirtualKeyboardConfig(
-            layers: [lettersLayer, numSymLayer, navSystemLayer, functionLayer],
+            pages: [lettersPage, numSymPage, navSystemPage, functionPage],
             initialRow: 1,
             initialCol: 4
+        )
+    }
+
+    /// Generates a 13-key reference summary for the unified full-screen Overview (`总览`).
+    public func keymapReference() -> HUDToolReference {
+        var slots: [KeyID: HUDKeySlotSummary] = [:]
+
+        func setSlot(
+            _ key: KeyID,
+            primary: String,
+            tap: String? = nil,
+            doubleTap: String? = nil,
+            hold: String? = nil,
+            holdMode: HUDHoldMode? = nil
+        ) {
+            slots[key] = HUDKeySlotSummary(
+                key: key,
+                primaryLabel: primary,
+                secondaryLabel: hold.map { "长:\($0)" },
+                tapLabel: tap,
+                doubleTapLabel: doubleTap,
+                holdLabel: hold,
+                holdMode: holdMode,
+                isPressed: false
+            )
+        }
+
+        setSlot(.up, primary: "上移/跳顶", tap: "上移 1 格", hold: "跳顶行/修饰", holdMode: .trigger)
+        setSlot(.down, primary: "下移/修饰", tap: "下移 1 格", hold: "跳修饰/顶行", holdMode: .trigger)
+        setSlot(.left, primary: "左移/半行", tap: "左移 1 格", hold: "左跳半行", holdMode: .trigger)
+        setSlot(.right, primary: "右移/半行", tap: "右移 1 格", hold: "右跳半行", holdMode: .trigger)
+        setSlot(confirmKey, primary: "确认/修饰", tap: "输入/切修饰", hold: "连发输入", holdMode: .repeat)
+        setSlot(backspaceKey, primary: "退格", tap: "退格 ⌫", hold: "连续退格", holdMode: .repeat)
+        setSlot(spaceKey, primary: "空格", tap: "空格 Space", hold: "连发空格", holdMode: .repeat)
+        setSlot(returnOrDockKey, primary: "回车/停靠", tap: "回车 ↩", hold: "停靠底↔顶", holdMode: .trigger)
+        setSlot(prevPageKey, primary: "上一页", tap: "上一页")
+        setSlot(nextPageKey, primary: "下一页", tap: "下一页")
+        setSlot(closeKey, primary: "退出", tap: "退出键盘")
+
+        return HUDToolReference(
+            id: .virtualKeyboard,
+            name: ToolID.virtualKeyboard.displayName,
+            symbolName: "keyboard",
+            accentHex: "#32ADE6",
+            subtitle: "4 页 10×4 正交 QWERTY · p31n 对称左右修饰键与九宫格（全量接管）",
+            keySummaries: slots
         )
     }
 }
@@ -373,9 +419,9 @@ public enum VirtualKeyboardEffect: Equatable, Sendable {
 
 /// Immutable read-only UI projection emitted by `VirtualKeyboardEngine`.
 public struct VirtualKeyboardSnapshot: Equatable, Sendable {
-    public let layerIndex: Int
-    public let layerName: String
-    public let layerNames: [String]
+    public let pageIndex: Int
+    public let pageName: String
+    public let pageNames: [String]
     public let rows: Int
     public let cols: Int
     public let cells: [VirtualKeyboardCell]
@@ -391,9 +437,9 @@ public struct VirtualKeyboardSnapshot: Equatable, Sendable {
     public let isDone: Bool
 
     public init(
-        layerIndex: Int,
-        layerName: String,
-        layerNames: [String],
+        pageIndex: Int,
+        pageName: String,
+        pageNames: [String],
         rows: Int,
         cols: Int,
         cells: [VirtualKeyboardCell],
@@ -408,9 +454,9 @@ public struct VirtualKeyboardSnapshot: Equatable, Sendable {
         monitorCount: Int,
         isDone: Bool
     ) {
-        self.layerIndex = layerIndex
-        self.layerName = layerName
-        self.layerNames = layerNames
+        self.pageIndex = pageIndex
+        self.pageName = pageName
+        self.pageNames = pageNames
         self.rows = rows
         self.cols = cols
         self.cells = cells
@@ -454,7 +500,7 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
     }
 
     public let config: VirtualKeyboardConfig
-    public private(set) var layerIndex: Int = 0
+    public private(set) var pageIndex: Int = 0
     public private(set) var cursorRow: Int
     public private(set) var cursorCol: Int
     public private(set) var modifierStates: [ModifierKey: ModifierLatchState] = [:]
@@ -475,7 +521,7 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
         self.monitorCount = max(1, monitorCount)
         self.dockPosition = config.initialDockPosition
 
-        if let first = config.layers.first {
+        if let first = config.pages.first {
             self.cursorRow = max(0, min(config.initialRow, first.rows - 1))
             self.cursorCol = max(0, min(config.initialCol, first.cols - 1))
             self.isDone = false
@@ -546,14 +592,14 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
             return
         }
 
-        // 3. Layer switching (`Vol+` / `Vol-`) — preserves active modifiers and cursor slot
-        if key == config.prevLayerKey {
-            cycleLayer(step: -1, effects: &effects)
+        // 3. Page switching (`Vol+` / `Vol-`) — preserves active modifiers and cursor slot
+        if key == config.prevPageKey {
+            cyclePage(step: -1, effects: &effects)
             activePress = .consumed(key: key, pressedCell: nil)
             return
         }
-        if key == config.nextLayerKey {
-            cycleLayer(step: 1, effects: &effects)
+        if key == config.nextPageKey {
+            cyclePage(step: 1, effects: &effects)
             activePress = .consumed(key: key, pressedCell: nil)
             return
         }
@@ -674,10 +720,10 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
     // MARK: - Cell Activation & Cursor Motion
 
     private mutating func activateCurrentCell(nowNs: UInt64, effects: inout [VirtualKeyboardEffect]) {
-        guard let layer = currentLayer, let cell = layer.cell(row: cursorRow, col: cursorCol) else {
+        guard let page = currentPage, let cell = page.cell(row: cursorRow, col: cursorCol) else {
             return
         }
-        let cellIdx = cursorRow * layer.cols + cursorCol
+        let cellIdx = cursorRow * page.cols + cursorCol
 
         switch cell.kind {
         case .key(let logicalKey):
@@ -773,16 +819,16 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
     }
 
     private mutating func stepCursor(_ dir: Direction2D) {
-        guard let layer = currentLayer else { return }
+        guard let page = currentPage else { return }
         switch dir {
         case .left:
-            cursorCol = (cursorCol - 1 + layer.cols) % layer.cols
+            cursorCol = (cursorCol - 1 + page.cols) % page.cols
         case .right:
-            cursorCol = (cursorCol + 1) % layer.cols
+            cursorCol = (cursorCol + 1) % page.cols
         case .up:
-            cursorRow = (cursorRow - 1 + layer.rows) % layer.rows
+            cursorRow = (cursorRow - 1 + page.rows) % page.rows
         case .down:
-            cursorRow = (cursorRow + 1) % layer.rows
+            cursorRow = (cursorRow + 1) % page.rows
         }
     }
 
@@ -790,36 +836,36 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
     /// - Horizontal: jumps an additional `cols/2 - 1` cells (total = exact half-row `cols/2` with wrap, zero bounce).
     /// - Vertical: snaps straight to top row (`↑`) or bottom modifier row (`↓`), keeping wrap if started at the edge.
     private mutating func performHoldJump(_ dir: Direction2D, startRow: Int) {
-        guard let layer = currentLayer else { return }
-        let extraHorizontal = max(0, (layer.cols / 2) - 1)
+        guard let page = currentPage else { return }
+        let extraHorizontal = max(0, (page.cols / 2) - 1)
         switch dir {
         case .right:
-            cursorCol = (cursorCol + extraHorizontal) % layer.cols
+            cursorCol = (cursorCol + extraHorizontal) % page.cols
         case .left:
-            cursorCol = ((cursorCol - extraHorizontal) % layer.cols + layer.cols) % layer.cols
+            cursorCol = ((cursorCol - extraHorizontal) % page.cols + page.cols) % page.cols
         case .down:
-            if startRow == layer.rows - 1 {
+            if startRow == page.rows - 1 {
                 cursorRow = 0
             } else {
-                cursorRow = layer.rows - 1
+                cursorRow = page.rows - 1
             }
         case .up:
             if startRow == 0 {
-                cursorRow = layer.rows - 1
+                cursorRow = page.rows - 1
             } else {
                 cursorRow = 0
             }
         }
     }
 
-    private mutating func cycleLayer(step: Int, effects: inout [VirtualKeyboardEffect]) {
-        guard !config.layers.isEmpty else { return }
-        let count = config.layers.count
-        layerIndex = ((layerIndex + step) % count + count) % count
-        if let layer = currentLayer {
-            cursorRow = max(0, min(cursorRow, layer.rows - 1))
-            cursorCol = max(0, min(cursorCol, layer.cols - 1))
-            effects.append(.flashHint(layer.name))
+    private mutating func cyclePage(step: Int, effects: inout [VirtualKeyboardEffect]) {
+        guard !config.pages.isEmpty else { return }
+        let count = config.pages.count
+        pageIndex = ((pageIndex + step) % count + count) % count
+        if let page = currentPage {
+            cursorRow = max(0, min(cursorRow, page.rows - 1))
+            cursorCol = max(0, min(cursorCol, page.cols - 1))
+            effects.append(.flashHint(page.name))
         }
     }
 
@@ -877,13 +923,13 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
         }
     }
 
-    private var currentLayer: VirtualKeyboardLayerSpec? {
-        guard layerIndex >= 0, layerIndex < config.layers.count else { return nil }
-        return config.layers[layerIndex]
+    private var currentPage: VirtualKeyboardPageSpec? {
+        guard pageIndex >= 0, pageIndex < config.pages.count else { return nil }
+        return config.pages[pageIndex]
     }
 
     private func buildSnapshot() -> VirtualKeyboardSnapshot {
-        let layer = currentLayer ?? VirtualKeyboardLayerSpec(id: "empty", name: "", rows: 1, cols: 1, cells: [])
+        let page = currentPage ?? VirtualKeyboardPageSpec(id: "empty", name: "", rows: 1, cols: 1, cells: [])
         let activeBadges: [VirtualKeyboardModifierBadge] = VirtualKeyboardConfig.canonicalModifierOrder.compactMap { mod in
             guard let state = modifierStates[mod], state != .off else { return nil }
             return VirtualKeyboardModifierBadge(modifier: mod, state: state)
@@ -898,12 +944,12 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
         }
 
         return VirtualKeyboardSnapshot(
-            layerIndex: layerIndex,
-            layerName: layer.name,
-            layerNames: config.layers.map(\.name),
-            rows: layer.rows,
-            cols: layer.cols,
-            cells: layer.cells,
+            pageIndex: pageIndex,
+            pageName: page.name,
+            pageNames: config.pages.map(\.name),
+            rows: page.rows,
+            cols: page.cols,
+            cells: page.cells,
             cursorRow: cursorRow,
             cursorCol: cursorCol,
             modifierStates: modifierStates,

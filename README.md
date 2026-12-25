@@ -4,20 +4,20 @@
 
 <p align="center"><a href="#en">English</a></p>
 
-把 **小米蓝牙遥控器 2 Pro (`RC003`)** 改造成面向 macOS 的单手无线输入设备（支持冬天揣口袋盲操）：围绕 **13 键 1KRO 独立层状态机**、**Clickey 风格全屏遮罩（展开式键位图 & 内置网格指针工具）**、**内置无焦点正交虚拟键盘**、**120 Hz 平滑光标与触控板级滚轮**、以及 **第三方语音输入法双态唤醒**。
+把 **小米蓝牙遥控器 2 Pro (`RC003`)** 改造成面向 macOS 的单手无线输入设备（支持冬天揣口袋盲操）：围绕 **13 键 1KRO 独立层状态机**、**Clickey 风格全屏总览与内置网格指针工具**、**内置无焦点正交虚拟键盘**、**120 Hz 平滑光标与触控板级滚轮**、以及 **第三方语音输入法双态唤醒**。
 
-> 当前阶段：**Phase 1 v1 应用、内置网格指针与内置虚拟键盘工具已落地（SwiftPM 三层解耦工程 + 31 项 Swift Testing 单测，可安装至 `/Applications/Keymote.app` 直接真机日常使用）**。
+> 当前阶段：**Phase 1 v1 应用、内置网格指针与内置虚拟键盘工具已落地（三个 SwiftPM 模块解耦工程 + 31 项 Swift Testing 单测，可安装至 `/Applications/Keymote.app` 直接真机日常使用）**。
 
 ## v1 已实现能力
 
 - **零拆机原厂直连 + 原生键屏蔽**：基于 macOS `IOHIDDevice + IOHIDManager` 双路去重读取 13 颗原始按键，启动时通过 `hidutil` 仅对 `RC003` 屏蔽原生系统键，退出自动恢复。
 - **独立层 1KRO 引擎 (`KeymoteCore`)**：
-  - 概念清晰分为 **层 (`Layer`)**、**动作 (`Action` / `HoldAction`)** 与 **交互工具 (`Tool`)**；各层完全独立不穿透，单键支持 `tap` / `doubleTap` / `hold(.trigger | .repeat | .continuous)` 与按需零延迟消歧；
-  - 完整支持区分左右的**纯修饰键组合**（原生适配微信输入法 `左⌃左⇧左⌘` 开关语音与 `右⌃右⇧右⌘` 按住说话），蓝牙断连/休眠自动释放防卡键。
-- **Clickey 统一视觉全屏遮罩**：
-  - **全屏键位卡**：长按 `电源键` 开关（toggle）当前层 13 键展开三手势图（中置 `RC003` + 左右贝塞尔引线），开启后可直接单击/双击电源键在键位卡界面循环切层（预置 `默认 / 层 2 / 层 3`），再次长按关闭；
-  - **内置网格指针工具 (`ToolID.gridPointer`)**：`OK` 长按对称进/退，采用 **6 层 `2×2` 四叉树（`1/4096` 精度）+ `3+2+1` 矢量方向箭头组合预览**（`8×8` 三箭头 → `4×4` 两箭头 → `2×2` 单箭头），内置 5 态点击动作（左/右/双击/仅移动/两段式平滑拖拽）与多屏切换；
-  - **内置无焦点虚拟键盘 (`ToolID.virtualKeyboard`)**：默认层 `TV` 单击 0ms 对称进/退，`.statusBar` 紧凑悬浮面板（不抢焦点、不遮挡中文输入法候选窗、支持顶/底停靠）；提供 **4 套 10×4 正交子层**（`字母`含微软双拼 `;`、`数符`含 `p31n` 风格九宫格主键盘数字 `0–9`、`导航`含十字导航与系统音量/亮度/媒体/截图、`功能`含 `F1–F20` 与 Carbon 中英切换）、`p31n` 对称左右可叠加三态修饰键栏（`关 → 单次粘滞 → 锁定`）、十字盘长按半行跳/纵跳顶底及物理键直出退格/空格/回车。
+  - 术语清晰收敛为 **层 (`Layer`)**、**动作 (`Action` / `HoldAction`)**、**工具 (`Tool`)** 与 **总览 (`Overview`)**；各层完全独立不穿透，单键支持 `tap` / `doubleTap` / `hold(.trigger | .repeat | .continuous)` 与按需零延迟消歧；
+  - 完整支持区分左右的**纯修饰键组合**（原生适配微信输入法 `左⌃左⇧左⌘` 开关语音与 `右⌃右⇧右⌘` 按住说话），蓝牙断连/休眠自动释放防卡键并关闭活跃工具。
+- **统一全屏总览与内置交互工具**：
+  - **全屏总览 (`Overview`)**：长按 `电源键` 打开并全量接管 13 键，一屏统一查阅全部 **层**（`默认 / 层 2 / 层 3`）与 **工具**（`网格指针 / 虚拟键盘`）的 SayAll 展开三手势图（中置 `RC003` + 贝塞尔引线）；支持 `←/→`（或 `音±`）切换、`↑/↓` 在层与工具间快跳、`OK` 直接切层或启动工具、`返回/电源` 关闭不漏键；
+  - **内置网格指针工具 (`ToolID.gridPointer`)**：`OK` 长按对称进/退，采用 **6 级 `2×2` 四叉树（`1/4096` 精度）+ `3+2+1` 矢量方向箭头组合预览**（`8×8` 三箭头 → `4×4` 两箭头 → `2×2` 单箭头），内置 5 态点击动作（左/右/双击/仅移动/两段式平滑拖拽）与多屏切换；
+  - **内置无焦点虚拟键盘 (`ToolID.virtualKeyboard`)**：默认层 `TV` 单击 0ms 对称进/退，`.statusBar` 紧凑悬浮面板（不抢焦点、不遮挡中文输入法候选窗、支持顶/底停靠）；提供 **4 页 10×4 正交布局**（`字母`含微软双拼 `;`、`数符`含 `p31n` 风格九宫格主键盘数字 `0–9`、`导航`含十字导航与系统音量/亮度/媒体/截图、`功能`含 `F1–F20` 与 Carbon 中英切换）、`p31n` 对称左右可叠加三态修饰键栏（`关 → 单次粘滞 → 锁定`）、十字盘长按半行跳/纵跳顶底及物理键直出退格/空格/回车。
 - **120 Hz 平滑运动与网页浏览闭环**：十字盘单击方向键 / 长按平滑移光标，`Vol±` 单击翻页 / 双击回顶到底 / 长按 120 Hz 触控板级连续滚轮（带 `CGScrollPhase` 绕开 Mos 等工具劫持、对齐 `p31n` 速度曲线），`返回 / 主页` 覆盖切标签、`Cmd+W` 与原生调度中心。
 
 ## 快速构建与安装（仅需 Command Line Tools）
@@ -47,7 +47,7 @@ swift test --enable-swift-testing --disable-xctest
 - [架构路线与交互构想](docs/architecture-and-ideas.md) — 路线取舍、真实使用画像、13 键 1KRO 状态机与分阶段演进路线。
 - [脑暴灵感池](docs/brainstorm-ideas.md) — 跨项目借鉴（`Touckey` / `Clickey` / `FilmWM` / `P31n` / `KeyPulse`）与口袋盲操发散点子汇总。
 - [社区项目巡礼与创意拆解](docs/community-references.md) — 除 `SayAll` 外 10+ 款 `RC003` 开源项目的交互与工程思路摘录。
-- 讨论与里程碑纪要：[2026-12-21 硬件摸底与立项](docs/notes/2026-12-21-hardware-recon.md) · [2026-12-23 v1 工程落地与网格指针](docs/notes/2026-12-23-v1-mvp-and-grid-pointer.md) · [2026-12-25 虚拟键盘工具](docs/notes/2026-12-25-virtual-keyboard-tool.md)。
+- 讨论与里程碑纪要：[2026-12-21 硬件摸底与立项](docs/notes/2026-12-21-hardware-recon.md) · [2026-12-23 v1 工程落地与网格指针](docs/notes/2026-12-23-v1-mvp-and-grid-pointer.md) · [2026-12-25 虚拟键盘与总览升级](docs/notes/2026-12-25-virtual-keyboard-tool.md)。
 - [智能体与开发指南](AGENTS.md) — 当前阶段边界、文档事实层级、不可妥协约束与代码地图。
 
 ## 附带工具：可视化 HID 并发与鬼影探针
@@ -77,7 +77,7 @@ open "dist/Keymote HID Probe.app"
 
 <p align="center"><a href="#zh">简体中文</a></p>
 
-Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-handed wireless controller for macOS (designed for eyes-free pocket operation): built around a **13-key 1KRO independent-layer state machine**, **Clickey-style full-screen overlays (expanded keymap reference & built-in Grid Pointer tool)**, a **non-activating orthographic Virtual Keyboard**, **120 Hz smooth pointer & trackpad-phase scrolling**, and **dual-mode third-party voice input triggering**.
+Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-handed wireless controller for macOS (designed for eyes-free pocket operation): built around a **13-key 1KRO independent-layer state machine**, **Clickey-style full-screen Overview & built-in Grid Pointer tool**, a **non-activating orthographic Virtual Keyboard**, **120 Hz smooth pointer & trackpad-phase scrolling**, and **dual-mode third-party voice input triggering**.
 
 > Current phase: **Phase 1 v1 app, built-in Grid Pointer, and built-in Virtual Keyboard are live (3-target SwiftPM architecture + 31 Swift Testing unit tests, installable to `/Applications/Keymote.app` for daily use)**.
 
@@ -85,12 +85,12 @@ Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-hande
 
 - **Zero-disassembly HID capture + native key shield**: Reads all 13 raw `RC003` keys via deduplicated `IOHIDDevice + IOHIDManager` callbacks while temporarily neutralizing macOS native actions via scoped `hidutil UserKeyMapping` (automatically restored on exit).
 - **Independent-layer 1KRO engine (`KeymoteCore`)**:
-  - Clean separation of **Layers (`Layer`)**, **Actions (`Action` / `HoldAction`)**, and **Interactive Tools (`Tool`)**; layers are strictly independent with zero fallthrough, supporting `tap` / `doubleTap` / `hold(.trigger | .repeat | .continuous)` and lazy zero-penalty disambiguation;
-  - Explicit left/right **modifier-only chords** (`KeyChord`) via `CGEvent` `flagsChanged` + device masks (supporting WeType's `Left ⌃⇧⌘` toggle & `Right ⌃⇧⌘` push-to-talk), with automatic anti-stuck-key cleanup on disconnect or sleep.
-- **Unified Clickey-style full-screen overlays**:
-  - **Full-screen keymap reference**: Hold `Power` to toggle a SayAll-inspired 13-key expanded 3-gesture diagram with Bézier leader lines, then tap/double-tap `Power` directly inside the overlay to cycle layers (`Base / Layer 2 / Layer 3`) and hold `Power` again to dismiss;
+  - Clean terminology separating **Layers (`Layer`)**, **Actions (`Action` / `HoldAction`)**, **Tools (`Tool`)**, and **Overview (`Overview`)**; layers are strictly independent with zero fallthrough, supporting `tap` / `doubleTap` / `hold(.trigger | .repeat | .continuous)` and lazy zero-penalty disambiguation;
+  - Explicit left/right **modifier-only chords** (`KeyChord`) via `CGEvent` `flagsChanged` + device masks (supporting WeType's `Left ⌃⇧⌘` toggle & `Right ⌃⇧⌘` push-to-talk), with automatic anti-stuck-key and active-tool cleanup on disconnect or sleep.
+- **Unified full-screen Overview & built-in interactive tools**:
+  - **Full-screen Overview (`Overview`)**: Hold `Power` to open a full-takeover SayAll-inspired 13-key reference covering both **Layers** (`Base / Layer 2 / Layer 3`) and **Tools** (`Grid Pointer / Virtual Keyboard`); browse with `←/→` (or `Vol±`), jump between layers & tools with `↑/↓`, press `OK` to switch layers or launch tools directly, and `Back`/`Power` to dismiss cleanly;
   - **Built-in Grid Pointer tool (`ToolID.gridPointer`)**: Symmetric `OK` long-press enter/exit, **6-level `2×2` quadtree (`1/4096` precision) with `3+2+1` vector-arrow combo previews** (`8×8` → `4×4` → `2×2` | `4×4` → `2×2` | `2×2`), 5-mode click cycle (left / right / double-click / move-only / smooth 2-stage drag), and multi-monitor switching;
-  - **Built-in non-activating Virtual Keyboard (`ToolID.virtualKeyboard`)**: Symmetric 0ms `TV` tap enter/exit, compact `.statusBar` floating panel (never steals focus or obscures IME candidate popups; bottom/top dock toggle); **4 uniform 10×4 orthographic sub-layers** (`Letters` with Shuangpin `;`, `Num/Sym` with a `p31n`-style 3×3 numpad emitting standard top-row `digit0–9` keys, `Nav/Sys` with cross-navigation plus volume/brightness/media/screenshots, and `Fn` with `F1–F20` + Carbon input-source switching), `p31n`-mirrored stackable left/right 3-state modifiers (`Off → Sticky → Lock`), D-pad hold half-row/edge jumps, and physical shortcuts for Backspace, Space, and Return.
+  - **Built-in non-activating Virtual Keyboard (`ToolID.virtualKeyboard`)**: Symmetric 0ms `TV` tap enter/exit, compact `.statusBar` floating panel (never steals focus or obscures IME candidate popups; bottom/top dock toggle); **4 uniform 10×4 orthographic pages** (`Letters` with Shuangpin `;`, `Num/Sym` with a `p31n`-style 3×3 numpad emitting standard top-row `digit0–9` keys, `Nav/Sys` with cross-navigation plus volume/brightness/media/screenshots, and `Fn` with `F1–F20` + Carbon input-source switching), `p31n`-mirrored stackable left/right 3-state modifiers (`Off → Sticky → Lock`), D-pad hold half-row/edge jumps, and physical shortcuts for Backspace, Space, and Return.
 - **120 Hz smooth motion & web browsing bindings**: D-pad tap for arrows / hold for smooth pointer gliding; `Vol±` tap for `Page Up`/`Page Down`, double-tap for `Home`/`End`, hold for 120 Hz trackpad-phase pixel scrolling (`CGScrollPhase` bypasses scroll enhancers like Mos and matches a measured `p31n` curve); `Back`/`Home` tab switching, `Cmd+W`, and native Mission Control.
 
 ## Quick Build & Install (Command Line Tools Only)
@@ -120,7 +120,7 @@ swift test --enable-swift-testing --disable-xctest
 - [Architecture & Interaction Ideas](docs/architecture-and-ideas.md) — Path trade-offs, usage profiles, 13-key 1KRO state machine, and phased roadmap.
 - [Brainstorm Vault](docs/brainstorm-ideas.md) — Cross-project takeaways (`Touckey` / `Clickey` / `FilmWM` / `P31n` / `KeyPulse`) and eyes-free pocket ideas.
 - [Community References](docs/community-references.md) — Interaction and engineering highlights from 10+ open-source `RC003` projects beyond `SayAll`.
-- Chronological notes: [2026-12-21 Hardware Recon](docs/notes/2026-12-21-hardware-recon.md) · [2026-12-23 v1 MVP & Grid Pointer](docs/notes/2026-12-23-v1-mvp-and-grid-pointer.md) · [2026-12-25 Virtual Keyboard Tool](docs/notes/2026-12-25-virtual-keyboard-tool.md).
+- Chronological notes: [2026-12-21 Hardware Recon](docs/notes/2026-12-21-hardware-recon.md) · [2026-12-23 v1 MVP & Grid Pointer](docs/notes/2026-12-23-v1-mvp-and-grid-pointer.md) · [2026-12-25 Virtual Keyboard & Overview](docs/notes/2026-12-25-virtual-keyboard-tool.md).
 - [Agent & Contributor Guide](AGENTS.md) — Current phase gate, documentation truth hierarchy, frozen constraints, and code map.
 
 ## Companion Tool: Visual HID Concurrency & Ghosting Probe
