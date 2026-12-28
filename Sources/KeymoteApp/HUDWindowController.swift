@@ -135,7 +135,7 @@ final class HUDWindowController {
         }
 
         if let visibleFrame = screen?.visibleFrame {
-            let size = NSSize(width: 380, height: 44)
+            let size = NSSize(width: 560, height: 44)
             let x = visibleFrame.midX - size.width / 2
             let y = visibleFrame.minY + 26
             pillPanel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)

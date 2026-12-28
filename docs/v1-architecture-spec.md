@@ -184,7 +184,7 @@ flowchart TD
 
 - 两层通过 `Keymap.layerOrder = [.base, .media]` 排序，保持跨层一致的全局锚点键：
   - **电源 (`Power`)**：单击松手即切换层（2 层预设省去 `doubleTap` 等待窗口，实现 0ms 松手切层）/ 长按（≥ 260ms）`Action.toggleOverview` 打开全屏 **总览 (`Overview`)**（工具内按电源自动退出工具并切层或直达对应工具总览页签）
-  - **语音 (`Voice`)**：短按微信输入法开关语音（`左⌃左⇧左⌘`）/ 长按按住说话（`右⌃右⇧右⌘`）；工具内使用语音不退出当前工具
+  - **语音 (`Voice`)**：短按微信输入法开关语音（`左⌃左⇧左⌘`，200ms 双击消歧窗）/ 双击循环切换麦源（`cycleVoiceMicSource`）/ 长按按住说话（`右⌃右⇧右⌘`，0 额外延迟）；工具内使用语音不退出当前工具
   - **OK 长按 / TV 单击**：全层一致进入 **网格指针** 与 **虚拟键盘**，避免切层后工具入口漂移
 
 ### 5.1 `默认` 层（`.base`：日常浏览与轻光标底座）
@@ -199,7 +199,7 @@ flowchart TD
 | `Menu` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：下一曲（`NX_KEYTYPE_FAST`）；双击：上一曲（`NX_KEYTYPE_REWIND`）；长按（≥ 260ms）：播放/暂停（`NX_KEYTYPE_PLAY`） |
 | `Vol+` | `tap` / `doubleTap` / `hold (.continuous)` | 单击：`Page Up`；双击：`Home`；按住（≥ 200ms）：120 Hz 平滑上滚（带 `CGScrollPhase` 避免 Mos 劫持，对齐 `p31n` 曲线） |
 | `Vol-` | `tap` / `doubleTap` / `hold (.continuous)` | 单击：`Page Down`；双击：`End`；按住（≥ 200ms）：120 Hz 平滑下滚 |
-| `Voice` | `tap` / `hold (.continuous)` | 短按：`左⌃左⇧左⌘`（微信输入法开关语音）；长按：`右⌃右⇧右⌘`（微信输入法按住说话，松手结束） |
+| `Voice` | `tap` / `doubleTap` / `hold (.continuous)` | 短按：`左⌃左⇧左⌘`（微信输入法开关语音）；双击：循环切换麦源（单物理默认麦时二选一 `跟随系统 ↔ 遥控器麦`）；长按：`右⌃右⇧右⌘`（按住说话，松手结束） |
 | `TV` | `tap` | 单击（0ms）：打开内置 **虚拟键盘工具 (`ToolID.virtualKeyboard`)**（工具内短按 `TV` 退出、长按 `TV` 下→上→左→右循环移位） |
 
 ### 5.2 `影音` 层（`.media`：视频、音乐与演示通用控制）
@@ -214,7 +214,7 @@ flowchart TD
 | `Home` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`M`（播放器静音）；双击：`C`（字幕开关）；长按（≥ 260ms）：系统全局静音（`NX_KEYTYPE_MUTE`） |
 | `Menu` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：下一曲；双击：上一曲；长按（≥ 260ms）：全局播放/暂停（后台音乐不受焦点影响） |
 | `Vol+ / Vol-` | `hold (.repeat, fireOnDown: true)` | 0ms 即触系统音量 `+ / -`（支持快速连按不误触静音），按住（≥ 240ms）80ms 连发调节 |
-| `Voice` | `tap` / `hold (.continuous)` | 同 `默认` 层（短按开关语音 / 长按按住说话） |
+| `Voice` | `tap` / `doubleTap` / `hold (.continuous)` | 同 `默认` 层（短按开关语音 / 双击切换麦源 / 长按按住说话） |
 | `TV` | `tap` | 同 `默认` 层（0ms 打开内置 **虚拟键盘工具**） |
 
 ---

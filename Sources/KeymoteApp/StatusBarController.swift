@@ -271,8 +271,7 @@ private struct MenuBarPopoverView: View {
                 Button {
                     viewModel.selectVoiceMicSource(.systemDefault)
                 } label: {
-                    let suffix = voice.defaultSystemInputName.map { "（\($0)）" } ?? ""
-                    menuItemLabel("跟随系统\(suffix)", selected: selected == .systemDefault)
+                    menuItemLabel(voice.formattedSourceLabel(.systemDefault), selected: selected == .systemDefault)
                 }
 
                 Button {
@@ -298,10 +297,11 @@ private struct MenuBarPopoverView: View {
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(palette.inkPrimary)
 
-                    Text(selected.displayName)
+                    Text(voice.formattedSourceLabel(selected))
                         .font(KM.TypeScale.label(.medium))
                         .foregroundStyle(palette.inkPrimary)
                         .lineLimit(1)
+                        .truncationMode(.tail)
 
                     Spacer(minLength: 0)
 
@@ -460,7 +460,7 @@ private struct MenuBarPopoverView: View {
         let voice = snap.voice
         switch voice.config.selectedSource {
         case .systemDefault:
-            return voice.defaultSystemInputName ?? "系统默认"
+            return voice.defaultSystemInputName != nil ? "已就绪" : "系统默认"
         case .audioDevice(let uid, _):
             if voice.availableInputs.contains(where: { $0.uid == uid }) {
                 return voice.isToggleSessionActive ? "语音中" : "已就绪"

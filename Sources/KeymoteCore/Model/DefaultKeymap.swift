@@ -25,12 +25,13 @@ public enum DefaultKeymap {
         hudLabel: "切层"
     )
 
-    /// Shared Voice-key behavior (WeType short-tap toggle / hold push-to-talk),
+    /// Shared Voice-key behavior (WeType short-tap toggle / double-tap cycle mic source / hold push-to-talk),
     /// routed through `VoiceSessionCoordinator` for mic-source switching and optional RC003 ATVV audio.
     public static let voiceBehavior = KeyBehavior(
         tap: .voiceToggle(weTypeToggleVoiceChord),
+        doubleTap: .cycleVoiceMicSource,
         hold: .continuous(.voicePushToTalk(weTypePushToTalkChord)),
-        timing: TimingOverride(holdMs: 220),
+        timing: TimingOverride(holdMs: 220, doubleTapWindowMs: 200),
         hudLabel: "语音"
     )
 

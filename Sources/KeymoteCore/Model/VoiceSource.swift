@@ -62,6 +62,18 @@ public struct AudioInputDeviceInfo: Codable, Equatable, Hashable, Identifiable, 
             outputChannelCount > 0 &&
             VirtualMicDriverSpec.compatibleLoopbackUIDs.contains(uid)
     }
+
+    /// Process-private / auto-generated CoreAudio aggregate devices (e.g., `CADefaultDeviceAggregate-<pid>-0`
+    /// created internally by `AVAudioEngine`) that are not real user-selectable microphones.
+    public var isSystemInternalAggregate: Bool {
+        Self.isSystemInternalAggregateIdentifier(uid) || Self.isSystemInternalAggregateIdentifier(name)
+    }
+
+    public static func isSystemInternalAggregateIdentifier(_ value: String) -> Bool {
+        value.hasPrefix("CADefaultDeviceAggregate-") ||
+            value.hasPrefix("~:") ||
+            value.contains("AggregateDevice-")
+    }
 }
 
 /// Constants and loopback selection policy for the MIT clean-room `KeymoteMic.driver` HAL plugin
@@ -279,7 +291,7 @@ public enum VoiceMicSourceResolver {
     ) -> [AudioInputDeviceInfo] {
         devices.filter { device in
             guard device.inputChannelCount > 0 else { return false }
-            if device.isKeymoteVirtualMic || device.isKnownLoopbackVirtualMic {
+            if device.isSystemInternalAggregate || device.isKeymoteVirtualMic || device.isKnownLoopbackVirtualMic {
                 return false
             }
             if let activeVirtualMic, device.uid == activeVirtualMic.uid {
@@ -328,21 +340,42 @@ public enum VoiceMicSourceResolver {
         }
     }
 
-    /// Deterministic cycle order: `systemDefault` -> `remoteMic` (when virtual mic available or selected) -> physical inputs.
+    /// Deterministic cycle order:
+    /// - When only one physical mic exists and it is already macOS's default input, deduplicates into a crisp
+    ///   2-way toggle (`systemDefault <-> remoteMic`) so double-tapping doesn't pass through a redundant item.
+    /// - Otherwise cycles `systemDefault -> remoteMic -> physical inputs...`.
     public static func nextCycledSource(
         current: VoiceMicSource,
         availableInputs: [AudioInputDeviceInfo],
         activeVirtualMic: AudioInputDeviceInfo?
     ) -> VoiceMicSource {
+        let physicals = physicalInputs(from: availableInputs, activeVirtualMic: activeVirtualMic)
+        let deduplicateSoleDefault = physicals.count == 1 && physicals[0].isDefaultInput && (activeVirtualMic != nil || current.isRemoteMic)
+
         var candidates: [VoiceMicSource] = [.systemDefault]
         if activeVirtualMic != nil || current.isRemoteMic {
             candidates.append(.remoteMic)
         }
-        for dev in physicalInputs(from: availableInputs, activeVirtualMic: activeVirtualMic) {
-            candidates.append(.audioDevice(uid: dev.uid, name: dev.name))
+        if !deduplicateSoleDefault {
+            for dev in physicals {
+                candidates.append(.audioDevice(uid: dev.uid, name: dev.name))
+            }
         }
+
         guard candidates.count > 1 else { return current }
-        if let idx = candidates.firstIndex(where: { $0.stableID == current.stableID }) {
+
+        // If user previously chose the sole default physical mic explicitly, treat it as `.systemDefault`
+        // so the next cycle step jumps directly to `.remoteMic` instead of a no-op switch.
+        let effectiveCurrentID: String
+        if deduplicateSoleDefault,
+           case .audioDevice(let uid, _) = current,
+           uid == physicals[0].uid {
+            effectiveCurrentID = VoiceMicSource.systemDefault.stableID
+        } else {
+            effectiveCurrentID = current.stableID
+        }
+
+        if let idx = candidates.firstIndex(where: { $0.stableID == effectiveCurrentID }) {
             return candidates[(idx + 1) % candidates.count]
         }
         return candidates[0]
@@ -398,6 +431,21 @@ public struct VoiceSessionSnapshot: Equatable, Sendable {
 
     public var defaultSystemInputName: String? {
         availableInputs.first(where: \.isDefaultInput)?.name
+    }
+
+    /// Formats a source for UI/HUD display, appending the active macOS default mic in parentheses for `.systemDefault`.
+    public func formattedSourceLabel(_ source: VoiceMicSource) -> String {
+        switch source {
+        case .systemDefault:
+            if let name = defaultSystemInputName, !name.isEmpty {
+                return "跟随系统（\(name)）"
+            }
+            return "跟随系统"
+        case .remoteMic:
+            return "遥控器麦"
+        case .audioDevice(_, let name):
+            return name
+        }
     }
 
     public var resolvedSource: ResolvedVoiceMicSource {

@@ -120,7 +120,8 @@ public enum VoiceMicRoutingMode: String, Codable, CaseIterable, Hashable, Sendab
 
 | 维度 | 解析结果为「系统 / 指定物理麦」 | 解析结果为「遥控器麦 (ATVV)」 |
 | --- | --- | --- |
-| **短按 `Voice`（`.voiceToggle`）** | 若选特定物理麦且为 `scopedDefaultSwitch`：奇数次短按临时切入目标麦并标记 toggle 会话，偶数次短按发结束键并在提交窗后恢复原默认麦；选 `systemDefault` 时 0ms 零干预直发 | **不发开关热键**（因 RC003 原厂固件不支持主动 `MIC_OPEN`，松手即无音频），丢弃短暂 pre-roll 并在 HUD 轻提示 `遥控器麦请按住说话` |
+| **短按 `Voice`（`.voiceToggle`）** | 经 200ms 双击消歧窗后触发；若选特定物理麦且为 `scopedDefaultSwitch`：奇数次短按临时切入目标麦并标记 toggle 会话，偶数次短按发结束键并在提交窗后恢复原默认麦；选 `systemDefault` 时直接发键 | **不发开关热键**（因 RC003 原厂固件不支持主动 `MIC_OPEN`，松手即无音频），丢弃短暂 pre-roll 并在 HUD 轻提示 `遥控器麦请按住说话` |
+| **双击 `Voice`（`.cycleVoiceMicSource`）** | 200ms 窗口内第二下 `keyDown` 0ms 立即循环切麦源；若本机仅有 1 颗物理麦且即当前系统默认麦，自动去重为 `跟随系统 ↔ 遥控器麦` 二选一秒切 | 同左（直接切走，不误弹“请按住说话”提示），底部 HUD 立刻闪现新麦源 |
 | **长按 `Voice`（`.voicePushToTalk`）** | 开始：按需切麦 → 按下 PTT 组合键；松手：释放组合键 → 延迟提交窗（默认 `250 ms`）恢复原默认麦 | `keyDown` / `AUDIO_START` 立即缓冲 `pre-roll`（上限 1.5s）→ 达长按阈值切麦、冲刷 `pre-roll` 并按下 PTT 组合键 → 实时灌入后续 PCM → 松手后 `drain` 排空队列再释放 PTT 组合键 → 提交窗后恢复原默认麦 |
 | **不可用自动回退** | 若指定物理麦已拔出/断开，且开启自动回退：回退至当前系统默认麦并提示 | 若 BLE 未连或无可用虚拟麦驱动，且开启自动回退：回退至当前系统默认麦并提示（此时允许短按开关） |
 | **60 秒原厂断流保护** | 无上限 | 录音期间在 HUD 显示实时时长/剩余提醒；若按住期间收到远端提前 `STREAM_STOP`，立即排空、释放 PTT 热键、恢复原默认麦并提示 `遥控器麦已达 60s 上限` |

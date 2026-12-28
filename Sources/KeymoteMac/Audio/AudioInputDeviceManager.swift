@@ -67,10 +67,15 @@ public final class CoreAudioInputDeviceManager: AudioInputRouting, @unchecked Se
 
         for deviceID in deviceIDs {
             guard !Self.isHiddenDevice(deviceID: deviceID) else { continue }
+            guard !Self.isAutoAggregateDevice(deviceID: deviceID) else { continue }
             guard let uid = Self.stringProperty(deviceID: deviceID, selector: kAudioDevicePropertyDeviceUID),
                   !uid.isEmpty,
                   let name = Self.stringProperty(deviceID: deviceID, selector: kAudioObjectPropertyName),
                   !name.isEmpty else {
+                continue
+            }
+            guard !AudioInputDeviceInfo.isSystemInternalAggregateIdentifier(uid),
+                  !AudioInputDeviceInfo.isSystemInternalAggregateIdentifier(name) else {
                 continue
             }
             let inputChannels = Self.channelCount(deviceID: deviceID, scope: kAudioDevicePropertyScopeInput)
@@ -264,6 +269,21 @@ public final class CoreAudioInputDeviceManager: AudioInputRouting, @unchecked Se
         var dataSize = UInt32(MemoryLayout<UInt32>.size)
         let status = AudioObjectGetPropertyData(deviceID, &address, 0, nil, &dataSize, &hidden)
         return status == noErr && hidden != 0
+    }
+
+    private static func isAutoAggregateDevice(deviceID: AudioDeviceID) -> Bool {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyTransportType,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var rawType: UInt32 = 0
+        var dataSize = UInt32(MemoryLayout<UInt32>.size)
+        guard AudioObjectGetPropertyData(deviceID, &address, 0, nil, &dataSize, &rawType) == noErr else {
+            return false
+        }
+        // 'fgrp' = kAudioDeviceTransportTypeAutoAggregate (process-private AVAudioEngine / HAL aggregates)
+        return rawType == 0x66677270
     }
 
     private static func nominalSampleRate(deviceID: AudioDeviceID) -> Double? {

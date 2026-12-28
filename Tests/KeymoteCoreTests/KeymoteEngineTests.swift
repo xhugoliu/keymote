@@ -164,30 +164,45 @@ struct KeymoteEngineTests {
         #expect(releaseOut.effects == [.endContinuous(.movePointer(.left))])
     }
 
-    @Test("语音键同时支持微信输入法短按开关（左修饰键）与长按说话（右修饰键）")
+    @Test("语音键支持微信输入法短按开关（左修饰键）、双击切换麦源与长按说话（右修饰键）")
     func voiceKeySupportsBothWeTypeModes() {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
 
-        // 1. Short tap (< 220ms) triggers Left-modifier toggle chord on release
+        // 1. Short tap (< 220ms) schedules 200ms doubleTap window, then fires Left-modifier toggle chord
         let tapDown = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(100))))
         #expect(tapDown.effects == [.scheduleTimer(.hold, fireAtNs: ms(320))])
 
         let tapUp = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(200))))
         #expect(tapUp.effects == [
             .cancelTimer(.hold),
+            .scheduleTimer(.doubleTap, fireAtNs: ms(400)),
+        ])
+
+        let tapFire = engine.handle(.timerFired(.doubleTap, atNs: ms(400)))
+        #expect(tapFire.effects == [
             .performAction(.voiceToggle(DefaultKeymap.weTypeToggleVoiceChord)),
         ])
 
-        // 2. Long hold (>= 220ms) enters Right-modifier PTT continuous session until release
-        let holdDown = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(500))))
-        #expect(holdDown.effects == [.scheduleTimer(.hold, fireAtNs: ms(720))])
+        // 2. Double tap within 200ms fires cycleVoiceMicSource immediately on 2nd down
+        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(450))))
+        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(500))))
+        let doubleDown = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(600))))
+        #expect(doubleDown.effects == [
+            .cancelTimer(.doubleTap),
+            .performAction(.cycleVoiceMicSource),
+        ])
+        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(640))))
 
-        let holdTick = engine.handle(.timerFired(.hold, atNs: ms(720)))
+        // 3. Long hold (>= 220ms) enters Right-modifier PTT continuous session directly (no doubleTap delay)
+        let holdDown = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(800))))
+        #expect(holdDown.effects == [.scheduleTimer(.hold, fireAtNs: ms(1020))])
+
+        let holdTick = engine.handle(.timerFired(.hold, atNs: ms(1020)))
         #expect(holdTick.effects == [
             .beginContinuous(.voicePushToTalk(DefaultKeymap.weTypePushToTalkChord)),
         ])
 
-        let holdUp = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(1900))))
+        let holdUp = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(2200))))
         #expect(holdUp.effects == [
             .endContinuous(.voicePushToTalk(DefaultKeymap.weTypePushToTalkChord)),
         ])
@@ -668,6 +683,7 @@ struct KeymoteEngineTests {
         #expect(toVK.hud.keySummaries[.menu]?.holdLabel == "切换中英")
         #expect(toVK.hud.keySummaries[.power]?.holdLabel == "总览")
         #expect(toVK.hud.keySummaries[.voice]?.tapLabel == "左⌃左⇧左⌘")
+        #expect(toVK.hud.keySummaries[.voice]?.doubleTapLabel == "切换麦源")
         _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(930))))
 
         // 4. Up/Down jumps from Tool group back to active layer, and back to Tool group
@@ -723,54 +739,61 @@ struct KeymoteEngineTests {
     func sharedPowerAndVoiceAcrossLayersAndTools() {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
 
-        // 1. Media layer carries Voice tap & PTT hold identically to Base
+        // 1. Media layer carries Voice tap, doubleTap & PTT hold identically to Base
         _ = engine.handle(.selectLockedLayer(.media, atNs: ms(10)))
         _ = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(50))))
-        let mediaVoiceTap = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(120))))
-        #expect(mediaVoiceTap.effects == [
+        let mediaVoiceUp = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(120))))
+        #expect(mediaVoiceUp.effects == [
             .cancelTimer(.hold),
+            .scheduleTimer(.doubleTap, fireAtNs: ms(320)),
+        ])
+        let mediaVoiceTap = engine.handle(.timerFired(.doubleTap, atNs: ms(320)))
+        #expect(mediaVoiceTap.effects == [
             .performAction(.voiceToggle(DefaultKeymap.weTypeToggleVoiceChord)),
         ])
 
-        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(250))))
-        let mediaVoiceHold = engine.handle(.timerFired(.hold, atNs: ms(470)))
+        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(400))))
+        let mediaVoiceHold = engine.handle(.timerFired(.hold, atNs: ms(620)))
         #expect(mediaVoiceHold.effects == [.beginContinuous(.voicePushToTalk(DefaultKeymap.weTypePushToTalkChord))])
-        let mediaVoiceUp = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(700))))
-        #expect(mediaVoiceUp.effects == [.endContinuous(.voicePushToTalk(DefaultKeymap.weTypePushToTalkChord))])
+        let mediaVoiceRel = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(850))))
+        #expect(mediaVoiceRel.effects == [.endContinuous(.voicePushToTalk(DefaultKeymap.weTypePushToTalkChord))])
 
-        // 2. Inside Virtual Keyboard: Voice tap & hold work WITHOUT closing the tool
-        _ = engine.handle(.selectLockedLayer(.base, atNs: ms(800)))
-        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(850))))
-        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(890))))
+        // 2. Inside Virtual Keyboard: Voice tap & doubleTap mic-switch work WITHOUT closing the tool
+        _ = engine.handle(.selectLockedLayer(.base, atNs: ms(900)))
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(950))))
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(990))))
         #expect(engine.activeToolID == .virtualKeyboard)
 
-        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(950))))
-        let vkVoiceTap = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(1020))))
-        #expect(vkVoiceTap.effects == [
-            .cancelTimer(.hold),
-            .performAction(.voiceToggle(DefaultKeymap.weTypeToggleVoiceChord)),
+        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(1050))))
+        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(1100))))
+        let vkVoiceDouble = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(1180))))
+        #expect(vkVoiceDouble.effects == [
+            .cancelTimer(.doubleTap),
+            .performAction(.cycleVoiceMicSource),
+            .scheduleTimer(.overlayIdle, fireAtNs: ms(31_180)),
         ])
-        #expect(vkVoiceTap.hud.activeToolID == .virtualKeyboard)
+        #expect(vkVoiceDouble.hud.activeToolID == .virtualKeyboard)
+        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(1220))))
 
         // 3. Inside Virtual Keyboard: Power hold closes tool and opens Overview right on VirtualKeyboard tab (resets 30s idle)
-        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1100))))
-        let vkPowerHold = engine.handle(.timerFired(.hold, atNs: ms(1360)))
-        #expect(vkPowerHold.effects == [.closeTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(31_360))])
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1300))))
+        let vkPowerHold = engine.handle(.timerFired(.hold, atNs: ms(1560)))
+        #expect(vkPowerHold.effects == [.closeTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(31_560))])
         #expect(vkPowerHold.hud.activeToolID == nil)
         #expect(vkPowerHold.hud.showOverview)
         #expect(vkPowerHold.hud.overviewTarget == .tool(.virtualKeyboard))
-        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1420))))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1620))))
 
         // 4. Inside Grid Pointer: Power tap closes tool and switches straight to Media on release (cancels 30s idle)
-        _ = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(1500))))
-        _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(1540))))
-        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(1600))))
-        _ = engine.handle(.timerFired(.hold, atNs: ms(1840)))
-        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(1900))))
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(1700))))
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(1740))))
+        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(1800))))
+        _ = engine.handle(.timerFired(.hold, atNs: ms(2040)))
+        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(2100))))
         #expect(engine.activeToolID == .gridPointer)
 
-        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(2000))))
-        let gridPowerTap = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(2060))))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(2200))))
+        let gridPowerTap = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(2260))))
         #expect(gridPowerTap.effects == [.cancelTimer(.hold), .closeTool(.gridPointer), .cancelTimer(.overlayIdle)])
         #expect(gridPowerTap.hud.activeToolID == nil)
         #expect(gridPowerTap.hud.activeLayerID == .media)

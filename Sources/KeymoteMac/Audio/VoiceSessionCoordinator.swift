@@ -60,7 +60,7 @@ public final class VoiceSessionCoordinator: VoiceActionHandling, @unchecked Send
         self.virtualMic = virtualMic
         self.bleSource = bleSource
         self.defaults = defaults
-        self.config = initialConfig ?? Self.loadConfig(from: defaults, key: configStorageKey)
+        self.config = Self.sanitizedConfig(initialConfig ?? Self.loadConfig(from: defaults, key: configStorageKey))
     }
 
     public func setChordSynthesizer(_ synthesizer: VoiceChordSynthesizing?) {
@@ -271,7 +271,8 @@ public final class VoiceSessionCoordinator: VoiceActionHandling, @unchecked Send
             }
         }
         if announce {
-            postNoticeLocked("麦源：\(source.displayName)")
+            let label = makeSnapshotLocked().formattedSourceLabel(source)
+            postNoticeLocked("麦源：\(label)")
         }
         emitSnapshotLocked()
     }
@@ -610,6 +611,16 @@ public final class VoiceSessionCoordinator: VoiceActionHandling, @unchecked Send
             return VoiceMicConfig()
         }
         return decoded
+    }
+
+    private static func sanitizedConfig(_ config: VoiceMicConfig) -> VoiceMicConfig {
+        var copy = config
+        if case .audioDevice(let uid, let name) = copy.selectedSource,
+           AudioInputDeviceInfo.isSystemInternalAggregateIdentifier(uid) ||
+           AudioInputDeviceInfo.isSystemInternalAggregateIdentifier(name) {
+            copy.selectedSource = .systemDefault
+        }
+        return copy
     }
 
     private func makeSnapshotLocked() -> VoiceSessionSnapshot {

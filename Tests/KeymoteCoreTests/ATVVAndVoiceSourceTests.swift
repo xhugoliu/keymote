@@ -145,12 +145,24 @@ struct ATVVAndVoiceSourceTests {
         let fallbackLoopback = VirtualMicDriverSpec.selectLoopbackDevice(from: [glasses, legacyLoopback])
         #expect(fallbackLoopback == legacyLoopback)
 
-        // Physical input list excludes known loopback virtual mics
+        // Physical input list excludes known loopback virtual mics AND CoreAudio internal auto-aggregates
+        let privateAggregate = AudioInputDeviceInfo(
+            uid: "CADefaultDeviceAggregate-92272-0",
+            name: "CADefaultDeviceAggregate-92272-0",
+            transport: .aggregate,
+            inputChannelCount: 1,
+            outputChannelCount: 2,
+            sampleRate: 48_000
+        )
         let physicals = VoiceMicSourceResolver.physicalInputs(
-            from: [glasses, usbMic, legacyLoopback, keymoteMic],
+            from: [glasses, usbMic, legacyLoopback, keymoteMic, privateAggregate],
             activeVirtualMic: keymoteMic
         )
         #expect(physicals.map(\.uid) == ["bt-glasses-uid", "usb-mic-uid"])
+
+        let snap = VoiceSessionSnapshot(availableInputs: [glasses, keymoteMic], activeVirtualMic: keymoteMic)
+        #expect(snap.formattedSourceLabel(.systemDefault) == "跟随系统（Mijia Audio Glasses 2）")
+        #expect(snap.formattedSourceLabel(.remoteMic) == "遥控器麦")
 
         // Remote mic resolves when virtual mic + BLE ready; falls back cleanly when BLE not ready
         let ready = VoiceMicSourceResolver.resolve(
@@ -177,7 +189,7 @@ struct ATVVAndVoiceSourceTests {
         )
         #expect(bleOfflineStrict == .unavailable(reason: "遥控器 BLE 音频未就绪"))
 
-        // Cycle order: systemDefault -> remoteMic -> glasses -> usbMic -> systemDefault
+        // Cycle order with 2+ physical mics: systemDefault -> remoteMic -> glasses -> usbMic -> systemDefault
         let allDevices = [glasses, usbMic, keymoteMic]
         let c1 = VoiceMicSourceResolver.nextCycledSource(current: .systemDefault, availableInputs: allDevices, activeVirtualMic: keymoteMic)
         #expect(c1 == .remoteMic)
@@ -187,6 +199,20 @@ struct ATVVAndVoiceSourceTests {
         #expect(c3 == .audioDevice(uid: "usb-mic-uid", name: "Studio USB Mic"))
         let c4 = VoiceMicSourceResolver.nextCycledSource(current: c3, availableInputs: allDevices, activeVirtualMic: keymoteMic)
         #expect(c4 == .systemDefault)
+
+        // Single physical mic that is already system default deduplicates cleanly into 2-way toggle (systemDefault <-> remoteMic)
+        let soleDefaultDevices = [glasses, keymoteMic]
+        let s1 = VoiceMicSourceResolver.nextCycledSource(current: .systemDefault, availableInputs: soleDefaultDevices, activeVirtualMic: keymoteMic)
+        #expect(s1 == .remoteMic)
+        let s2 = VoiceMicSourceResolver.nextCycledSource(current: s1, availableInputs: soleDefaultDevices, activeVirtualMic: keymoteMic)
+        #expect(s2 == .systemDefault)
+        // Explicitly selected sole default physical device jumps straight to remoteMic instead of no-op
+        let s3 = VoiceMicSourceResolver.nextCycledSource(
+            current: .audioDevice(uid: "bt-glasses-uid", name: "Mijia Audio Glasses 2"),
+            availableInputs: soleDefaultDevices,
+            activeVirtualMic: keymoteMic
+        )
+        #expect(s3 == .remoteMic)
 
         // Codable round-trip for VoiceMicConfig
         let cfg = VoiceMicConfig(
