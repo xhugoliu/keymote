@@ -12,7 +12,7 @@
 | `KeymoteCore` | 仅 `Foundation`（**禁止 `AppKit`/`IOKit`/`CoreGraphics`**） | 纯值类型配置模型（`Codable & Sendable`）、RC003 原始报文解析与边沿差分、ATVV v1.0 协议编解码与 IMA-ADPCM 纯解码器、语音麦源与路由策略模型、虚拟时钟驱动的纯状态机 `KeymoteEngine`、内置网格指针引擎 `GridPointerEngine`、内置正交虚拟键盘引擎 `VirtualKeyboardEngine`、v1 硬编码默认键位实例 `DefaultKeymap` |
 | `KeymoteMac` | `KeymoteCore` + `IOKit` + `CoreGraphics` + `AppKit` + `Carbon` + `CoreAudio` + `AVFoundation` + `CoreBluetooth` | 权限检查（输入监控/辅助功能/蓝牙）、`NativeKeyShield`（`hidutil`）、`RC003HIDSource`（`device+manager` 双路回调去重）、前台应用监听、`CGEvent` 键鼠合成、120 Hz 平滑指针与带 `CGScrollPhase` 的平滑滚轮驱动、`NSWorkspace` LaunchServices 原生调用、Carbon 输入法状态读取与切换 `InputSourceManager`、`AudioInputDeviceManager`（CoreAudio 麦源枚举与会话级切换恢复）、`RC003BLEAudioSource`（BLE ATVV 音频与 `2A19`/`2BED` 电量）、`VirtualMicOutput`（`AVAudioEngine` 回环输出与排空）、`VoiceSessionCoordinator`、独立串行 `macroQueue`、`ToolRouter` 协议、运行时总控 `KeymoteRuntime` |
 | `KeymoteApp` | `KeymoteCore` + `KeymoteMac` + `SwiftUI` + `AppKit` | 菜单栏控制中心（连接/电量/权限/当前层/语音麦源与路由模式/JSON 导出/复位/退出自动恢复屏蔽与输入源）、底部轻角标（切层/切麦源/遥控器麦状态与 60s 提示）+ Clickey 风格全屏 **总览 (`OverviewOverlayView`)**、多工具路由 `ToolCoordinator`、内置全屏网格指针工具 `GridPointerController`、内置无焦点悬浮虚拟键盘 `VirtualKeyboardController` |
-| `KeymoteCoreTests` | `KeymoteCore` + `Testing`（Swift Testing） | 36 项确定性单测（5 个 Suite）：虚拟时钟状态机、统一 `Action` 四分类抽象与总览全量接管、30 秒统一超时自动退出、网格指针 `3+2+1` 6 级裁剪与拖拽、虚拟键盘 5 页 10×5 正交布局与通用 `Action`/专有控制解耦、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
+| `KeymoteCoreTests` / `KeymoteMacTests` | `KeymoteCore` + `KeymoteMac` + `Testing`（Swift Testing） | 54 项确定性单测（9 个 Suite：Core 43 项 + Mac 11 项）：虚拟时钟状态机、统一 `Action` 四分类抽象与总览全量接管、30 秒统一超时自动退出、网格指针 `3+2+1` 6 级裁剪与平滑滑行、虚拟键盘 5 页 10×5 正交布局与通用 `Action`/专有控制解耦、ATVV 16 kHz / IMA-ADPCM 解码与电量解析、多麦源会话级切换/HTT/60s 守护、`NativeKeyShield` 断连自愈、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
 
 ```mermaid
 flowchart LR
@@ -245,7 +245,7 @@ flowchart TD
 
 ## 8. 构建、签名与安装
 
-- **持久化签名与安装**：运行 `./scripts/setup-codesign.sh` 生成本机 10 年期自签证书 `Keymote Local Dev`，随后用 `./scripts/build-app.sh --install --launch` 自动跑 36 项单测、release 编译、固定 Designated Requirement 签名并覆盖安装到 `/Applications/Keymote.app`，跨版本重编不掉 TCC 权限。
+- **持久化签名与安装**：运行 `./scripts/setup-codesign.sh` 生成本机 10 年期自签证书 `Keymote Local Dev`，随后用 `./scripts/build-app.sh --install --launch` 自动跑 54 项单测、release 编译、固定 Designated Requirement 签名并覆盖安装到 `/Applications/Keymote.app`，跨版本重编不掉 TCC 权限；可选执行 `./scripts/install-mic-driver.sh` 安装 MIT 虚拟麦驱动 `KeymoteMic.driver`。
 
 ---
 
@@ -264,7 +264,7 @@ flowchart TD
 
 | 维度 | 当前 v1 (macOS) | 跨端抽象演进方向 |
 | --- | --- | --- |
-| **核心引擎与协议** | `KeymoteCore`（纯 Swift `Foundation`，36 项虚拟时钟单测） | 死守零平台依赖与单向 `Input → (Effects, Snapshot)` 协议；未来既可「共享配置协议 + 各端原生薄宿主」，也可将纯逻辑内核按单测一比一迁至 Rust |
+| **核心引擎与协议** | `KeymoteCore`（纯 Swift `Foundation`，43 项核心单测） | 死守零平台依赖与单向 `Input → (Effects, Snapshot)` 协议；未来既可「共享配置协议 + 各端原生薄宿主」，也可将纯逻辑内核按单测一比一迁至 Rust |
 | **修饰键语义** | 显式区分左右 `leftCommand / leftOption / ...` | 保留物理左右修饰键的同时，在配置层补充逻辑主修饰键 **`primary`**（macOS → `⌘`，Win/Linux → `⌃`）及 `super/meta/alt` 别名，使同一份快捷键配置可跨系统复用 |
 | **前台应用匹配** | `AppLayerRule.bundleIDs`（macOS 专属） | 抽象为跨端 `AppMatcher`（支持 `bundleID` / 进程名 `exe` / Linux `wmClass` / 窗口标题正则） |
 | **原生系统动作** | `OSAction`（macOS 经 `NSWorkspace` LaunchServices + Carbon TIS 调用，满足 macOS 27 AMFI Launch Constraints） | 维持与快捷键解耦的语义化 `OSAction`（桌面/窗口总览/应用启动/截屏/输入法切换），由各端驱动映射到系统原生能力（Win `Win+Tab`/TSF，Linux Wayland·X11 IPC/Fcitx5·IBus） |

@@ -26,7 +26,7 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
    - **Strict `1KRO`**: Firmware never reports concurrent keys (`0/22` pairs; only `Home + Menu` triggers BLE pairing). Never design around physical `&combo`, `&mo`, `&lt`, or `&mt` holds — use modal layers (`&to`), `&osl`/Leader prefixes, single-key tap/double-tap/hold/repeat, app-aware auto-layers, and non-activating HUDs.
    - **Charge-only USB-C**: BLE only, zero USB/serial enumeration. Never blind-write Xiaomi service `8A7A0001-...` or OTA `0xFE59`; ATVV is HTT-only with ~60s cap.
 3. **macOS HID suppression**: Cannot seize keyboard HID on macOS 27+. Suppress native keys via `hidutil UserKeyMapping` scoped to `RC003` (`VID=0x2717`, `PID=0x32B8`) with **automatic restore on exit** (see [HIDMonitor.swift](Tools/HIDProbe/Sources/HIDMonitor.swift)); requires Input Monitoring.
-4. **Input division**: Third-party voice hotkey trigger is primary (including left/right pure-modifier chords); built-in pure-Swift Grid Pointer Tool (`ToolID.gridPointer`, 6-level quadtree) is live and **decoupled from external Clickey**; built-in non-activating D-Pad Virtual Keyboard (`ToolID.virtualKeyboard`, 5-page 10×5 orthographic layout with smart-skip spacers, live Chinese/English conditional punctuation rendering, top-row `digit1–0`, auto-centering paired symbol macros, dedicated native `Keypad`, editing shortcuts, combined `F1–F20` + native macOS system page, stackable `p31n`-mirrored left/right sticky/locked modifiers with `Back/Home/Vol+/Vol-` hold shortcuts for Left `⌥/⌘/⇧/⌃`, and `Menu` hold IME switch) is live on default layer `TV`; full-takeover `Overview` (`总览`) browses and activates all layers and tools.
+4. **Input division**: Third-party voice dictation is primary, supporting multi-source mic selection (`systemDefault` / `remoteMic` / specific physical mics with scoped default input switching + guaranteed restore, `Voice` double-tap cycling, and clean-room MIT `KeymoteMic.driver` + `CoreBluetooth` ATVV 16 kHz IMA-ADPCM + `2A19`/`2BED` battery); built-in pure-Swift Grid Pointer Tool (`ToolID.gridPointer`, 6-level quadtree) is live and **decoupled from external Clickey**; built-in non-activating D-Pad Virtual Keyboard (`ToolID.virtualKeyboard`, 5-page 10×5 orthographic layout with smart-skip spacers, live Chinese/English conditional punctuation rendering, top-row `digit1–0`, auto-centering paired symbol macros, dedicated native `Keypad`, editing shortcuts, combined `F1–F20` + native macOS system page, stackable `p31n`-mirrored left/right sticky/locked modifiers with `Back/Home/Vol+/Vol-` hold shortcuts for Left `⌥/⌘/⇧/⌃`, and `Menu` hold IME switch) is live on default layer `TV`; full-takeover `Overview` (`总览`) browses and activates all layers and tools.
 5. **Privacy**: Never commit personal MAC addresses (`C0:5D:39:XX:XX:XX`), unique serials, or hardcoded home paths; export redacted reports only.
 
 ## Task-to-Doc Routing
@@ -45,24 +45,33 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
 Package.swift                    # SwiftPM manifest (Swift 6, macOS 14+, Swift Testing)
 Sources/
 ├── KeymoteCore/                 # Pure Foundation: KeyID/LayerID/ToolID, Action/KeyChord, Keymap,
-│                                # DefaultKeymap, RC003ReportParser + HIDEdgeTracker,
-│                                # KeymoteEngine (1KRO state machine), Tools/GridPointerEngine,
-│                                # Tools/VirtualKeyboardEngine
-├── KeymoteMac/                  # macOS drivers: Permissions, NativeKeyShield (hidutil), RC003HIDSource,
-│                                # FrontmostAppMonitor, CGEventKeySynthesizer, ContinuousMotionDriver
-│                                # (120Hz pointer + CGScrollPhase scroll), InputSourceManager (Carbon TIS),
-│                                # ActionExecutor (ToolRouter), KeymoteRuntime
-└── KeymoteApp/                  # Menu bar app (LSUIElement), full-takeover Overview overlay
-                                 # (OverviewOverlayView + HUDWindowController), ToolCoordinator,
-                                 # GridPointerController, VirtualKeyboardController
-Tests/KeymoteCoreTests/          # 36 Swift Testing unit tests across 5 suites (CLT-only safe, no XCTest)
+│                                # VoiceSource, DefaultKeymap, RC003ReportParser + HIDEdgeTracker,
+│                                # ATVVProtocol + IMAADPCMDecoder, KeymoteEngine (1KRO state machine),
+│                                # Tools/GridPointerEngine, Tools/VirtualKeyboardEngine
+├── KeymoteMac/                  # macOS drivers: Permissions (HID/AX/BT), NativeKeyShield (hidutil),
+│                                # RC003HIDSource, FrontmostAppMonitor, CGEventKeySynthesizer,
+│                                # ContinuousMotionDriver (120Hz pointer + CGScrollPhase scroll),
+│                                # InputSourceManager (Carbon TIS), Audio/{AudioInputDeviceManager,
+│                                # VirtualMicOutput, RC003BLEAudioSource, VoiceSessionCoordinator},
+│                                # ActionExecutor (ToolRouter/VoiceActionHandling), KeymoteRuntime
+└── KeymoteApp/                  # Menu bar app (LSUIElement, voice mic source picker & battery),
+                                 # full-takeover Overview overlay (OverviewOverlayView + HUDWindowController),
+                                 # ToolCoordinator, GridPointerController, VirtualKeyboardController
+Drivers/KeymoteMic/              # Clean-room MIT CoreAudio HAL virtual mic plugin (KeymoteMic.driver)
+Tests/
+├── KeymoteCoreTests/            # 43 Swift Testing unit tests across 6 suites (CLT-only safe, no XCTest)
+└── KeymoteMacTests/             # 11 Swift Testing unit tests across 3 suites (Audio/Voice/Shield/Glide)
 scripts/
 ├── build-app.sh                 # Tests, builds release KeymoteApp, signs & installs /Applications/Keymote.app
+├── build-mic-driver.sh          # Compiles & signs dist/KeymoteMic.driver (-Wall -Wextra -Werror)
+├── install-mic-driver.sh        # Installs KeymoteMic.driver to /Library/Audio/Plug-Ins/HAL/ & restarts coreaudiod
+├── uninstall-mic-driver.sh      # Removes KeymoteMic.driver & restarts coreaudiod
 └── setup-codesign.sh            # One-time local self-signed Code Signing cert ("Keymote Local Dev")
 Tools/HIDProbe/                  # Standalone RC003 1KRO/ghosting hardware probe
 docs/
 ├── hardware-dossier.md          # Verified hardware & protocol ground truth
 ├── v1-architecture-spec.md      # Active data model, Tool sessions, & default keymap spec
+├── voice-mic-spec.md            # Active voice mic source, BLE ATVV audio/battery, & MIT HAL driver spec
 ├── architecture-and-ideas.md    # Active Path A design baseline & roadmap
 ├── experiments/2026-12-21-hid-matrix-report.{md,json}  # Verified redacted probe report
 ├── brainstorm-ideas.md, community-references.md        # Inspiration only (non-binding)
@@ -70,9 +79,10 @@ docs/
 ```
 
 ```sh
-swift test --enable-swift-testing --disable-xctest   # Run KeymoteCore unit tests (CLT-only safe)
+swift test --enable-swift-testing --disable-xctest   # Run all 54 unit tests (CLT-only safe)
 ./scripts/setup-codesign.sh                          # One-time local self-signed cert (keeps TCC permissions)
 ./scripts/build-app.sh --install --launch            # Test, build, sign, install /Applications/Keymote.app & launch
+./scripts/install-mic-driver.sh                      # Build & install clean-room MIT KeymoteMic.driver
 ./Tools/HIDProbe/build.sh                            # Build dist/Keymote HID Probe.app + run --self-test
 ```
 

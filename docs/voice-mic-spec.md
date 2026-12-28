@@ -106,6 +106,9 @@ public enum VoiceMicRoutingMode: String, Codable, CaseIterable, Hashable, Sendab
 }
 ```
 
+- **内部聚合设备过滤**：枚举物理输入设备时自动忽略 `kAudioDeviceTransportTypeAutoAggregate`（`'fgrp'`）及 `CADefaultDeviceAggregate-*` 等 `AVAudioEngine` 进程私有聚合设备，并在启动加载配置时对历史误存的此类 UID 自动兜底回退至 `.systemDefault`。
+- **展示口径**：菜单栏选择器与 HUD 提示统一以 `跟随系统（当前默认麦）` 呈现 `.systemDefault`，直观反映实际收音设备。
+
 ### 3.2 语义化语音动作
 
 为将语音输入与普通快捷键彻底解耦，并支持未来任意自定义语音快捷键：
