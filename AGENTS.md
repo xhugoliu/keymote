@@ -4,8 +4,8 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
 
 ## Current Phase (Gate)
 - **Hardware recon complete**: `Tools/HIDProbe` has validated the physical `RC003` unit on macOS 27.
-- **Current stage**: **Phase 1–2 + Voice Microphone Source & ATVV Audio** (`SwiftPM` package: `KeymoteCore` + `KeymoteMac` + `KeymoteApp` + `Drivers/KeymoteMic` clean-room MIT HAL driver + Swift Testing unit test suites).
-- Do **not** scaffold remaining unrequested Phase 2/3 features (Tool Palette, external config hot-reload, Windows/Linux ports) without explicit user confirmation.
+- **Current stage**: **Phase 1–2 (`v0.5.0`)**: Core 1KRO engine, Grid Pointer, Virtual Keyboard, Voice Microphone Source & BLE ATVV (`Drivers/KeymoteMic`), and **External Declarative JSONC Config + Directory-Level Hot-Reload + JSON Schema + External Command Security Gate** (`SwiftPM` package: `KeymoteCore` + `KeymoteMac` + `KeymoteApp` + `Drivers/KeymoteMic` + 67 Swift Testing unit tests).
+- Do **not** scaffold remaining unrequested Phase 2/3 features (Tool Palette, OSK per-cell config editor, Windows/Linux ports) without explicit user confirmation.
 
 ## Documentation Truth Hierarchy
 1. **Verified Hardware Ground Truth (DO NOT contradict)**:
@@ -14,6 +14,7 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
 2. **Active Design Baseline**:
    - [docs/v1-architecture-spec.md](docs/v1-architecture-spec.md) — Converged SwiftPM module boundaries & Mermaid architecture diagrams, strict terminology (`Layer` / `Action` / `Tool` / `Overview`, Grid `Level`, OSK `Page`), unified 4-category `Action` taxonomy (`EngineAction` / `InputAction` / `OSAction` / `MacroAction`) vs tool-private controls, 6-tier routing + 30s `overlayIdle`, v1 `DefaultKeymap`, and Phase 2/3 evolution boundaries for open user config & multi-platform (macOS / Windows / Linux).
    - [docs/voice-mic-spec.md](docs/voice-mic-spec.md) — Voice microphone source selection (`systemDefault` / `remoteMic` / `audioDevice`), scoped default input switching with guaranteed restore, `CoreBluetooth` ATVV 16 kHz IMA-ADPCM + `2A19`/`2BED` battery pipeline, HTT/60s guards, and clean-room MIT `KeymoteMic.driver` HAL architecture.
+   - [docs/config-spec.md](docs/config-spec.md) — External declarative JSONC config (`~/.config/keymote/config.jsonc` / `KEYMOTE_CONFIG`), flat action & chord DSL, `builtin:default` incremental override + `templates`, auto-exported `keymote.schema.json`, parent-directory atomic-save hot-reload with Last-Known-Good rollback, static-vs-`UserDefaults` voice boundary, and `runCommand` security gate.
    - [docs/architecture-and-ideas.md](docs/architecture-and-ideas.md) — Path A decision, usage profiles, 1KRO state machine, input division, Phase 1–3 plan.
 3. **Inspiration / Archive ONLY (DO NOT auto-implement as requirements)**:
    - [docs/brainstorm-ideas.md](docs/brainstorm-ideas.md) — Uncommitted idea vault (opt-in only).
@@ -36,6 +37,7 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
 | Verified 1KRO & single-key probe data | [2026-12-21-hid-matrix-report.md](docs/experiments/2026-12-21-hid-matrix-report.md) |
 | v1 SwiftPM architecture diagrams, Action taxonomy, Tool sessions & multi-platform/config boundaries | [docs/v1-architecture-spec.md](docs/v1-architecture-spec.md) |
 | Voice microphone source selection, BLE ATVV audio, & MIT HAL driver | [docs/voice-mic-spec.md](docs/voice-mic-spec.md) |
+| External declarative JSONC config, hot-reload, Schema, & command security | [docs/config-spec.md](docs/config-spec.md) |
 | Path A architecture, 1KRO state machine, Phase 1–3 | [docs/architecture-and-ideas.md](docs/architecture-and-ideas.md) |
 | macOS 27 `IOHIDManager` + `hidutil` reference | [HIDMonitor.swift](Tools/HIDProbe/Sources/HIDMonitor.swift) |
 | Opt-in ideas / historical archive (read-only) | [brainstorm-ideas.md](docs/brainstorm-ideas.md), [community-references.md](docs/community-references.md), `docs/notes/*.md` |
@@ -44,23 +46,25 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
 ```text
 Package.swift                    # SwiftPM manifest (Swift 6, macOS 14+, Swift Testing)
 Sources/
-├── KeymoteCore/                 # Pure Foundation: KeyID/LayerID/ToolID, Action/KeyChord, Keymap,
-│                                # VoiceSource, DefaultKeymap, RC003ReportParser + HIDEdgeTracker,
-│                                # ATVVProtocol + IMAADPCMDecoder, KeymoteEngine (1KRO state machine),
-│                                # Tools/GridPointerEngine, Tools/VirtualKeyboardEngine
+├── KeymoteCore/                 # Pure Foundation: KeyID/LayerID/ToolID (CodingKeyRepresentable),
+│                                # Action/KeyChord, Keymap (cycleLayerIDs/allOrderedLayerIDs),
+│                                # VoiceSource, DefaultKeymap, Config/{KeymoteProfile, JSONCPreprocessor,
+│                                # KeyChordDSL, ProfileCodec, ProfileValidator, ProfileJSONSchema},
+│                                # RC003ReportParser + HIDEdgeTracker, ATVVProtocol + IMAADPCMDecoder,
+│                                # KeymoteEngine (1KRO state machine), Tools/{GridPointer,VirtualKeyboard}Engine
 ├── KeymoteMac/                  # macOS drivers: Permissions (HID/AX/BT), NativeKeyShield (hidutil),
 │                                # RC003HIDSource, FrontmostAppMonitor, CGEventKeySynthesizer,
 │                                # ContinuousMotionDriver (120Hz pointer + CGScrollPhase scroll),
-│                                # InputSourceManager (Carbon TIS), Audio/{AudioInputDeviceManager,
-│                                # VirtualMicOutput, RC003BLEAudioSource, VoiceSessionCoordinator},
-│                                # ActionExecutor (ToolRouter/VoiceActionHandling), KeymoteRuntime
-└── KeymoteApp/                  # Menu bar app (LSUIElement, voice mic source picker & battery),
-                                 # full-takeover Overview overlay (OverviewOverlayView + HUDWindowController),
-                                 # ToolCoordinator, GridPointerController, VirtualKeyboardController
+│                                # InputSourceManager (Carbon TIS), Config/ConfigStore (+ ConfigFileWatcher),
+│                                # Audio/{AudioInputDeviceManager, VirtualMicOutput, RC003BLEAudioSource,
+│                                # VoiceSessionCoordinator}, ActionExecutor (ToolRouter/command gate), KeymoteRuntime
+└── KeymoteApp/                  # Menu bar app (LSUIElement, 3+ layer dropdown, config/security controls,
+                                 # voice mic picker & battery), full-takeover Overview (cycle/on-demand/tools),
+                                 # HUDWindowController, ToolCoordinator, GridPointerController, VirtualKeyboardController
 Drivers/KeymoteMic/              # Clean-room MIT CoreAudio HAL virtual mic plugin (KeymoteMic.driver)
 Tests/
-├── KeymoteCoreTests/            # 43 Swift Testing unit tests across 6 suites (CLT-only safe, no XCTest)
-└── KeymoteMacTests/             # 11 Swift Testing unit tests across 3 suites (Audio/Voice/Shield/Glide)
+├── KeymoteCoreTests/            # 51 Swift Testing unit tests across 7 suites (CLT-only safe, no XCTest)
+└── KeymoteMacTests/             # 16 Swift Testing unit tests across 4 suites (Config/Audio/Voice/Shield/Glide)
 scripts/
 ├── build-app.sh                 # Tests, builds release KeymoteApp, signs & installs /Applications/Keymote.app
 ├── build-mic-driver.sh          # Compiles & signs dist/KeymoteMic.driver (-Wall -Wextra -Werror)
@@ -72,6 +76,7 @@ docs/
 ├── hardware-dossier.md          # Verified hardware & protocol ground truth
 ├── v1-architecture-spec.md      # Active data model, Tool sessions, & default keymap spec
 ├── voice-mic-spec.md            # Active voice mic source, BLE ATVV audio/battery, & MIT HAL driver spec
+├── config-spec.md               # Active external declarative JSONC config, hot-reload, & command security spec
 ├── architecture-and-ideas.md    # Active Path A design baseline & roadmap
 ├── experiments/2026-12-21-hid-matrix-report.{md,json}  # Verified redacted probe report
 ├── brainstorm-ideas.md, community-references.md        # Inspiration only (non-binding)
@@ -79,7 +84,7 @@ docs/
 ```
 
 ```sh
-swift test --enable-swift-testing --disable-xctest   # Run all 54 unit tests (CLT-only safe)
+swift test --enable-swift-testing --disable-xctest   # Run all 67 unit tests (CLT-only safe)
 ./scripts/setup-codesign.sh                          # One-time local self-signed cert (keeps TCC permissions)
 ./scripts/build-app.sh --install --launch            # Test, build, sign, install /Applications/Keymote.app & launch
 ./scripts/install-mic-driver.sh                      # Build & install clean-room MIT KeymoteMic.driver

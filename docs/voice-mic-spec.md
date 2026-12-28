@@ -108,6 +108,7 @@ public enum VoiceMicRoutingMode: String, Codable, CaseIterable, Hashable, Sendab
 
 - **内部聚合设备过滤**：枚举物理输入设备时自动忽略 `kAudioDeviceTransportTypeAutoAggregate`（`'fgrp'`）及 `CADefaultDeviceAggregate-*` 等 `AVAudioEngine` 进程私有聚合设备，并在启动加载配置时对历史误存的此类 UID 自动兜底回退至 `.systemDefault`。
 - **展示口径**：菜单栏选择器与 HUD 提示统一以 `跟随系统（当前默认麦）` 呈现 `.systemDefault`，直观反映实际收音设备。
+- **静动配置边界**：运行态高频切换的 `selectedSource`、`routingMode` 与 `remoteMicGainPercent` 持久化于 `UserDefaults`，外部配置文件（`config.jsonc`）热重载仅通过 `applyTimingConfig(_:)` 更新静态时序与回退策略（`VoiceTimingConfig`），绝不覆盖当前已选麦源。
 
 ### 3.2 语义化语音动作
 
