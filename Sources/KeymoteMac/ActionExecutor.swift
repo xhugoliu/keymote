@@ -2,12 +2,17 @@ import AppKit
 import Foundation
 import KeymoteCore
 
-/// Protocol for built-in interactive tools (Grid Pointer, future OSK / Tool Palette)
+/// Protocol for built-in interactive tools (Grid Pointer, Virtual Keyboard, future Tool Palette)
 /// that temporarily take over physical remote keys while active.
 public protocol ToolRouter: AnyObject, Sendable {
     func openTool(id: ToolID)
     func closeTool(id: ToolID)
     func handleToolKeyEdge(toolID: ToolID, edge: PhysicalKeyEdge)
+    func updateToolConfigs(gridPointer: GridPointerConfig, virtualKeyboard: VirtualKeyboardConfig)
+}
+
+public extension ToolRouter {
+    func updateToolConfigs(gridPointer: GridPointerConfig, virtualKeyboard: VirtualKeyboardConfig) {}
 }
 
 /// Protocol for routing voice dictation triggers and mic-source switching through `VoiceSessionCoordinator`.
@@ -24,10 +29,27 @@ public protocol VoiceActionHandling: AnyObject, Sendable {
 public final class ActionExecutor: VoiceChordSynthesizing, @unchecked Sendable {
     public let synthesizer: CGEventKeySynthesizer
     private let motionDriver: ContinuousMotionDriver
-    private let commandQueue = DispatchQueue(label: "keymote.command.runner", qos: .userInitiated)
+    private let commandQueue = DispatchQueue(label: "keymote.command.runner", qos: .userInitiated, attributes: .concurrent)
     private let macroQueue = DispatchQueue(label: "keymote.macro.runner", qos: .userInteractive)
+    private let securityLock = NSLock()
+    private var _allowExternalCommands: Bool = false
+    public var onExternalCommandBlocked: (@Sendable (CommandSpec) -> Void)?
+    public var commandRunnerOverride: (@Sendable (CommandSpec) -> Void)?
     public weak var toolRouter: ToolRouter?
     public weak var voiceHandler: VoiceActionHandling?
+
+    public var allowExternalCommands: Bool {
+        get {
+            securityLock.lock()
+            defer { securityLock.unlock() }
+            return _allowExternalCommands
+        }
+        set {
+            securityLock.lock()
+            _allowExternalCommands = newValue
+            securityLock.unlock()
+        }
+    }
 
     public init(
         synthesizer: CGEventKeySynthesizer = CGEventKeySynthesizer(),
@@ -264,14 +286,25 @@ public final class ActionExecutor: VoiceChordSynthesizing, @unchecked Sendable {
     }
 
     private func runCommandAsync(_ spec: CommandSpec) {
+        guard allowExternalCommands else {
+            onExternalCommandBlocked?(spec)
+            return
+        }
+        if let override = commandRunnerOverride {
+            commandQueue.async {
+                override(spec)
+            }
+            return
+        }
         commandQueue.async {
             let proc = Process()
             proc.executableURL = URL(fileURLWithPath: spec.executable)
             proc.arguments = spec.arguments
             proc.standardOutput = FileHandle.nullDevice
             proc.standardError = FileHandle.nullDevice
+            // Reap child asynchronously without blocking `commandQueue` for slow/long-running commands.
+            proc.terminationHandler = { _ in }
             try? proc.run()
-            proc.waitUntilExit()
         }
     }
 }

@@ -9,6 +9,8 @@ public struct RuntimeStateSnapshot: Equatable, Sendable {
     public let statusMessage: String
     public let hud: HUDSnapshot
     public let voice: VoiceSessionSnapshot
+    public let config: ConfigStateSnapshot
+    public let frontmostBundleID: String?
 
     public init(
         device: RC003DeviceInfo?,
@@ -16,7 +18,9 @@ public struct RuntimeStateSnapshot: Equatable, Sendable {
         shieldActive: Bool,
         statusMessage: String,
         hud: HUDSnapshot,
-        voice: VoiceSessionSnapshot = VoiceSessionSnapshot()
+        voice: VoiceSessionSnapshot = VoiceSessionSnapshot(),
+        config: ConfigStateSnapshot = ConfigStateSnapshot(),
+        frontmostBundleID: String? = nil
     ) {
         self.device = device
         self.permissions = permissions
@@ -24,17 +28,21 @@ public struct RuntimeStateSnapshot: Equatable, Sendable {
         self.statusMessage = statusMessage
         self.hud = hud
         self.voice = voice
+        self.config = config
+        self.frontmostBundleID = frontmostBundleID
     }
 }
 
 /// Coordinates `KeyEventSource`, `NativeKeyShield`, `FrontmostAppMonitor`,
-/// `VoiceSessionCoordinator`, monotonic timers, `KeymoteEngine`, and `ActionExecutor`.
+/// `VoiceSessionCoordinator`, `ConfigStore`, monotonic timers, `KeymoteEngine`, and `ActionExecutor`.
 public final class KeymoteRuntime: @unchecked Sendable {
     private let engineQueue = DispatchQueue(label: "keymote.runtime.engine", qos: .userInteractive)
     private let keySource: KeyEventSource
     private let shield: NativeKeyShield
     private let executor: ActionExecutor
     private let voiceCoordinator: VoiceSessionCoordinator
+    private let configStore: ConfigStore?
+    private var activeProfile: KeymoteProfile
     private var engine: KeymoteEngine
     private var timers: [TimerKind: DispatchSourceTimer] = [:]
 
@@ -47,6 +55,8 @@ public final class KeymoteRuntime: @unchecked Sendable {
 
     private var deviceInfo: RC003DeviceInfo?
     private var voiceSnapshot: VoiceSessionSnapshot
+    private var configSnapshot: ConfigStateSnapshot
+    private var lastExternalFrontmostBundleID: String?
     private var lastShieldVerifyNs: UInt64 = 0
     private var statusMessage: String = "正在初始化…"
     private var onStateChanged: (@Sendable (RuntimeStateSnapshot) -> Void)?
@@ -60,12 +70,43 @@ public final class KeymoteRuntime: @unchecked Sendable {
         executor: ActionExecutor = ActionExecutor(),
         voiceCoordinator: VoiceSessionCoordinator = VoiceSessionCoordinator()
     ) {
-        self.engine = KeymoteEngine(keymap: keymap)
+        let initialProfile = KeymoteProfile(keymap: keymap)
+        self.configStore = nil
+        self.activeProfile = initialProfile
+        self.engine = KeymoteEngine(profile: initialProfile)
         self.keySource = keySource
         self.shield = shield
         self.executor = executor
         self.voiceCoordinator = voiceCoordinator
         self.voiceSnapshot = voiceCoordinator.currentSnapshot
+        self.configSnapshot = ConfigStateSnapshot(
+            externalCommands: initialProfile.externalCommands(),
+            allowExternalCommands: executor.allowExternalCommands
+        )
+        self.voiceCoordinator.setChordSynthesizer(executor)
+        self.executor.voiceHandler = voiceCoordinator
+    }
+
+    public init(
+        configStore: ConfigStore,
+        keySource: KeyEventSource = RC003HIDSource(),
+        shield: NativeKeyShield = NativeKeyShield(),
+        executor: ActionExecutor = ActionExecutor(),
+        voiceCoordinator: VoiceSessionCoordinator = VoiceSessionCoordinator()
+    ) {
+        let initialProfile = configStore.loadInitial()
+        let initialConfigSnap = configStore.currentSnapshot
+        self.configStore = configStore
+        self.activeProfile = initialProfile
+        self.engine = KeymoteEngine(profile: initialProfile)
+        self.keySource = keySource
+        self.shield = shield
+        self.executor = executor
+        self.voiceCoordinator = voiceCoordinator
+        self.voiceSnapshot = voiceCoordinator.currentSnapshot
+        self.configSnapshot = initialConfigSnap
+        self.executor.allowExternalCommands = initialConfigSnap.allowExternalCommands
+        self.voiceCoordinator.applyTimingConfig(initialProfile.voiceTiming)
         self.voiceCoordinator.setChordSynthesizer(executor)
         self.executor.voiceHandler = voiceCoordinator
     }
@@ -150,6 +191,51 @@ public final class KeymoteRuntime: @unchecked Sendable {
             }
         }
 
+        executor.onExternalCommandBlocked = { [weak self] spec in
+            guard let self else { return }
+            if let store = self.configStore {
+                store.postExternalCommandBlockedNotice(spec)
+            } else {
+                self.engineQueue.async {
+                    let name = spec.label ?? URL(fileURLWithPath: spec.executable).lastPathComponent
+                    self.configSnapshot = ConfigStateSnapshot(
+                        configFileURL: self.configSnapshot.configFileURL,
+                        schemaFileURL: self.configSnapshot.schemaFileURL,
+                        isCustomFilePresent: self.configSnapshot.isCustomFilePresent,
+                        isUsingBuiltinDefault: self.configSnapshot.isUsingBuiltinDefault,
+                        hasLoadErrors: self.configSnapshot.hasLoadErrors,
+                        errors: self.configSnapshot.errors,
+                        warnings: self.configSnapshot.warnings,
+                        externalCommands: self.configSnapshot.externalCommands,
+                        allowExternalCommands: self.configSnapshot.allowExternalCommands,
+                        lastReloadedAt: self.configSnapshot.lastReloadedAt,
+                        lastNotice: "已拦截外部命令（\(name)）· 请在菜单栏启用",
+                        lastNoticeIsWarning: true,
+                        noticeSequence: self.configSnapshot.noticeSequence &+ 1
+                    )
+                    self.emitSnapshotLocked()
+                }
+            }
+        }
+
+        if let configStore {
+            configStore.onProfileChanged = { [weak self] newProfile, newConfigSnap in
+                guard let self else { return }
+                self.engineQueue.async {
+                    self.applyProfileLocked(newProfile, configSnapshot: newConfigSnap)
+                }
+            }
+            configStore.onStateChanged = { [weak self] newConfigSnap in
+                guard let self else { return }
+                self.engineQueue.async {
+                    self.configSnapshot = newConfigSnap
+                    self.executor.allowExternalCommands = newConfigSnap.allowExternalCommands
+                    self.emitSnapshotLocked()
+                }
+            }
+            configStore.startWatching()
+        }
+
         voiceCoordinator.setStateObserver { [weak self] newVoice in
             guard let self else { return }
             self.engineQueue.async {
@@ -169,9 +255,17 @@ public final class KeymoteRuntime: @unchecked Sendable {
 
             self.teardownMainObserversOnMain()
 
+            let ownBundleID = Bundle.main.bundleIdentifier ?? "com.xhugoliu.keymote"
             let monitor = FrontmostAppMonitor { [weak self] bundleID in
                 guard let self else { return }
                 self.engineQueue.async {
+                    // Ignore Keymote's own menu bar popover activation so active App-Aware layers and Bundle ID copy stay intact.
+                    if let bundleID, bundleID == ownBundleID {
+                        return
+                    }
+                    if let bundleID, !bundleID.isEmpty {
+                        self.lastExternalFrontmostBundleID = bundleID
+                    }
                     self.processLocked(.frontmostAppChanged(bundleID: bundleID, atNs: MonotonicClock.nowNanoseconds()))
                 }
             }
@@ -233,6 +327,7 @@ public final class KeymoteRuntime: @unchecked Sendable {
         isRunning = false
         lifecycleLock.unlock()
 
+        configStore?.stopWatching()
         keySource.stop()
         voiceCoordinator.stop()
         shield.onStatusChanged = nil
@@ -292,11 +387,90 @@ public final class KeymoteRuntime: @unchecked Sendable {
         }
     }
 
+    public var currentProfile: KeymoteProfile {
+        engineQueue.sync { activeProfile }
+    }
+
+    public var currentConfigSnapshot: ConfigStateSnapshot {
+        engineQueue.sync { configSnapshot }
+    }
+
     public func reloadKeymap(_ keymap: Keymap) {
         engineQueue.async { [weak self] in
             guard let self else { return }
+            var updated = self.activeProfile
+            updated.keymap = keymap
+            self.activeProfile = updated
+            self.cancelAllTimersLocked()
             self.processLocked(.reloadKeymap(keymap, atNs: MonotonicClock.nowNanoseconds()))
+            self.executor.emergencyReleaseAll()
         }
+    }
+
+    public func reloadProfile(_ profile: KeymoteProfile) {
+        engineQueue.async { [weak self] in
+            guard let self else { return }
+            let nextConfigSnap = ConfigStateSnapshot(
+                configFileURL: self.configSnapshot.configFileURL,
+                schemaFileURL: self.configSnapshot.schemaFileURL,
+                isCustomFilePresent: self.configSnapshot.isCustomFilePresent,
+                isUsingBuiltinDefault: self.configSnapshot.isUsingBuiltinDefault,
+                hasLoadErrors: false,
+                errors: [],
+                warnings: self.configSnapshot.warnings,
+                externalCommands: profile.externalCommands(),
+                allowExternalCommands: self.executor.allowExternalCommands,
+                lastReloadedAt: Date(),
+                lastNotice: self.configSnapshot.lastNotice,
+                lastNoticeIsWarning: self.configSnapshot.lastNoticeIsWarning,
+                noticeSequence: self.configSnapshot.noticeSequence
+            )
+            self.applyProfileLocked(profile, configSnapshot: nextConfigSnap)
+        }
+    }
+
+    public func reloadConfigFromDisk() {
+        configStore?.reloadNow(announce: true)
+    }
+
+    public func ensureStarterConfigFile() throws -> URL {
+        if let configStore {
+            return try configStore.ensureStarterConfigFile()
+        }
+        let fallbackStore = ConfigStore()
+        return try fallbackStore.ensureStarterConfigFile()
+    }
+
+    public func setAllowExternalCommands(_ allowed: Bool) {
+        if let configStore {
+            configStore.setAllowExternalCommands(allowed)
+        } else {
+            engineQueue.async { [weak self] in
+                guard let self else { return }
+                self.executor.allowExternalCommands = allowed
+                self.configSnapshot = ConfigStateSnapshot(
+                    configFileURL: self.configSnapshot.configFileURL,
+                    schemaFileURL: self.configSnapshot.schemaFileURL,
+                    isCustomFilePresent: self.configSnapshot.isCustomFilePresent,
+                    isUsingBuiltinDefault: self.configSnapshot.isUsingBuiltinDefault,
+                    hasLoadErrors: self.configSnapshot.hasLoadErrors,
+                    errors: self.configSnapshot.errors,
+                    warnings: self.configSnapshot.warnings,
+                    externalCommands: self.configSnapshot.externalCommands,
+                    allowExternalCommands: allowed,
+                    lastReloadedAt: self.configSnapshot.lastReloadedAt,
+                    lastNotice: self.configSnapshot.lastNotice,
+                    lastNoticeIsWarning: self.configSnapshot.lastNoticeIsWarning,
+                    noticeSequence: self.configSnapshot.noticeSequence
+                )
+                self.emitSnapshotLocked()
+            }
+        }
+    }
+
+    public func exportEffectiveProfileJSON() -> String? {
+        let profile = currentProfile
+        return try? ProfileCodec.exportJSON(profile: profile)
     }
 
     public func resetAll() {
@@ -350,6 +524,10 @@ public final class KeymoteRuntime: @unchecked Sendable {
 
     public func setToolRouter(_ router: ToolRouter?) {
         executor.toolRouter = router
+        if let router {
+            let profile = currentProfile
+            router.updateToolConfigs(gridPointer: profile.gridPointer, virtualKeyboard: profile.virtualKeyboard)
+        }
     }
 
     public func closeActiveTool() {
@@ -419,6 +597,22 @@ public final class KeymoteRuntime: @unchecked Sendable {
         timers.removeAll()
     }
 
+    private func applyProfileLocked(_ profile: KeymoteProfile, configSnapshot newConfigSnap: ConfigStateSnapshot) {
+        activeProfile = profile
+        configSnapshot = newConfigSnap
+        executor.allowExternalCommands = newConfigSnap.allowExternalCommands
+        cancelAllTimersLocked()
+        processLocked(.reloadProfile(profile, atNs: MonotonicClock.nowNanoseconds()))
+        executor.emergencyReleaseAll()
+        voiceCoordinator.emergencyCleanup()
+        voiceCoordinator.applyTimingConfig(profile.voiceTiming)
+        executor.toolRouter?.updateToolConfigs(
+            gridPointer: profile.gridPointer,
+            virtualKeyboard: profile.virtualKeyboard
+        )
+        emitSnapshotLocked()
+    }
+
     private func emitSnapshotLocked(hudOverride: HUDSnapshot? = nil) {
         guard let observer = onStateChanged else { return }
         let snap = RuntimeStateSnapshot(
@@ -427,7 +621,9 @@ public final class KeymoteRuntime: @unchecked Sendable {
             shieldActive: shield.isActive,
             statusMessage: statusMessage,
             hud: hudOverride ?? engine.hudSnapshot,
-            voice: voiceSnapshot
+            voice: voiceSnapshot,
+            config: configSnapshot,
+            frontmostBundleID: lastExternalFrontmostBundleID
         )
         observer(snap)
     }

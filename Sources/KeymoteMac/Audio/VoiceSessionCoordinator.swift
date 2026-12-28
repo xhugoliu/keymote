@@ -204,6 +204,19 @@ public final class VoiceSessionCoordinator: VoiceActionHandling, @unchecked Send
         }
     }
 
+    /// Applies static session timing & fallback policy from declarative external config
+    /// WITHOUT touching runtime user preferences (`selectedSource`, `routingMode`, `remoteMicGainPercent`).
+    public func applyTimingConfig(_ timing: VoiceTimingConfig) {
+        queue.async { [weak self] in
+            guard let self else { return }
+            self.config.fallbackToSystemWhenUnavailable = timing.fallbackToSystemWhenUnavailable
+            self.config.commitGraceMs = max(0, timing.commitGraceMs)
+            self.config.drainTimeoutMs = max(50, timing.drainTimeoutMs)
+            self.config.preRollMaxMs = max(200, timing.preRollMaxMs)
+            self.emitSnapshotLocked()
+        }
+    }
+
     // MARK: - VoiceActionHandling
 
     public func handleVoiceToggle(chord: KeyChord) {
