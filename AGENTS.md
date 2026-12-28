@@ -4,8 +4,8 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
 
 ## Current Phase (Gate)
 - **Hardware recon complete**: `Tools/HIDProbe` has validated the physical `RC003` unit on macOS 27.
-- **Current stage**: **Phase 1 v1 MVP + Built-in Grid Pointer & Virtual Keyboard Tools live** (`SwiftPM` package: `KeymoteCore` + `KeymoteMac` + `KeymoteApp` + 36 `KeymoteCoreTests` Swift Testing unit tests).
-- Do **not** scaffold remaining Phase 2/3 features (Tool Palette, external config hot-reload, CoreBluetooth BLE/ATVV audio) without explicit user confirmation.
+- **Current stage**: **Phase 1–2 + Voice Microphone Source & ATVV Audio** (`SwiftPM` package: `KeymoteCore` + `KeymoteMac` + `KeymoteApp` + `Drivers/KeymoteMic` clean-room MIT HAL driver + Swift Testing unit test suites).
+- Do **not** scaffold remaining unrequested Phase 2/3 features (Tool Palette, external config hot-reload, Windows/Linux ports) without explicit user confirmation.
 
 ## Documentation Truth Hierarchy
 1. **Verified Hardware Ground Truth (DO NOT contradict)**:
@@ -13,6 +13,7 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
    - [2026-12-21-hid-matrix-report.md](docs/experiments/2026-12-21-hid-matrix-report.md) — Redacted probe report (`13/13` single-key pass, `0/22` 2KRO = strict `1KRO`, Report IDs `6/7/8` = 0 hits).
 2. **Active Design Baseline**:
    - [docs/v1-architecture-spec.md](docs/v1-architecture-spec.md) — Converged SwiftPM module boundaries & Mermaid architecture diagrams, strict terminology (`Layer` / `Action` / `Tool` / `Overview`, Grid `Level`, OSK `Page`), unified 4-category `Action` taxonomy (`EngineAction` / `InputAction` / `OSAction` / `MacroAction`) vs tool-private controls, 6-tier routing + 30s `overlayIdle`, v1 `DefaultKeymap`, and Phase 2/3 evolution boundaries for open user config & multi-platform (macOS / Windows / Linux).
+   - [docs/voice-mic-spec.md](docs/voice-mic-spec.md) — Voice microphone source selection (`systemDefault` / `remoteMic` / `audioDevice`), scoped default input switching with guaranteed restore, `CoreBluetooth` ATVV 16 kHz IMA-ADPCM + `2A19`/`2BED` battery pipeline, HTT/60s guards, and clean-room MIT `KeymoteMic.driver` HAL architecture.
    - [docs/architecture-and-ideas.md](docs/architecture-and-ideas.md) — Path A decision, usage profiles, 1KRO state machine, input division, Phase 1–3 plan.
 3. **Inspiration / Archive ONLY (DO NOT auto-implement as requirements)**:
    - [docs/brainstorm-ideas.md](docs/brainstorm-ideas.md) — Uncommitted idea vault (opt-in only).
@@ -34,6 +35,7 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
 | Hardware specs, HID Usages, GATT UUIDs, ATVV | [docs/hardware-dossier.md](docs/hardware-dossier.md) |
 | Verified 1KRO & single-key probe data | [2026-12-21-hid-matrix-report.md](docs/experiments/2026-12-21-hid-matrix-report.md) |
 | v1 SwiftPM architecture diagrams, Action taxonomy, Tool sessions & multi-platform/config boundaries | [docs/v1-architecture-spec.md](docs/v1-architecture-spec.md) |
+| Voice microphone source selection, BLE ATVV audio, & MIT HAL driver | [docs/voice-mic-spec.md](docs/voice-mic-spec.md) |
 | Path A architecture, 1KRO state machine, Phase 1–3 | [docs/architecture-and-ideas.md](docs/architecture-and-ideas.md) |
 | macOS 27 `IOHIDManager` + `hidutil` reference | [HIDMonitor.swift](Tools/HIDProbe/Sources/HIDMonitor.swift) |
 | Opt-in ideas / historical archive (read-only) | [brainstorm-ideas.md](docs/brainstorm-ideas.md), [community-references.md](docs/community-references.md), `docs/notes/*.md` |

@@ -1,7 +1,7 @@
 # Keymote v1 架构与数据结构规范
 
-> 状态：**活跃设计基线（2026-12-25 同步至 `57e6780`）**，作为 Keymote 模块边界、数据模型、工具解耦及多端/开放配置演进约束的唯一设计规范。  
-> 硬件真值边界遵循 [hardware-dossier.md](hardware-dossier.md) 与 [2026-12-21-hid-matrix-report.md](experiments/2026-12-21-hid-matrix-report.md)（严格 `1KRO`、`VID=0x2717 / PID=0x32B8`、`hidutil` 屏蔽与退出恢复）。
+> 状态：**活跃设计基线（2026-12-28 同步）**，作为 Keymote 模块边界、数据模型、工具解耦及多端/开放配置演进约束的设计规范；语音麦克风源与 BLE ATVV 管线详见配套规范 [voice-mic-spec.md](voice-mic-spec.md)。  
+> 硬件真值边界遵循 [hardware-dossier.md](hardware-dossier.md) 与 [2026-12-21-hid-matrix-report.md](experiments/2026-12-21-hid-matrix-report.md)（严格 `1KRO`、`VID=0x2717 / PID=0x32B8`、`hidutil` 屏蔽与退出恢复、`AB5E0001` ATVV 16 kHz ADPCM HTT-only）。
 
 ---
 
@@ -9,9 +9,9 @@
 
 | Target | 依赖 | 职责 |
 | --- | --- | --- |
-| `KeymoteCore` | 仅 `Foundation`（**禁止 `AppKit`/`IOKit`/`CoreGraphics`**） | 纯值类型配置模型（`Codable & Sendable`）、RC003 原始报文解析与边沿差分、虚拟时钟驱动的纯状态机 `KeymoteEngine`、内置网格指针引擎 `GridPointerEngine`、内置正交虚拟键盘引擎 `VirtualKeyboardEngine`、v1 硬编码默认键位实例 `DefaultKeymap` |
-| `KeymoteMac` | `KeymoteCore` + `IOKit` + `CoreGraphics` + `AppKit` + `Carbon` | 权限检查、`NativeKeyShield`（`hidutil`）、`RC003HIDSource`（`device+manager` 双路回调去重）、前台应用监听、`CGEvent` 键鼠合成（支持左右纯修饰键、`F1–F20`、`Keypad` 18 键、系统音量/媒体键、定点双击、多帧拖拽）、120 Hz 平滑指针与带 `CGScrollPhase` 的平滑滚轮驱动、`NSWorkspace` LaunchServices 原生调用（兼容 macOS 27 AMFI Launch Constraints）、Carbon 输入法状态读取与切换 `InputSourceManager`、独立串行 `macroQueue`、`ToolRouter` 协议、运行时总控 `KeymoteRuntime` |
-| `KeymoteApp` | `KeymoteCore` + `KeymoteMac` + `SwiftUI` + `AppKit` | 菜单栏控制中心（连接/权限/当前层/JSON 导出/复位/退出自动恢复屏蔽）、底部轻角标 + Clickey 风格全屏 **总览 (`OverviewOverlayView`)**（SayAll 展开式 13 键三手势 + 贝塞尔引线，统一纳管所有层与工具）、多工具路由 `ToolCoordinator`、内置全屏网格指针工具 `GridPointerController`、内置无焦点悬浮虚拟键盘 `VirtualKeyboardController` |
+| `KeymoteCore` | 仅 `Foundation`（**禁止 `AppKit`/`IOKit`/`CoreGraphics`**） | 纯值类型配置模型（`Codable & Sendable`）、RC003 原始报文解析与边沿差分、ATVV v1.0 协议编解码与 IMA-ADPCM 纯解码器、语音麦源与路由策略模型、虚拟时钟驱动的纯状态机 `KeymoteEngine`、内置网格指针引擎 `GridPointerEngine`、内置正交虚拟键盘引擎 `VirtualKeyboardEngine`、v1 硬编码默认键位实例 `DefaultKeymap` |
+| `KeymoteMac` | `KeymoteCore` + `IOKit` + `CoreGraphics` + `AppKit` + `Carbon` + `CoreAudio` + `AVFoundation` + `CoreBluetooth` | 权限检查（输入监控/辅助功能/蓝牙）、`NativeKeyShield`（`hidutil`）、`RC003HIDSource`（`device+manager` 双路回调去重）、前台应用监听、`CGEvent` 键鼠合成、120 Hz 平滑指针与带 `CGScrollPhase` 的平滑滚轮驱动、`NSWorkspace` LaunchServices 原生调用、Carbon 输入法状态读取与切换 `InputSourceManager`、`AudioInputDeviceManager`（CoreAudio 麦源枚举与会话级切换恢复）、`RC003BLEAudioSource`（BLE ATVV 音频与 `2A19`/`2BED` 电量）、`VirtualMicOutput`（`AVAudioEngine` 回环输出与排空）、`VoiceSessionCoordinator`、独立串行 `macroQueue`、`ToolRouter` 协议、运行时总控 `KeymoteRuntime` |
+| `KeymoteApp` | `KeymoteCore` + `KeymoteMac` + `SwiftUI` + `AppKit` | 菜单栏控制中心（连接/电量/权限/当前层/语音麦源与路由模式/JSON 导出/复位/退出自动恢复屏蔽与输入源）、底部轻角标（切层/切麦源/遥控器麦状态与 60s 提示）+ Clickey 风格全屏 **总览 (`OverviewOverlayView`)**、多工具路由 `ToolCoordinator`、内置全屏网格指针工具 `GridPointerController`、内置无焦点悬浮虚拟键盘 `VirtualKeyboardController` |
 | `KeymoteCoreTests` | `KeymoteCore` + `Testing`（Swift Testing） | 36 项确定性单测（5 个 Suite）：虚拟时钟状态机、统一 `Action` 四分类抽象与总览全量接管、30 秒统一超时自动退出、网格指针 `3+2+1` 6 级裁剪与拖拽、虚拟键盘 5 页 10×5 正交布局与通用 `Action`/专有控制解耦、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
 
 ```mermaid
@@ -78,7 +78,7 @@ GridPointer · VirtualKeyboard 悬浮窗"]
 - **动作 (`Action` / `KeyBehavior`)**：全局唯一、可复用于物理层按键与虚拟键盘（及后续工具盘）的离散动作词典，按底层机制严格拆分为 4 个一等子类型（`ActionCategory`）：
   1. **`EngineAction`（引擎调度 `.engine`）**：切层、锁层、临时前缀、总览、打开工具、复位（引擎内部闭环，不触及 OS API）；
   2. **`InputAction`（纯输入合成 `.input`）**：键码/快捷键组合（`KeyChord`）、鼠标点击、离散滚轮、硬件媒体键（纯 HID/`CGEvent` 合成）；
-  3. **`OSAction`（原生系统调用 `.os`）**：直接调用 macOS 系统服务/API——调度中心、显示桌面、应用窗口、启动台、截屏工具、Carbon 输入法切换（`switchInputSource`）、激活应用、运行外部 CLI 命令（不伪装键盘快捷键）；
+  3. **`OSAction`（原生系统调用 `.os`）**：直接调用 macOS 系统服务/API——调度中心、显示桌面、应用窗口、启动台、截屏工具、Carbon 输入法切换（`switchInputSource`）、语音开关与多麦源切换（`voiceToggle` / `cycleVoiceMicSource` / `setVoiceMicSource`）、激活应用、运行外部 CLI 命令（不伪装键盘快捷键）；
   4. **`MacroAction`（序列宏 `.macro`）**：由 `MacroStep`（`.input` / `.os` / `.delay(ms:)`）组成的非递归有序多步编排（如成对自动置中符号、`截窗`、应用+快捷键组合），在独立串行 `macroQueue` 执行不阻塞主线程。
   - 单颗物理键的 `KeyBehavior` 绑定 3 种手势：`tap: Action?`、`doubleTap: Action?`、`hold: HoldAction?`（`.trigger(Action)` / `.repeat(Action, ...)` / `.continuous(ContinuousAction)`）。
 - **工具 (`ToolID` / `EngineAction.openTool`)**：区别于静态层与普通动作的内置交互微应用（已落地 `ToolID.gridPointer` 网格指针与 `ToolID.virtualKeyboard` 虚拟键盘，后续可扩展工具盘）。打开后全量接管全部 13 颗物理按键并展示专属界面，完成、取消、空闲 30 秒或蓝牙断连/休眠后自动关闭并归还控制权。
