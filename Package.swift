@@ -31,5 +31,10 @@ let package = Package(
             dependencies: ["KeymoteCore"],
             path: "Tests/KeymoteCoreTests"
         ),
+        .testTarget(
+            name: "KeymoteMacTests",
+            dependencies: ["KeymoteCore", "KeymoteMac"],
+            path: "Tests/KeymoteMacTests"
+        ),
     ]
 )

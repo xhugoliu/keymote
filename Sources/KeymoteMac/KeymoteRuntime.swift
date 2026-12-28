@@ -34,12 +34,19 @@ public final class KeymoteRuntime: @unchecked Sendable {
     private var engine: KeymoteEngine
     private var timers: [TimerKind: DispatchSourceTimer] = [:]
 
+    private let lifecycleLock = NSLock()
+    private var isRunning = false
     private var frontmostMonitor: FrontmostAppMonitor?
     private var sleepObserver: NSObjectProtocol?
+    private var wakeObserver: NSObjectProtocol?
+    private var sessionActiveObserver: NSObjectProtocol?
 
     private var deviceInfo: RC003DeviceInfo?
+    private var lastShieldVerifyNs: UInt64 = 0
     private var statusMessage: String = "正在初始化…"
     private var onStateChanged: (@Sendable (RuntimeStateSnapshot) -> Void)?
+
+    private static let shieldVerifyIntervalNs: UInt64 = 30_000_000_000
 
     public init(
         keymap: Keymap = DefaultKeymap.make(),
@@ -62,9 +69,33 @@ public final class KeymoteRuntime: @unchecked Sendable {
     }
 
     public func start(enableShield: Bool = true) {
+        lifecycleLock.lock()
+        isRunning = true
+        lifecycleLock.unlock()
+
+        shield.onStatusChanged = { [weak self] active, detail in
+            guard let self else { return }
+            self.engineQueue.async {
+                if let detail {
+                    self.statusMessage = detail
+                } else if active, self.statusMessage.hasPrefix("hidutil ") {
+                    self.statusMessage = "已恢复 RC003 原生按键屏蔽"
+                }
+                self.emitSnapshotLocked()
+            }
+        }
+
         keySource.onKeyEdges = { [weak self] edges in
             guard let self else { return }
             self.engineQueue.async {
+                if self.deviceInfo != nil, edges.contains(where: { $0.kind == .down }) {
+                    let nowNs = MonotonicClock.nowNanoseconds()
+                    if nowNs >= self.lastShieldVerifyNs,
+                       nowNs - self.lastShieldVerifyNs >= Self.shieldVerifyIntervalNs {
+                        self.lastShieldVerifyNs = nowNs
+                        self.shield.verifyAndRepairIfNeeded()
+                    }
+                }
                 for edge in edges {
                     self.processLocked(.keyEdge(edge))
                 }
@@ -76,9 +107,12 @@ public final class KeymoteRuntime: @unchecked Sendable {
             self.engineQueue.async {
                 self.deviceInfo = info
                 if info == nil {
+                    self.shield.handleDeviceDisconnected()
                     self.processLocked(.deviceDisconnected(atNs: MonotonicClock.nowNanoseconds()))
                     self.executor.emergencyReleaseAll()
                 } else {
+                    self.lastShieldVerifyNs = MonotonicClock.nowNanoseconds()
+                    self.shield.handleDeviceConnected()
                     self.emitSnapshotLocked()
                 }
             }
@@ -96,6 +130,7 @@ public final class KeymoteRuntime: @unchecked Sendable {
             let res = shield.enable()
             engineQueue.async { [weak self] in
                 guard let self else { return }
+                self.lastShieldVerifyNs = MonotonicClock.nowNanoseconds()
                 if !res.ok {
                     self.statusMessage = res.detail
                 }
@@ -105,8 +140,15 @@ public final class KeymoteRuntime: @unchecked Sendable {
 
         keySource.start()
 
-        DispatchQueue.main.async { [weak self] in
+        let registerMainObservers: @MainActor () -> Void = { [weak self] in
             guard let self else { return }
+            self.lifecycleLock.lock()
+            let stillRunning = self.isRunning
+            self.lifecycleLock.unlock()
+            guard stillRunning else { return }
+
+            self.teardownMainObserversOnMain()
+
             let monitor = FrontmostAppMonitor { [weak self] bundleID in
                 guard let self else { return }
                 self.engineQueue.async {
@@ -116,7 +158,8 @@ public final class KeymoteRuntime: @unchecked Sendable {
             monitor.start()
             self.frontmostMonitor = monitor
 
-            self.sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            let center = NSWorkspace.shared.notificationCenter
+            self.sleepObserver = center.addObserver(
                 forName: NSWorkspace.willSleepNotification,
                 object: nil,
                 queue: .main
@@ -127,11 +170,48 @@ public final class KeymoteRuntime: @unchecked Sendable {
                     self.executor.emergencyReleaseAll()
                 }
             }
+
+            self.wakeObserver = center.addObserver(
+                forName: NSWorkspace.didWakeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                guard let self else { return }
+                self.engineQueue.async {
+                    self.lastShieldVerifyNs = MonotonicClock.nowNanoseconds()
+                    self.shield.reapplyIfEnabled(force: true)
+                }
+            }
+
+            self.sessionActiveObserver = center.addObserver(
+                forName: NSWorkspace.sessionDidBecomeActiveNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                guard let self else { return }
+                self.engineQueue.async {
+                    self.lastShieldVerifyNs = MonotonicClock.nowNanoseconds()
+                    self.shield.reapplyIfEnabled(force: true)
+                }
+            }
+        }
+
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { registerMainObservers() }
+        } else {
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { registerMainObservers() }
+            }
         }
     }
 
     public func stop() {
+        lifecycleLock.lock()
+        isRunning = false
+        lifecycleLock.unlock()
+
         keySource.stop()
+        shield.onStatusChanged = nil
         engineQueue.sync {
             cancelAllTimersLocked()
             processLocked(.resetAll(atNs: MonotonicClock.nowNanoseconds()))
@@ -140,23 +220,36 @@ public final class KeymoteRuntime: @unchecked Sendable {
         _ = shield.disable()
 
         if Thread.isMainThread {
-            MainActor.assumeIsolated {
-                frontmostMonitor?.stop()
-                frontmostMonitor = nil
-            }
+            MainActor.assumeIsolated { self.teardownMainObserversOnMain() }
         } else {
             DispatchQueue.main.sync {
-                MainActor.assumeIsolated {
-                    frontmostMonitor?.stop()
-                    frontmostMonitor = nil
-                }
+                MainActor.assumeIsolated { self.teardownMainObserversOnMain() }
             }
         }
+    }
 
+    @MainActor
+    private func teardownMainObserversOnMain() {
+        frontmostMonitor?.stop()
+        frontmostMonitor = nil
+
+        let center = NSWorkspace.shared.notificationCenter
         if let sleepObserver {
-            NSWorkspace.shared.notificationCenter.removeObserver(sleepObserver)
+            center.removeObserver(sleepObserver)
             self.sleepObserver = nil
         }
+        if let wakeObserver {
+            center.removeObserver(wakeObserver)
+            self.wakeObserver = nil
+        }
+        if let sessionActiveObserver {
+            center.removeObserver(sessionActiveObserver)
+            self.sessionActiveObserver = nil
+        }
+    }
+
+    internal func flushEngineQueueForTesting() {
+        engineQueue.sync {}
     }
 
     public func setShieldEnabled(_ enabled: Bool) {
@@ -185,6 +278,8 @@ public final class KeymoteRuntime: @unchecked Sendable {
     public func resetAll() {
         engineQueue.async { [weak self] in
             guard let self else { return }
+            self.lastShieldVerifyNs = MonotonicClock.nowNanoseconds()
+            self.shield.reapplyIfEnabled(force: true)
             self.processLocked(.resetAll(atNs: MonotonicClock.nowNanoseconds()))
             self.executor.emergencyReleaseAll()
         }
@@ -192,7 +287,12 @@ public final class KeymoteRuntime: @unchecked Sendable {
 
     public func refreshPermissions() {
         engineQueue.async { [weak self] in
-            self?.emitSnapshotLocked()
+            guard let self else { return }
+            if self.deviceInfo != nil {
+                self.lastShieldVerifyNs = MonotonicClock.nowNanoseconds()
+                self.shield.verifyAndRepairIfNeeded()
+            }
+            self.emitSnapshotLocked()
         }
     }
 
