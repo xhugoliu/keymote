@@ -33,10 +33,26 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
     @MainActor private var hintWorkItem: DispatchWorkItem?
     @MainActor private var inputSourceObserver: NSObjectProtocol?
 
-    // Exact equal-margin panel geometry:
-    // H = 8*2 (shadow) + 12*2 (uniform pad) + 16 (header) + 11 (gap) + 171 (4 rows) + 13 (6+1+6 h-divider) + 39 (Row 4) = 290
-    // W = 8*2 (shadow) + 12*2 (uniform pad) + 555 (10 keys) + 13 (6+1+6 v-divider) + 60 (rail) = 668
-    private static let panelSize = NSSize(width: 668, height: 290)
+    // Exact equal-margin panel geometry (equals 668 × 290 for canonical 10×5 pages, scales cleanly for custom rows × cols):
+    private static func panelSize(rows: Int, cols: Int) -> NSSize {
+        let clampedCols = max(1, min(cols, 16))
+        let clampedRows = max(1, min(rows, 8))
+        let keyWidth: CGFloat = 51
+        let keyHeight: CGFloat = 39
+        let spacing: CGFloat = 5
+        let gridWidth = CGFloat(clampedCols) * keyWidth + CGFloat(max(0, clampedCols - 1)) * spacing
+        let width = 16 + 24 + gridWidth + 13 + 60 // 668 pt when cols == 10
+
+        let height: CGFloat
+        if clampedRows > 1 {
+            let primaryRows = clampedRows - 1
+            let primaryHeight = CGFloat(primaryRows) * keyHeight + CGFloat(max(0, primaryRows - 1)) * spacing
+            height = 16 + 24 + 16 + 11 + primaryHeight + 13 + keyHeight // 290 pt when rows == 5
+        } else {
+            height = 16 + 24 + 16 + 11 + keyHeight
+        }
+        return NSSize(width: width, height: height)
+    }
 
     @MainActor
     init(runtime: KeymoteRuntime, config: VirtualKeyboardConfig = .rc003Default()) {
@@ -144,6 +160,8 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
     private func processOnMain(_ input: VirtualKeyboardInput) {
         guard var eng = engine else { return }
         let prevDock = eng.dockPosition
+        let prevRows = eng.snapshot.rows
+        let prevCols = eng.snapshot.cols
         let output = eng.handle(input)
         engine = eng
         viewModel.snapshot = output.snapshot
@@ -193,7 +211,7 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
             return
         }
 
-        if eng.dockPosition != prevDock {
+        if eng.dockPosition != prevDock || eng.snapshot.rows != prevRows || eng.snapshot.cols != prevCols {
             let screen = currentScreen(index: eng.monitorIndex)
             if let screen {
                 positionAndPresentPanel(on: screen, dockPosition: eng.dockPosition)
@@ -237,8 +255,9 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
     @MainActor
     private func ensurePanel() {
         if panel != nil { return }
+        let initialSize = Self.panelSize(rows: viewModel.snapshot.rows, cols: viewModel.snapshot.cols)
         let p = NSPanel(
-            contentRect: NSRect(origin: .zero, size: Self.panelSize),
+            contentRect: NSRect(origin: .zero, size: initialSize),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -259,7 +278,11 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
     private func positionAndPresentPanel(on screen: NSScreen, dockPosition: VirtualKeyboardDockPosition) {
         ensurePanel()
         let visible = screen.visibleFrame
-        let size = Self.panelSize
+        let rawSize = Self.panelSize(rows: viewModel.snapshot.rows, cols: viewModel.snapshot.cols)
+        let size = NSSize(
+            width: min(rawSize.width, max(240, visible.width - 16)),
+            height: min(rawSize.height, max(120, visible.height - 16))
+        )
         let rawOrigin: CGPoint = switch dockPosition {
         case .bottom:
             CGPoint(x: visible.midX - size.width / 2.0, y: visible.minY + 26.0)
@@ -341,11 +364,16 @@ private struct VirtualKeyboardOverlayView: View {
 
     private static let keyHeight: CGFloat = 39
     private static let gridSpacing: CGFloat = 5
-    private static let contentGridHeight: CGFloat = keyHeight * 4 + gridSpacing * 3 // 171 pt
     private static let railWidth: CGFloat = 60
+
+    private static func primaryGridHeight(forRows rows: Int) -> CGFloat {
+        let primaryRows = max(1, rows > 1 ? rows - 1 : 1)
+        return keyHeight * CGFloat(primaryRows) + gridSpacing * CGFloat(max(0, primaryRows - 1))
+    }
 
     var body: some View {
         let snap = viewModel.snapshot
+        let primaryGridHeight = Self.primaryGridHeight(forRows: snap.rows)
 
         VStack(spacing: 0) {
             // 1. Top bar slot (16 pt): icon legend / swaps in-place to transient hint — zero keycap overlap
@@ -353,20 +381,20 @@ private struct VirtualKeyboardOverlayView: View {
 
             Spacer(minLength: 0)
 
-            // 2. Primary block (171 pt exact): 10×4 primary keys | 6-1-6 vertical hairline | 5 vertical page tabs
+            // 2. Primary block: N×M primary keys | 6-1-6 vertical hairline | vertical page tabs
             HStack(alignment: .top, spacing: KM.Space.xs) {
                 VStack(spacing: Self.gridSpacing) {
-                    ForEach(0..<max(0, snap.rows - 1), id: \.self) { row in
+                    ForEach(0..<max(1, snap.rows > 1 ? snap.rows - 1 : 1), id: \.self) { row in
                         keyRowView(snap: snap, row: row)
                     }
                 }
 
                 Rectangle()
                     .fill(KM.Overlay.lineSubtle)
-                    .frame(width: KM.Stroke.regular, height: Self.contentGridHeight)
+                    .frame(width: KM.Stroke.regular, height: primaryGridHeight)
 
                 verticalPageRail(snap: snap)
-                    .frame(width: Self.railWidth, height: Self.contentGridHeight)
+                    .frame(width: Self.railWidth, height: primaryGridHeight)
             }
 
             // 3. Continuous full-width 6-1-6 horizontal hairline (matching vertical divider gap 1:1)
@@ -376,7 +404,7 @@ private struct VirtualKeyboardOverlayView: View {
                     .frame(height: KM.Stroke.regular)
                     .padding(.vertical, KM.Space.xs)
 
-                // 4. Bottom key strip (39 pt exact): 10 modifier keys | 6-1-6 vertical hairline | live IME tile
+                // 4. Bottom key strip (39 pt exact): modifier keys | 6-1-6 vertical hairline | live IME tile
                 HStack(alignment: .center, spacing: KM.Space.xs) {
                     keyRowView(snap: snap, row: snap.rows - 1)
 
@@ -387,8 +415,6 @@ private struct VirtualKeyboardOverlayView: View {
                     inputSourceTile
                         .frame(width: Self.railWidth, height: Self.keyHeight)
                 }
-            } else if snap.rows == 1 {
-                keyRowView(snap: snap, row: 0)
             }
         }
         .padding(KM.Space.md)
@@ -416,12 +442,16 @@ private struct VirtualKeyboardOverlayView: View {
     // MARK: - Right Vertical Page Rail (1:1 Spatial Mapping to Physical Right-Side Vol+ / Vol- Rocker)
 
     private func verticalPageRail(snap: VirtualKeyboardSnapshot) -> some View {
-        VStack(spacing: 3) {
+        let dense = snap.pageNames.count > 6
+        return VStack(spacing: dense ? 2 : 3) {
             ForEach(Array(snap.pageNames.enumerated()), id: \.offset) { idx, name in
                 let isSelected = idx == snap.pageIndex
                 Text(name)
-                    .font(KM.TypeScale.label(isSelected ? .semibold : .regular))
+                    .font(dense ? KM.TypeScale.caption(isSelected ? .semibold : .regular) : KM.TypeScale.label(isSelected ? .semibold : .regular))
                     .foregroundStyle(isSelected ? KM.Overlay.emphasisInk : KM.Overlay.inkSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                    .padding(.horizontal, 2)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(
                         RoundedRectangle(cornerRadius: KM.Radius.xs, style: .continuous)

@@ -273,11 +273,178 @@ enum KeymoteSelfTest {
     }
 }
 
+enum KeymoteCLI {
+    /// Headless CLI validation for external JSONC configs (ideal for AI Agents & CI checks).
+    /// Usage:
+    /// - `Keymote --validate-config [path] [--json]`
+    /// - `Keymote --print-schema`
+    static func runValidateConfig(arguments: [String]) -> Int32 {
+        let jsonOutput = arguments.contains("--json")
+        var explicitPath: String?
+        if let flagIdx = arguments.firstIndex(of: "--validate-config") {
+            let nextIdx = flagIdx + 1
+            if nextIdx < arguments.count, !arguments[nextIdx].hasPrefix("-") {
+                explicitPath = arguments[nextIdx]
+            }
+        }
+
+        let targetURL: URL
+        if let rawPath = explicitPath {
+            let home = FileManager.default.homeDirectoryForCurrentUser.path
+            let expanded = rawPath.hasPrefix("~/") ? (home + "/" + rawPath.dropFirst(2)) : rawPath
+            targetURL = URL(fileURLWithPath: expanded).standardizedFileURL
+        } else {
+            targetURL = ConfigStore.defaultConfigURL()
+        }
+
+        let fileExists = FileManager.default.fileExists(atPath: targetURL.path)
+        if !fileExists {
+            if explicitPath != nil {
+                let diag = ProfileDiagnostic(severity: .error, path: "", message: "配置文件不存在：\(targetURL.path)")
+                emitValidationReport(
+                    valid: false,
+                    url: targetURL,
+                    exists: false,
+                    profile: nil,
+                    errors: [diag],
+                    warnings: [],
+                    jsonOutput: jsonOutput
+                )
+                return 1
+            } else {
+                let builtin = KeymoteProfile.builtinDefault()
+                emitValidationReport(
+                    valid: true,
+                    url: targetURL,
+                    exists: false,
+                    profile: builtin,
+                    errors: [],
+                    warnings: [],
+                    jsonOutput: jsonOutput
+                )
+                return 0
+            }
+        }
+
+        let rawText: String
+        do {
+            rawText = try String(contentsOf: targetURL, encoding: .utf8)
+        } catch {
+            let diag = ProfileDiagnostic(severity: .error, path: "", message: "无法读取配置文件：\(error.localizedDescription)")
+            emitValidationReport(
+                valid: false,
+                url: targetURL,
+                exists: true,
+                profile: nil,
+                errors: [diag],
+                warnings: [],
+                jsonOutput: jsonOutput
+            )
+            return 1
+        }
+
+        let resolved = ProfileCodec.load(jsonc: rawText, allowExternalCommands: true)
+        emitValidationReport(
+            valid: resolved.isValid,
+            url: targetURL,
+            exists: true,
+            profile: resolved.profile,
+            errors: resolved.errors,
+            warnings: resolved.warnings,
+            jsonOutput: jsonOutput
+        )
+        return resolved.isValid ? 0 : 1
+    }
+
+    private static func emitValidationReport(
+        valid: Bool,
+        url: URL,
+        exists: Bool,
+        profile: KeymoteProfile?,
+        errors: [ProfileDiagnostic],
+        warnings: [ProfileDiagnostic],
+        jsonOutput: Bool
+    ) {
+        if jsonOutput {
+            func encodeDiags(_ list: [ProfileDiagnostic]) -> [[String: Any]] {
+                list.map { d in
+                    var obj: [String: Any] = [
+                        "severity": d.severity.rawValue,
+                        "path": d.path,
+                        "message": d.message,
+                        "summary": d.formattedSummary,
+                    ]
+                    if let line = d.line { obj["line"] = line }
+                    if let col = d.column { obj["column"] = col }
+                    return obj
+                }
+            }
+
+            var payload: [String: Any] = [
+                "valid": valid,
+                "path": url.path,
+                "exists": exists,
+                "usingBuiltinDefault": !exists && valid,
+                "errors": encodeDiags(errors),
+                "warnings": encodeDiags(warnings),
+            ]
+            if let profile {
+                let cycleIDs = profile.keymap.cycleLayerIDs
+                let onDemandIDs = profile.keymap.allOrderedLayerIDs.filter { !cycleIDs.contains($0) }
+                payload["schemaVersion"] = profile.schemaVersion
+                payload["layerCount"] = profile.keymap.layers.count
+                payload["cycleLayers"] = cycleIDs.map(\.rawValue)
+                payload["onDemandLayers"] = onDemandIDs.map(\.rawValue)
+                payload["appRuleCount"] = profile.keymap.appRules.count
+                payload["virtualKeyboardPages"] = profile.virtualKeyboard.pages.map(\.id)
+                payload["gridPointerLevels"] = profile.gridPointer.levels.count
+                payload["externalCommandCount"] = profile.externalCommands().count
+            }
+            if let data = try? JSONSerialization.data(
+                withJSONObject: payload,
+                options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            ) {
+                print(String(decoding: data, as: UTF8.self))
+            }
+            return
+        }
+
+        if valid {
+            if !exists {
+                print("OK (using builtin:default; no file at \(url.path))")
+            } else if let profile {
+                let cycleCount = profile.keymap.cycleLayerIDs.count
+                let totalCount = profile.keymap.layers.count
+                let vkCount = profile.virtualKeyboard.pages.count
+                let gridCount = profile.gridPointer.levels.count
+                print("OK: \(url.path) (\(totalCount) layers [\(cycleCount) cycle], \(vkCount) OSK pages, \(gridCount) grid levels, \(warnings.count) warnings)")
+            }
+        } else {
+            fputs("INVALID: \(url.path) (\(errors.count) errors, \(warnings.count) warnings)\n", stderr)
+            for err in errors {
+                fputs("  ERROR: \(err.formattedSummary)\n", stderr)
+            }
+        }
+        for warn in warnings {
+            let stream = valid ? stdout : stderr
+            fputs("  WARN: \(warn.formattedSummary)\n", stream)
+        }
+    }
+}
+
 @main
 enum KeymoteMain {
     static func main() {
-        if CommandLine.arguments.contains("--self-test") {
+        let args = CommandLine.arguments
+        if args.contains("--self-test") {
             exit(KeymoteSelfTest.run())
+        }
+        if args.contains("--print-schema") {
+            print(ProfileJSONSchema.generateJSON(), terminator: "")
+            exit(0)
+        }
+        if args.contains("--validate-config") {
+            exit(KeymoteCLI.runValidateConfig(arguments: args))
         }
         MainActor.assumeIsolated {
             let app = NSApplication.shared
