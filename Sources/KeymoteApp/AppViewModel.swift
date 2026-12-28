@@ -8,20 +8,26 @@ import KeymoteMac
 final class AppViewModel: ObservableObject {
     @Published var snapshot: RuntimeStateSnapshot
     @Published var copiedToast: Bool = false
+    @Published var copiedBundleIDToast: Bool = false
     @Published var copiedDriverInstallToast: Bool = false
 
     let runtime: KeymoteRuntime
     private var permissionPollTimer: Timer?
 
-    init(keymap: Keymap = DefaultKeymap.make()) {
-        let rt = KeymoteRuntime(keymap: keymap)
+    init(configStore: ConfigStore = ConfigStore()) {
+        let rt = KeymoteRuntime(configStore: configStore)
         self.runtime = rt
+        let initialProfile = rt.currentProfile
+        let initialConfig = rt.currentConfigSnapshot
         self.snapshot = RuntimeStateSnapshot(
             device: nil,
             permissions: Permissions.currentSnapshot(),
             shieldActive: false,
             statusMessage: "正在初始化…",
-            hud: KeymoteEngine(keymap: keymap).hudSnapshot
+            hud: KeymoteEngine(profile: initialProfile).hudSnapshot,
+            voice: VoiceSessionSnapshot(),
+            config: initialConfig,
+            frontmostBundleID: nil
         )
 
         rt.setStateObserver { [weak self] newSnapshot in
@@ -59,6 +65,59 @@ final class AppViewModel: ObservableObject {
         runtime.resetAll()
     }
 
+    // MARK: - Declarative Configuration & External Command Controls
+
+    func openConfigFile() {
+        do {
+            let url = try runtime.ensureStarterConfigFile()
+            NSWorkspace.shared.open(url)
+        } catch {
+            NSSound.beep()
+        }
+    }
+
+    func revealConfigInFinder() {
+        let targetURL: URL
+        if FileManager.default.fileExists(atPath: snapshot.config.configFileURL.path) {
+            targetURL = snapshot.config.configFileURL
+        } else if let created = try? runtime.ensureStarterConfigFile() {
+            targetURL = created
+        } else {
+            return
+        }
+        NSWorkspace.shared.activateFileViewerSelecting([targetURL])
+    }
+
+    func reloadConfigFromDisk() {
+        runtime.reloadConfigFromDisk()
+    }
+
+    func setAllowExternalCommands(_ allowed: Bool) {
+        runtime.setAllowExternalCommands(allowed)
+    }
+
+    func copyEffectiveConfigJSON() {
+        guard let json = runtime.exportEffectiveProfileJSON() else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(json, forType: .string)
+        copiedToast = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [weak self] in
+            self?.copiedToast = false
+        }
+    }
+
+    func copyFrontmostBundleID() {
+        guard let bundleID = snapshot.frontmostBundleID, !bundleID.isEmpty else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(bundleID, forType: .string)
+        copiedBundleIDToast = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [weak self] in
+            self?.copiedBundleIDToast = false
+        }
+    }
+
+    // MARK: - Voice Microphone Source Controls
+
     func selectVoiceMicSource(_ source: VoiceMicSource) {
         runtime.selectVoiceMicSource(source)
     }
@@ -89,21 +148,6 @@ final class AppViewModel: ObservableObject {
         copiedDriverInstallToast = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
             self?.copiedDriverInstallToast = false
-        }
-    }
-
-    func copyKeymapJSON() {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        guard let data = try? encoder.encode(DefaultKeymap.make()),
-              let json = String(data: data, encoding: .utf8) else {
-            return
-        }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(json, forType: .string)
-        copiedToast = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [weak self] in
-            self?.copiedToast = false
         }
     }
 }

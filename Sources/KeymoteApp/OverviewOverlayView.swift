@@ -80,35 +80,24 @@ struct OverviewOverlayView: View {
     // MARK: - Top & Footer Chrome (Single Centered Control Bar, Zero Redundant Badges)
 
     private func topBar(hud: HUDSnapshot) -> some View {
-        let showSourceSuffix = hud.source.badgeText != hud.activeLayerName
+        let cycleLayers = hud.availableLayers.filter(\.isCycleLayer)
+        let onDemandLayers = hud.availableLayers.filter { !$0.isCycleLayer }
+        let compactTabs = (hud.availableLayers.count + hud.availableTools.count) > 6
 
-        return HStack(spacing: KM.Space.xxs) {
-            ForEach(hud.availableLayers) { layer in
-                let isSelected = hud.overviewTarget == .layer(layer.id)
-                let isActiveUnderlying = layer.id == hud.activeLayerID
+        let content = HStack(spacing: KM.Space.xxs) {
+            ForEach(cycleLayers) { layer in
+                layerTabChip(layer: layer, hud: hud, compact: compactTabs)
+            }
 
-                HStack(spacing: 5) {
-                    if isActiveUnderlying && !isSelected {
-                        Circle()
-                            .fill(KM.Overlay.inkSecondary)
-                            .frame(width: 4, height: 4)
-                    }
-                    Text(layer.name)
-                        .font(KM.TypeScale.body(isSelected ? .semibold : .regular))
-                        .foregroundStyle(isSelected ? KM.Overlay.emphasisInk : KM.Overlay.inkSecondary)
+            if !onDemandLayers.isEmpty {
+                Rectangle()
+                    .fill(KM.Overlay.lineDefault)
+                    .frame(width: KM.Stroke.regular, height: 14)
+                    .padding(.horizontal, KM.Space.xxs)
 
-                    if isActiveUnderlying && showSourceSuffix {
-                        Text(hud.source.badgeText)
-                            .font(KM.TypeScale.micro(.medium, mono: true))
-                            .foregroundStyle(isSelected ? KM.Overlay.emphasisInk.opacity(0.65) : KM.Overlay.inkMuted)
-                    }
+                ForEach(onDemandLayers) { layer in
+                    layerTabChip(layer: layer, hud: hud, compact: compactTabs)
                 }
-                .padding(.horizontal, 11)
-                .padding(.vertical, 5)
-                .background(
-                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
-                        .fill(isSelected ? KM.Overlay.emphasisFill : Color.clear)
-                )
             }
 
             if !hud.availableTools.isEmpty {
@@ -122,13 +111,14 @@ struct OverviewOverlayView: View {
 
                     HStack(spacing: 5) {
                         Image(systemName: tool.symbolName)
-                            .font(.system(size: 10.5, weight: .medium))
+                            .font(.system(size: compactTabs ? 10 : 10.5, weight: .medium))
                             .foregroundStyle(isSelected ? KM.Overlay.emphasisInk : KM.Overlay.inkSecondary)
                         Text(tool.name)
-                            .font(KM.TypeScale.body(isSelected ? .semibold : .regular))
+                            .font(compactTabs ? KM.TypeScale.label(isSelected ? .semibold : .regular) : KM.TypeScale.body(isSelected ? .semibold : .regular))
                             .foregroundStyle(isSelected ? KM.Overlay.emphasisInk : KM.Overlay.inkSecondary)
+                            .lineLimit(1)
                     }
-                    .padding(.horizontal, 11)
+                    .padding(.horizontal, compactTabs ? 9 : 11)
                     .padding(.vertical, 5)
                     .background(
                         RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
@@ -145,6 +135,48 @@ struct OverviewOverlayView: View {
                     RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
                         .strokeBorder(KM.Overlay.lineDefault, lineWidth: KM.Stroke.regular)
                 )
+        )
+
+        return ViewThatFits(in: .horizontal) {
+            content
+            ScrollView(.horizontal, showsIndicators: false) {
+                content
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func layerTabChip(layer: HUDLayerItem, hud: HUDSnapshot, compact: Bool) -> some View {
+        let isSelected = hud.overviewTarget == .layer(layer.id)
+        let isActiveUnderlying = layer.id == hud.activeLayerID
+        let showSourceSuffix = hud.source.badgeText != hud.activeLayerName
+
+        HStack(spacing: 5) {
+            if isActiveUnderlying && !isSelected {
+                Circle()
+                    .fill(KM.Overlay.inkSecondary)
+                    .frame(width: 4, height: 4)
+            }
+            Text(layer.name)
+                .font(compact ? KM.TypeScale.label(isSelected ? .semibold : .regular) : KM.TypeScale.body(isSelected ? .semibold : .regular))
+                .foregroundStyle(isSelected ? KM.Overlay.emphasisInk : KM.Overlay.inkSecondary)
+                .lineLimit(1)
+
+            if isActiveUnderlying && showSourceSuffix {
+                Text(hud.source.badgeText)
+                    .font(KM.TypeScale.micro(.medium, mono: true))
+                    .foregroundStyle(isSelected ? KM.Overlay.emphasisInk.opacity(0.65) : KM.Overlay.inkMuted)
+            } else if let roleBadge = layer.roleBadge {
+                Text(roleBadge)
+                    .font(KM.TypeScale.micro(.medium, mono: true))
+                    .foregroundStyle(isSelected ? KM.Overlay.emphasisInk.opacity(0.65) : KM.Overlay.inkMuted)
+            }
+        }
+        .padding(.horizontal, compact ? 9 : 11)
+        .padding(.vertical, 5)
+        .background(
+            RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                .fill(isSelected ? KM.Overlay.emphasisFill : Color.clear)
         )
     }
 

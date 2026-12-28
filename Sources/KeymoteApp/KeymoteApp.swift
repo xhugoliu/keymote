@@ -20,8 +20,9 @@ final class KeymoteAppDelegate: NSObject, NSApplicationDelegate {
         statusBarController = StatusBarController(viewModel: viewModel)
         hudController = HUDWindowController(viewModel: viewModel)
 
-        let gridTool = GridPointerController(runtime: viewModel.runtime)
-        let virtualKeyboardTool = VirtualKeyboardController(runtime: viewModel.runtime)
+        let initialProfile = viewModel.runtime.currentProfile
+        let gridTool = GridPointerController(runtime: viewModel.runtime, config: initialProfile.gridPointer)
+        let virtualKeyboardTool = VirtualKeyboardController(runtime: viewModel.runtime, config: initialProfile.virtualKeyboard)
         let coordinator = ToolCoordinator(handlers: [
             .gridPointer: gridTool,
             .virtualKeyboard: virtualKeyboardTool,
@@ -245,6 +246,25 @@ enum KeymoteSelfTest {
         )
         guard resolvedRemote == .remoteMic(virtualDevice: vmic) else {
             fputs("Self-test failed: VoiceMicSourceResolver remote mic resolution mismatch\n", stderr)
+            return 1
+        }
+
+        // 8. Verify flat JSONC external config DSL export/reload round-trip & JSON Schema generation
+        let builtinProfile = KeymoteProfile.builtinDefault()
+        do {
+            let exportedDSL = try ProfileCodec.exportJSON(profile: builtinProfile)
+            let reloaded = ProfileCodec.load(jsonc: exportedDSL)
+            guard reloaded.errors.isEmpty, reloaded.profile == builtinProfile else {
+                fputs("Self-test failed: ProfileCodec JSONC export/reload round-trip mismatch\n", stderr)
+                return 1
+            }
+            let schemaData = Data(ProfileJSONSchema.generateJSON().utf8)
+            guard (try JSONSerialization.jsonObject(with: schemaData) as? [String: Any])?["$schema"] != nil else {
+                fputs("Self-test failed: ProfileJSONSchema JSON invalid\n", stderr)
+                return 1
+            }
+        } catch {
+            fputs("Self-test failed: ProfileCodec error: \(error)\n", stderr)
             return 1
         }
 

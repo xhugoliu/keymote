@@ -11,7 +11,7 @@ final class VirtualKeyboardViewModel: ObservableObject {
     @Published var hintText: String?
     @Published var inputSourceLabel: String = "ABC"
     @Published var isChineseInputMode: Bool = false
-    let modifierHoldKeys: [ModifierKey: KeyID]
+    @Published var modifierHoldKeys: [ModifierKey: KeyID]
 
     init(initialSnapshot: VirtualKeyboardSnapshot, modifierHoldKeys: [ModifierKey: KeyID] = [:]) {
         self.snapshot = initialSnapshot
@@ -23,7 +23,7 @@ final class VirtualKeyboardViewModel: ObservableObject {
 /// Uses `.statusBar` panel level so it stays above full-screen apps without obscuring IME candidate popups.
 final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
     private let runtime: KeymoteRuntime
-    private let config: VirtualKeyboardConfig
+    @MainActor private var config: VirtualKeyboardConfig
 
     @MainActor private let viewModel: VirtualKeyboardViewModel
     @MainActor private var panel: NSPanel?
@@ -75,6 +75,22 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
         guard toolID == .virtualKeyboard else { return }
         DispatchQueue.main.async { [weak self] in
             self?.processOnMain(.keyEdge(edge))
+        }
+    }
+
+    func updateToolConfigs(gridPointer: GridPointerConfig, virtualKeyboard: VirtualKeyboardConfig) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.config = virtualKeyboard
+            self.viewModel.modifierHoldKeys = [
+                virtualKeyboard.backHoldModifier: virtualKeyboard.backspaceKey,
+                virtualKeyboard.homeHoldModifier: virtualKeyboard.spaceKey,
+                virtualKeyboard.prevPageHoldModifier: virtualKeyboard.prevPageKey,
+                virtualKeyboard.nextPageHoldModifier: virtualKeyboard.nextPageKey,
+            ]
+            if self.engine == nil {
+                self.viewModel.snapshot = VirtualKeyboardEngine(config: virtualKeyboard).snapshot
+            }
         }
     }
 

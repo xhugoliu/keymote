@@ -4,26 +4,36 @@ import KeymoteCore
 import KeymoteMac
 import SwiftUI
 
+@MainActor
+private final class HUDPillBannerModel: ObservableObject {
+    @Published var text: String?
+    @Published var isWarning: Bool = false
+}
+
 /// Manages two non-activating, click-through overlay panels:
-/// 1. `pillPanel`: minimal bottom-center status badge during layer switch flash, transient prefix, or continuous feedback.
+/// 1. `pillPanel`: minimal bottom-center status badge during layer switch flash, transient prefix,
+///    continuous feedback, voice mic notices, or config reload/error/security notices.
 /// 2. `overlayPanel`: Clickey-style full-screen translucent Overview (`总览`, toggled by Power long-press
 ///    or shown as transient prefix hint), covering the display containing the mouse cursor.
 @MainActor
 final class HUDWindowController {
     private let pillPanel: NSPanel
     private let overlayPanel: NSPanel
+    private let bannerModel = HUDPillBannerModel()
     private var cancellable: AnyCancellable?
     private var lastLayerID: LayerID?
     private var layerFlashActive: Bool = false
     private var layerFlashWorkItem: DispatchWorkItem?
-    private var lastVoiceNoticeSequence: UInt64 = 0
-    private var voiceNoticeFlashActive: Bool = false
-    private var voiceNoticeFlashWorkItem: DispatchWorkItem?
+    private var lastVoiceNoticeSequence: UInt64
+    private var lastConfigNoticeSequence: UInt64
+    private var bannerClearWorkItem: DispatchWorkItem?
     private var latestSnapshot: RuntimeStateSnapshot?
 
     init(viewModel: AppViewModel) {
+        self.lastVoiceNoticeSequence = viewModel.snapshot.voice.noticeSequence
+        self.lastConfigNoticeSequence = viewModel.snapshot.config.noticeSequence
         self.pillPanel = Self.makeNonActivatingPanel(
-            rootView: LayerPillRootView(viewModel: viewModel),
+            rootView: LayerPillRootView(viewModel: viewModel, bannerModel: bannerModel),
             level: .statusBar
         )
         self.overlayPanel = Self.makeNonActivatingPanel(
@@ -78,29 +88,45 @@ final class HUDWindowController {
         }
         lastLayerID = currentLayer
 
-        let noticeSeq = snapshot.voice.noticeSequence
-        if noticeSeq != lastVoiceNoticeSequence {
-            lastVoiceNoticeSequence = noticeSeq
+        let voiceSeq = snapshot.voice.noticeSequence
+        if voiceSeq != lastVoiceNoticeSequence {
+            lastVoiceNoticeSequence = voiceSeq
             if let notice = snapshot.voice.lastNotice, !notice.isEmpty {
-                voiceNoticeFlashWorkItem?.cancel()
-                voiceNoticeFlashActive = true
-                let item = DispatchWorkItem { [weak self] in
-                    guard let self else { return }
-                    self.voiceNoticeFlashActive = false
-                    if let latest = self.latestSnapshot {
-                        self.updatePanels(snapshot: latest)
-                    }
-                }
-                voiceNoticeFlashWorkItem = item
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.6, execute: item)
+                let isWarn = notice.contains("按住") || notice.contains("上限") || notice.contains("不可用") || notice.contains("回退")
+                flashBanner(text: notice, isWarning: isWarn, duration: 1.6)
+            }
+        }
+
+        let configSeq = snapshot.config.noticeSequence
+        if configSeq != lastConfigNoticeSequence {
+            lastConfigNoticeSequence = configSeq
+            if let notice = snapshot.config.lastNotice, !notice.isEmpty {
+                let isWarn = snapshot.config.lastNoticeIsWarning
+                flashBanner(text: notice, isWarning: isWarn, duration: isWarn ? 2.6 : 1.6)
             }
         }
 
         updatePanels(snapshot: snapshot)
     }
 
+    private func flashBanner(text: String, isWarning: Bool, duration: TimeInterval) {
+        bannerClearWorkItem?.cancel()
+        bannerModel.text = text
+        bannerModel.isWarning = isWarning
+        let item = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.bannerModel.text = nil
+            self.bannerModel.isWarning = false
+            if let latest = self.latestSnapshot {
+                self.updatePanels(snapshot: latest)
+            }
+        }
+        bannerClearWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
+    }
+
     private func updatePanels(snapshot: RuntimeStateSnapshot) {
-        // When an interactive Tool (e.g., Grid Pointer) has taken over the screen, keep HUD quiet.
+        // When an interactive Tool (e.g., Grid Pointer / Virtual Keyboard) has taken over the screen, keep HUD quiet.
         if snapshot.hud.activeToolID != nil {
             pillPanel.orderOut(nil)
             overlayPanel.orderOut(nil)
@@ -121,13 +147,14 @@ final class HUDWindowController {
         overlayPanel.orderOut(nil)
 
         let isTransient: Bool = if case .transient = snapshot.hud.source { true } else { false }
-        let hasVoiceActivity = voiceNoticeFlashActive ||
-            snapshot.voice.isToggleSessionActive ||
+        let hasVoiceActivity = snapshot.voice.isToggleSessionActive ||
             snapshot.voice.remoteStreamElapsedSec != nil
+        let hasBanner = bannerModel.text != nil
         let showPill = layerFlashActive ||
             isTransient ||
             snapshot.hud.activeContinuousLabel != nil ||
-            hasVoiceActivity
+            hasVoiceActivity ||
+            hasBanner
 
         guard showPill else {
             pillPanel.orderOut(nil)
@@ -135,7 +162,7 @@ final class HUDWindowController {
         }
 
         if let visibleFrame = screen?.visibleFrame {
-            let size = NSSize(width: 560, height: 44)
+            let size = NSSize(width: 620, height: 44)
             let x = visibleFrame.midX - size.width / 2
             let y = visibleFrame.minY + 26
             pillPanel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
@@ -153,6 +180,7 @@ final class HUDWindowController {
 
 private struct LayerPillRootView: View {
     @ObservedObject var viewModel: AppViewModel
+    @ObservedObject var bannerModel: HUDPillBannerModel
 
     var body: some View {
         let hud = viewModel.snapshot.hud
@@ -169,9 +197,8 @@ private struct LayerPillRootView: View {
             if voice.isToggleSessionActive {
                 return ("语音 · \(voice.config.selectedSource.shortLabel)", false)
             }
-            if let notice = voice.lastNotice, !notice.isEmpty, voice.noticeSequence > 0 {
-                let warn = notice.contains("按住") || notice.contains("上限") || notice.contains("不可用") || notice.contains("回退")
-                return (notice, warn)
+            if let text = bannerModel.text, !text.isEmpty {
+                return (text, bannerModel.isWarning)
             }
             return nil
         }()

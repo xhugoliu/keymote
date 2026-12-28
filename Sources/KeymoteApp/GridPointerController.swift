@@ -24,7 +24,7 @@ final class GridPointerViewModel: ObservableObject {
 /// Conforms to `ToolRouter` so `KeymoteRuntime` forwards physical key edges while active.
 final class GridPointerController: ToolRouter, @unchecked Sendable {
     private let runtime: KeymoteRuntime
-    private let config: GridPointerConfig
+    @MainActor private var config: GridPointerConfig
 
     @MainActor private let viewModel: GridPointerViewModel
     @MainActor private var panel: NSPanel?
@@ -61,6 +61,12 @@ final class GridPointerController: ToolRouter, @unchecked Sendable {
         guard toolID == .gridPointer else { return }
         DispatchQueue.main.async { [weak self] in
             self?.handleKeyEdgeOnMain(edge)
+        }
+    }
+
+    func updateToolConfigs(gridPointer: GridPointerConfig, virtualKeyboard: VirtualKeyboardConfig) {
+        DispatchQueue.main.async { [weak self] in
+            self?.config = gridPointer
         }
     }
 

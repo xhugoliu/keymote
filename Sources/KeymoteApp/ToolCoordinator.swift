@@ -22,4 +22,10 @@ final class ToolCoordinator: ToolRouter, @unchecked Sendable {
     func handleToolKeyEdge(toolID: ToolID, edge: PhysicalKeyEdge) {
         handlers[toolID]?.handleToolKeyEdge(toolID: toolID, edge: edge)
     }
+
+    func updateToolConfigs(gridPointer: GridPointerConfig, virtualKeyboard: VirtualKeyboardConfig) {
+        for handler in handlers.values {
+            handler.updateToolConfigs(gridPointer: gridPointer, virtualKeyboard: virtualKeyboard)
+        }
+    }
 }

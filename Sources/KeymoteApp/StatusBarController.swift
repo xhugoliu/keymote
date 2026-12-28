@@ -115,53 +115,13 @@ private struct MenuBarPopoverView: View {
             hairline
 
             // 2. Layer Switcher (single source of truth for current layer)
-            VStack(alignment: .leading, spacing: KM.Space.xs) {
-                HStack {
-                    Text("当前层")
-                        .font(KM.TypeScale.caption(.medium, mono: true))
-                        .tracking(0.6)
-                        .foregroundStyle(palette.inkSecondary)
-                    Spacer()
-                    if showSourceHint {
-                        Text(snap.hud.source.badgeText)
-                            .font(KM.TypeScale.caption(.regular, mono: true))
-                            .foregroundStyle(palette.inkMuted)
-                    }
-                }
-
-                HStack(spacing: KM.Space.xxs) {
-                    ForEach(snap.hud.availableLayers) { layer in
-                        let selected = snap.hud.activeLayerID == layer.id
-                        Button {
-                            viewModel.selectLayer(layer.id)
-                        } label: {
-                            Text(layer.name)
-                                .font(KM.TypeScale.label(selected ? .semibold : .regular))
-                                .foregroundStyle(selected ? palette.activeInk : palette.inkSecondary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 5)
-                                .background(
-                                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
-                                        .fill(selected ? palette.activeFill : Color.clear)
-                                )
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(3)
-                .background(
-                    RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
-                        .fill(palette.surface)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
-                                .strokeBorder(palette.line, lineWidth: KM.Stroke.hairline)
-                        )
-                )
-            }
+            layerSwitcherSection(snap, showSourceHint: showSourceHint)
 
             // 2.5 Voice Microphone Source & Routing
             voiceMicSection(snap)
+
+            // 2.75 External Declarative Configuration & Command Security
+            configSection(snap)
 
             // 3. System Permissions (compact 1-line summary when all granted; actionable rows only when missing)
             if snap.permissions.allGranted {
@@ -205,11 +165,6 @@ private struct MenuBarPopoverView: View {
 
             // 5. Monochrome Actions
             HStack(spacing: KM.Space.xs) {
-                Button(viewModel.copiedToast ? "已复制 JSON" : "复制键位 JSON") {
-                    viewModel.copyKeymapJSON()
-                }
-                .buttonStyle(KMMonochromeButtonStyle(palette: palette))
-
                 Button("复位") {
                     viewModel.resetAll()
                 }
@@ -245,6 +200,281 @@ private struct MenuBarPopoverView: View {
             parts.append(batteryLabel)
         }
         return parts.joined(separator: " · ")
+    }
+
+    @ViewBuilder
+    private func layerSwitcherSection(_ snap: RuntimeStateSnapshot, showSourceHint: Bool) -> some View {
+        let layers = snap.hud.availableLayers
+        let cycleLayers = layers.filter(\.isCycleLayer)
+        let onDemandLayers = layers.filter { !$0.isCycleLayer }
+        let useDropdown = layers.count > 3 || !onDemandLayers.isEmpty
+
+        VStack(alignment: .leading, spacing: KM.Space.xs) {
+            HStack {
+                Text("当前层")
+                    .font(KM.TypeScale.caption(.medium, mono: true))
+                    .tracking(0.6)
+                    .foregroundStyle(palette.inkSecondary)
+                Spacer()
+                if showSourceHint {
+                    Text(snap.hud.source.badgeText)
+                        .font(KM.TypeScale.caption(.regular, mono: true))
+                        .foregroundStyle(palette.inkMuted)
+                }
+            }
+
+            if !useDropdown {
+                HStack(spacing: KM.Space.xxs) {
+                    ForEach(layers) { layer in
+                        let selected = snap.hud.activeLayerID == layer.id
+                        Button {
+                            viewModel.selectLayer(layer.id)
+                        } label: {
+                            Text(layer.name)
+                                .font(KM.TypeScale.label(selected ? .semibold : .regular))
+                                .foregroundStyle(selected ? palette.activeInk : palette.inkSecondary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                                        .fill(selected ? palette.activeFill : Color.clear)
+                                )
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(3)
+                .background(
+                    RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
+                        .fill(palette.surface)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
+                                .strokeBorder(palette.line, lineWidth: KM.Stroke.hairline)
+                        )
+                )
+            } else {
+                Menu {
+                    ForEach(cycleLayers) { layer in
+                        Button {
+                            viewModel.selectLayer(layer.id)
+                        } label: {
+                            menuItemLabel(layer.name, selected: snap.hud.activeLayerID == layer.id)
+                        }
+                    }
+
+                    if !onDemandLayers.isEmpty {
+                        Divider()
+                        ForEach(onDemandLayers) { layer in
+                            let suffix = layer.roleBadge.map { " · \($0)" } ?? ""
+                            Button {
+                                viewModel.selectLayer(layer.id)
+                            } label: {
+                                menuItemLabel("\(layer.name)\(suffix)", selected: snap.hud.activeLayerID == layer.id)
+                            }
+                        }
+                    }
+
+                    if snap.hud.source == .locked {
+                        Divider()
+                        Button("恢复自动匹配") {
+                            viewModel.selectLayer(nil)
+                        }
+                    }
+                } label: {
+                    HStack(spacing: KM.Space.sm) {
+                        Image(systemName: "square.stack.3d.up")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(palette.inkPrimary)
+
+                        Text(snap.hud.activeLayerName)
+                            .font(KM.TypeScale.label(.medium))
+                            .foregroundStyle(palette.inkPrimary)
+                            .lineLimit(1)
+
+                        if let activeItem = layers.first(where: { $0.id == snap.hud.activeLayerID }),
+                           let role = activeItem.roleBadge {
+                            Text(role)
+                                .font(KM.TypeScale.micro(.medium, mono: true))
+                                .foregroundStyle(palette.inkMuted)
+                        }
+
+                        Spacer(minLength: 0)
+
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(palette.inkMuted)
+                    }
+                    .padding(.horizontal, KM.Space.sm)
+                    .padding(.vertical, 6)
+                    .background(
+                        RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                            .fill(palette.surface)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                                    .strokeBorder(palette.line, lineWidth: KM.Stroke.hairline)
+                            )
+                    )
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func configSection(_ snap: RuntimeStateSnapshot) -> some View {
+        let cfg = snap.config
+        let hasIssue = cfg.hasLoadErrors || !cfg.warnings.isEmpty
+
+        VStack(alignment: .leading, spacing: KM.Space.xs) {
+            HStack(spacing: KM.Space.xs) {
+                Text("配置")
+                    .font(KM.TypeScale.caption(.medium, mono: true))
+                    .tracking(0.6)
+                    .foregroundStyle(palette.inkSecondary)
+
+                Spacer()
+
+                Text(cfg.shortStatusTag)
+                    .font(KM.TypeScale.caption(.regular, mono: true))
+                    .foregroundStyle(hasIssue ? palette.warning : palette.inkMuted)
+                    .lineLimit(1)
+            }
+
+            if cfg.hasLoadErrors, let firstError = cfg.errors.first {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(firstError.formattedSummary)
+                        .font(KM.TypeScale.caption(.regular, mono: true))
+                        .foregroundStyle(palette.warning)
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if cfg.errors.count > 1 {
+                        Text("共 \(cfg.errors.count) 处错误 · 已保持上一有效版本")
+                            .font(KM.TypeScale.micro(.regular, mono: true))
+                            .foregroundStyle(palette.inkMuted)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, KM.Space.sm)
+                .padding(.vertical, 5)
+                .background(
+                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                        .fill(palette.surface)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                                .strokeBorder(palette.warning.opacity(0.45), lineWidth: KM.Stroke.hairline)
+                        )
+                )
+            } else if let firstWarn = cfg.warnings.first {
+                Text(firstWarn.formattedSummary)
+                    .font(KM.TypeScale.caption(.regular, mono: true))
+                    .foregroundStyle(palette.inkMuted)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            if !cfg.externalCommands.isEmpty {
+                HStack(spacing: KM.Space.xs) {
+                    Circle()
+                        .fill(cfg.allowExternalCommands ? palette.inkPrimary : palette.warning)
+                        .frame(width: 5, height: 5)
+
+                    Text("外部命令（\(cfg.externalCommands.count)）")
+                        .font(KM.TypeScale.caption(.regular))
+                        .foregroundStyle(palette.inkPrimary)
+                        .lineLimit(1)
+
+                    Spacer(minLength: 0)
+
+                    Button(cfg.allowExternalCommands ? "已允许" : "允许执行") {
+                        viewModel.setAllowExternalCommands(!cfg.allowExternalCommands)
+                    }
+                    .buttonStyle(
+                        KMMonochromeButtonStyle(
+                            palette: palette,
+                            warningHighlight: !cfg.allowExternalCommands,
+                            compact: true
+                        )
+                    )
+                }
+                .padding(.horizontal, KM.Space.sm)
+                .padding(.vertical, 4)
+                .background(
+                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                        .fill(palette.surface)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                                .strokeBorder(
+                                    cfg.allowExternalCommands ? palette.line : palette.warning.opacity(0.45),
+                                    lineWidth: KM.Stroke.hairline
+                                )
+                        )
+                )
+            }
+
+            HStack(spacing: KM.Space.xs) {
+                Button("打开配置") {
+                    viewModel.openConfigFile()
+                }
+                .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
+
+                if cfg.isCustomFilePresent || cfg.hasLoadErrors {
+                    Button("重载") {
+                        viewModel.reloadConfigFromDisk()
+                    }
+                    .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
+                }
+
+                Spacer(minLength: 0)
+
+                if viewModel.copiedToast {
+                    Text("已复制配置")
+                        .font(KM.TypeScale.caption(.medium, mono: true))
+                        .foregroundStyle(palette.inkSecondary)
+                } else if viewModel.copiedBundleIDToast {
+                    Text("已复制 App ID")
+                        .font(KM.TypeScale.caption(.medium, mono: true))
+                        .foregroundStyle(palette.inkSecondary)
+                }
+
+                Menu {
+                    Button("复制完整生效配置（JSON）") {
+                        viewModel.copyEffectiveConfigJSON()
+                    }
+
+                    Button("在访达中显示配置目录") {
+                        viewModel.revealConfigInFinder()
+                    }
+
+                    Divider()
+
+                    if let bundleID = snap.frontmostBundleID {
+                        Button("复制前台 App ID：\(bundleID)") {
+                            viewModel.copyFrontmostBundleID()
+                        }
+                    } else {
+                        Button("复制前台 App ID（暂无）") {}
+                            .disabled(true)
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(palette.inkSecondary)
+                        .frame(width: 24, height: 22)
+                        .background(
+                            RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                                .fill(palette.surfaceRaised)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                                        .strokeBorder(palette.line, lineWidth: KM.Stroke.hairline)
+                                )
+                        )
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+            }
+        }
     }
 
     @ViewBuilder
