@@ -47,8 +47,7 @@ public struct LayerID: RawRepresentable, Codable, Hashable, Sendable, CustomStri
     public var description: String { rawValue }
 
     public static let base = LayerID("base")
-    public static let layer2 = LayerID("layer2")
-    public static let layer3 = LayerID("layer3")
+    public static let media = LayerID("media")
 }
 
 /// Interactive tool identifier for built-in full-screen / floating tools that temporarily

@@ -16,22 +16,37 @@ public enum DefaultKeymap {
     )
 
     /// Shared Power-key behavior copied into each independent layer at config-build time:
-    /// tap -> next layer, doubleTap -> previous layer, hold -> toggle full-screen Overview.
+    /// tap -> cycle to next layer (no double-tap wait in the 2-layer default preset),
+    /// hold -> toggle full-screen Overview.
     public static let powerCycleBehavior = KeyBehavior(
         tap: .cycleLayer(step: 1),
-        doubleTap: .cycleLayer(step: -1),
         hold: .trigger(.toggleOverview),
         timing: TimingOverride(holdMs: 260),
         hudLabel: "切层"
     )
 
     /// Shared Voice-key behavior (WeType short-tap toggle / hold push-to-talk),
-    /// temporarily copied into placeholder layers & tools while unbound elsewhere.
+    /// copied across default layers & fallback tool bindings.
     public static let voiceBehavior = KeyBehavior(
         tap: .keyChord(weTypeToggleVoiceChord),
         hold: .continuous(.holdChord(weTypePushToTalkChord)),
         timing: TimingOverride(holdMs: 220),
         hudLabel: "语音"
+    )
+
+    /// Shared Menu-key global media playback behavior (next / previous / play-pause).
+    public static let mediaPlaybackBehavior = KeyBehavior(
+        tap: .mediaKey(.nextTrack),
+        doubleTap: .mediaKey(.previousTrack),
+        hold: .trigger(.mediaKey(.playPause)),
+        timing: TimingOverride(holdMs: 260),
+        hudLabel: "媒体"
+    )
+
+    /// Shared TV-key entry into built-in Virtual Keyboard (0ms tap).
+    public static let virtualKeyboardEntryBehavior = KeyBehavior(
+        tap: .openTool(.virtualKeyboard),
+        hudLabel: "虚拟键盘"
     )
 
     /// Temporary config-level placeholder keys that fall back to base-layer bindings
@@ -103,14 +118,8 @@ public enum DefaultKeymap {
                     hudLabel: "导航"
                 ),
 
-                // Menu: media playback controls (tap -> next track, doubleTap -> previous track, hold -> play/pause)
-                .menu: KeyBehavior(
-                    tap: .mediaKey(.nextTrack),
-                    doubleTap: .mediaKey(.previousTrack),
-                    hold: .trigger(.mediaKey(.playPause)),
-                    timing: TimingOverride(holdMs: 260),
-                    hudLabel: "媒体"
-                ),
+                // Menu: global media playback controls (tap -> next track, doubleTap -> previous track, hold -> play/pause)
+                .menu: mediaPlaybackBehavior,
 
                 // Volume rocker: tap -> PageUp/PageDown, doubleTap -> Home/End, hold -> smooth scroll
                 .volUp: KeyBehavior(
@@ -132,30 +141,85 @@ public enum DefaultKeymap {
                 .voice: voiceBehavior,
 
                 // TV: 0ms tap opens built-in Virtual Keyboard (short tap TV inside tool closes it; hold repositions)
-                .tv: KeyBehavior(
-                    tap: .openTool(.virtualKeyboard),
-                    hudLabel: "虚拟键盘"
+                .tv: virtualKeyboardEntryBehavior,
+            ]
+        )
+
+        let mediaLayer = Layer(
+            id: .media,
+            name: "影音",
+            accentHex: nil,
+            bindings: [
+                // Power: tap returns to base layer immediately on release; hold opens full-screen Overview
+                .power: powerCycleBehavior,
+
+                // Up / Down: player volume or episode list on tap; 120Hz smooth scroll on hold (e.g. comments/notes)
+                .up: KeyBehavior(
+                    tap: .keyChord(KeyChord(key: .upArrow)),
+                    hold: .continuous(.smoothScroll(.up)),
+                    timing: TimingOverride(holdMs: 180),
+                    hudLabel: "上/上滚"
                 ),
-            ]
-        )
+                .down: KeyBehavior(
+                    tap: .keyChord(KeyChord(key: .downArrow)),
+                    hold: .continuous(.smoothScroll(.down)),
+                    timing: TimingOverride(holdMs: 180),
+                    hudLabel: "下/下滚"
+                ),
 
-        let layer2 = Layer(
-            id: .layer2,
-            name: "层 2",
-            accentHex: nil,
-            bindings: [
-                .power: powerCycleBehavior,
-                .voice: voiceBehavior,
-            ]
-        )
+                // Left / Right: 0ms seek backward/forward (or slide prev/next) with smooth hold-repeat
+                .left: KeyBehavior(
+                    hold: .repeat(.keyChord(KeyChord(key: .leftArrow)), fireOnDown: true, delayMs: 240, intervalMs: 90),
+                    hudLabel: "快退"
+                ),
+                .right: KeyBehavior(
+                    hold: .repeat(.keyChord(KeyChord(key: .rightArrow)), fireOnDown: true, delayMs: 240, intervalMs: 90),
+                    hudLabel: "快进"
+                ),
 
-        let layer3 = Layer(
-            id: .layer3,
-            name: "层 3",
-            accentHex: nil,
-            bindings: [
-                .power: powerCycleBehavior,
+                // OK: tap -> Space (play/pause / next slide), doubleTap -> F (fullscreen), hold -> Grid Pointer
+                .ok: KeyBehavior(
+                    tap: .keyChord(KeyChord(key: .space)),
+                    doubleTap: .keyChord(KeyChord(key: .f)),
+                    hold: .trigger(.openTool(.gridPointer)),
+                    timing: TimingOverride(holdMs: 240),
+                    hudLabel: "播停/全屏"
+                ),
+
+                // Back: tap -> Esc (exit fullscreen/overlay), doubleTap -> Cmd+[ (back), hold -> Cmd+W (close)
+                .back: KeyBehavior(
+                    tap: .keyChord(KeyChord(key: .escape)),
+                    doubleTap: .keyChord(KeyChord(modifiers: [.leftCommand], key: .leftBracket)),
+                    hold: .trigger(.keyChord(KeyChord(modifiers: [.leftCommand], key: .w))),
+                    timing: TimingOverride(holdMs: 320),
+                    hudLabel: "退全屏/返回"
+                ),
+
+                // Home: tap -> M (player mute), doubleTap -> C (captions), hold -> system mute
+                .home: KeyBehavior(
+                    tap: .keyChord(KeyChord(key: .m)),
+                    doubleTap: .keyChord(KeyChord(key: .c)),
+                    hold: .trigger(.mediaKey(.mute)),
+                    timing: TimingOverride(holdMs: 260),
+                    hudLabel: "静音/字幕"
+                ),
+
+                // Menu: global background media transport (next / previous / play-pause)
+                .menu: mediaPlaybackBehavior,
+
+                // Volume rocker: 0ms native macOS system volume up/down with hold-repeat (safe for rapid taps)
+                .volUp: KeyBehavior(
+                    hold: .repeat(.mediaKey(.volumeUp), fireOnDown: true, delayMs: 240, intervalMs: 80),
+                    hudLabel: "音量+"
+                ),
+                .volDown: KeyBehavior(
+                    hold: .repeat(.mediaKey(.volumeDown), fireOnDown: true, delayMs: 240, intervalMs: 80),
+                    hudLabel: "音量-"
+                ),
+
+                // Voice & TV: consistent global anchors across layers
                 .voice: voiceBehavior,
+                .tv: virtualKeyboardEntryBehavior,
             ]
         )
 
@@ -163,11 +227,10 @@ public enum DefaultKeymap {
             schemaVersion: 1,
             timing: TimingConfig(),
             baseLayerID: .base,
-            layerOrder: [.base, .layer2, .layer3],
+            layerOrder: [.base, .media],
             layers: [
                 .base: baseLayer,
-                .layer2: layer2,
-                .layer3: layer3,
+                .media: mediaLayer,
             ],
             appRules: []
         )

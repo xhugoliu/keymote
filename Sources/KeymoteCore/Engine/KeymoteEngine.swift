@@ -19,7 +19,7 @@ public struct KeymoteEngine: Sendable {
     private enum PressState: Equatable, Sendable {
         case idle
         case holdingPending(key: KeyID, behavior: KeyBehavior, pressedAtNs: UInt64)
-        case holdingRepeat(key: KeyID, action: Action, intervalMs: Int)
+        case holdingRepeat(key: KeyID, action: Action, intervalMs: Int, hasRepeated: Bool)
         case holdingContinuous(key: KeyID, action: ContinuousAction)
         case holdingConsumed(key: KeyID)
     }
@@ -213,7 +213,7 @@ public struct KeymoteEngine: Sendable {
             if fireOnDown {
                 executeAction(action, nowNs: nowNs, effects: &effects)
                 effects.append(.scheduleTimer(.repeat, fireAtNs: addMs(nowNs, effectiveDelay)))
-                pressState = .holdingRepeat(key: key, action: action, intervalMs: effectiveInterval)
+                pressState = .holdingRepeat(key: key, action: action, intervalMs: effectiveInterval, hasRepeated: false)
             } else {
                 effects.append(.scheduleTimer(.hold, fireAtNs: addMs(nowNs, effectiveDelay)))
                 pressState = .holdingPending(key: key, behavior: behavior, pressedAtNs: nowNs)
@@ -280,7 +280,7 @@ public struct KeymoteEngine: Sendable {
             pressState = .idle
             effects.append(.endContinuous(continuous))
 
-        case .holdingRepeat(let pressedKey, _, _):
+        case .holdingRepeat(let pressedKey, _, _, _):
             guard pressedKey == key else { return }
             pressState = .idle
             effects.append(.cancelTimer(.repeat))
@@ -317,14 +317,17 @@ public struct KeymoteEngine: Sendable {
 
             case .repeat(let action, _, _, let intervalMs):
                 let effectiveInterval = max(1, intervalMs ?? keymap.timing.repeatIntervalMs)
-                pressState = .holdingRepeat(key: key, action: action, intervalMs: effectiveInterval)
+                pressState = .holdingRepeat(key: key, action: action, intervalMs: effectiveInterval, hasRepeated: true)
                 executeAction(action, nowNs: nowNs, effects: &effects)
                 effects.append(.scheduleTimer(.repeat, fireAtNs: addMs(nowNs, effectiveInterval)))
             }
 
         case .repeat:
-            guard case .holdingRepeat(_, let action, let intervalMs) = pressState else {
+            guard case .holdingRepeat(let key, let action, let intervalMs, let hasRepeated) = pressState else {
                 return
+            }
+            if !hasRepeated {
+                pressState = .holdingRepeat(key: key, action: action, intervalMs: intervalMs, hasRepeated: true)
             }
             executeAction(action, nowNs: nowNs, effects: &effects)
             effects.append(.scheduleTimer(.repeat, fireAtNs: addMs(nowNs, intervalMs)))
@@ -653,7 +656,7 @@ public struct KeymoteEngine: Sendable {
         case .idle:
             return false
         case .holdingPending(let k, _, _),
-             .holdingRepeat(let k, _, _),
+             .holdingRepeat(let k, _, _, _),
              .holdingContinuous(let k, _),
              .holdingConsumed(let k):
             return k == key
@@ -697,9 +700,9 @@ public struct KeymoteEngine: Sendable {
         case .holdingPending(let key, _, _):
             pressedKey = key
             activeContinuousLabel = nil
-        case .holdingRepeat(let key, let action, _):
+        case .holdingRepeat(let key, let action, _, let hasRepeated):
             pressedKey = key
-            activeContinuousLabel = action.defaultHUDLabel
+            activeContinuousLabel = hasRepeated ? action.defaultHUDLabel : nil
         case .holdingContinuous(let key, let continuous):
             pressedKey = key
             activeContinuousLabel = continuous.defaultHUDLabel
@@ -721,20 +724,9 @@ public struct KeymoteEngine: Sendable {
             overviewAccentHex = displayLayer.accentHex
             overviewSubtitle = nil
             for (key, behavior) in displayLayer.bindings where !behavior.isEmpty {
-                let holdMode: HUDHoldMode? = switch behavior.hold {
-                case .trigger: .trigger
-                case .repeat: .repeat
-                case .continuous: .continuous
-                case nil: nil
-                }
-                summaries[key] = HUDKeySlotSummary(
+                summaries[key] = makeKeySlotSummary(
                     key: key,
-                    primaryLabel: behavior.resolvedPrimaryHUDLabel,
-                    secondaryLabel: behavior.resolvedSecondaryHUDLabel,
-                    tapLabel: behavior.tap?.defaultHUDLabel,
-                    doubleTapLabel: behavior.doubleTap?.defaultHUDLabel,
-                    holdLabel: behavior.hold?.defaultHUDLabel,
-                    holdMode: holdMode,
+                    behavior: behavior,
                     isPressed: pressedKey == key
                 )
             }
@@ -760,20 +752,9 @@ public struct KeymoteEngine: Sendable {
                 if let fallbackKeys = toolFallbackKeys[toolID] {
                     for key in fallbackKeys where summaries[key] == nil {
                         if let behavior = keymap.baseLayer.bindings[key], !behavior.isEmpty {
-                            let holdMode: HUDHoldMode? = switch behavior.hold {
-                            case .trigger: .trigger
-                            case .repeat: .repeat
-                            case .continuous: .continuous
-                            case nil: nil
-                            }
-                            summaries[key] = HUDKeySlotSummary(
+                            summaries[key] = makeKeySlotSummary(
                                 key: key,
-                                primaryLabel: behavior.resolvedPrimaryHUDLabel,
-                                secondaryLabel: behavior.resolvedSecondaryHUDLabel,
-                                tapLabel: behavior.tap?.defaultHUDLabel,
-                                doubleTapLabel: behavior.doubleTap?.defaultHUDLabel,
-                                holdLabel: behavior.hold?.defaultHUDLabel,
-                                holdMode: holdMode,
+                                behavior: behavior,
                                 isPressed: pressedKey == key
                             )
                         }
@@ -815,6 +796,39 @@ public struct KeymoteEngine: Sendable {
             keySummaries: summaries,
             availableLayers: sortedLayers,
             availableTools: toolReferences
+        )
+    }
+
+    private func makeKeySlotSummary(
+        key: KeyID,
+        behavior: KeyBehavior,
+        isPressed: Bool
+    ) -> HUDKeySlotSummary {
+        let holdMode: HUDHoldMode? = switch behavior.hold {
+        case .trigger: .trigger
+        case .repeat: .repeat
+        case .continuous: .continuous
+        case nil: nil
+        }
+        let tapLabel: String?
+        if let tap = behavior.tap {
+            tapLabel = tap.defaultHUDLabel
+        } else if behavior.doubleTap == nil,
+                  case .repeat(let action, let fireOnDown, _, _) = behavior.hold,
+                  fireOnDown {
+            tapLabel = action.defaultHUDLabel
+        } else {
+            tapLabel = nil
+        }
+        return HUDKeySlotSummary(
+            key: key,
+            primaryLabel: behavior.resolvedPrimaryHUDLabel,
+            secondaryLabel: behavior.resolvedSecondaryHUDLabel,
+            tapLabel: tapLabel,
+            doubleTapLabel: behavior.doubleTap?.defaultHUDLabel,
+            holdLabel: behavior.hold?.defaultHUDLabel,
+            holdMode: holdMode,
+            isPressed: isPressed
         )
     }
 

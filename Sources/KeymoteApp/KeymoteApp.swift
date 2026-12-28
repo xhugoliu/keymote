@@ -112,6 +112,20 @@ enum KeymoteSelfTest {
             fputs("Self-test failed: Up pointer end mismatch\n", stderr)
             return 1
         }
+        // Verify 2-layer default switch (Base <-> Media) and Media 0ms system volume repeat
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: 920_000_000)))
+        let toMedia = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: 960_000_000)))
+        let mediaVolDown = engine.handle(.keyEdge(.init(key: .volUp, kind: .down, timestampNs: 970_000_000)))
+        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .up, timestampNs: 980_000_000)))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: 985_000_000)))
+        let backToBase = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: 990_000_000)))
+        guard toMedia.hud.activeLayerID == .media,
+              mediaVolDown.effects.first == .performAction(.mediaKey(.volumeUp)),
+              backToBase.hud.activeLayerID == .base else {
+            fputs("Self-test failed: Default 2-layer Base<->Media switch or Media volume mismatch\n", stderr)
+            return 1
+        }
+
         // Verify unified 30s idle auto-dismiss for overlays (Virtual Keyboard)
         let vkOpen = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: 1_000_000_000)))
         _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: 1_040_000_000)))

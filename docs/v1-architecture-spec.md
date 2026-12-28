@@ -85,7 +85,7 @@ GridPointer · VirtualKeyboard 悬浮窗"]
   - **工具内专有控制与全局 `Action` 严格解耦**：例如虚拟键盘格子分为通用 `.action(Action, absorbsModifiers:)`（与物理层共享同一套 `Action` 与 `ActionExecutor`）与工具私有 `.control(VirtualKeyboardControl)`（留白、修饰键三态、清饰、移位、切屏、退出，不进入全局动作词典）；
   - 网格指针内的四叉树递归深度统一称为 **级 (`Level` / `GridLevelSpec`)**（共 6 级，不再称“层”）；
   - 虚拟键盘内的字符分组统一称为 **页 (`Page` / `VirtualKeyboardPageSpec`)**（共 5 页，不再称“层”）。
-- **总览 (`Overview` / `Action.toggleOverview`)**：长按 `Power` 主动打开的全屏接管视图（`OverviewOverlayView`），统一展示全部 **层**（`默认 / 层 2 / 层 3`）与 **工具**（`网格指针 / 虚拟键盘`）的 13 键三手势说明；打开后全量接管物理按键，支持 `←/→`（或 `音±`）切换、`↑/↓` 在层组与工具组间快跳、`OK` 直接切入该层或启动该工具、`返回/电源` 纯关闭不漏键。
+- **总览 (`Overview` / `Action.toggleOverview`)**：长按 `Power` 主动打开的全屏接管视图（`OverviewOverlayView`），统一展示全部 **层**（默认内置 `默认 / 影音` 两层）与 **工具**（`网格指针 / 虚拟键盘`）的 13 键三手势说明；打开后全量接管物理按键，支持 `←/→`（或 `音±`）切换、`↑/↓` 在层组与工具组间快跳、`OK` 直接切入该层或启动该工具、`返回/电源` 纯关闭不漏键。
 - **键位组合 (`KeyChord`)**：由 `modifiers: [ModifierKey]`（严格区分左右修饰键 `leftControl/rightControl/...`）与可选 `key: KeyboardKey?` 组成；当 `key == nil` 时表示**纯修饰键组合**（原生支持微信输入法 `左⌃左⇧左⌘` 与 `右⌃右⇧右⌘`）。
 
 ```mermaid
@@ -178,18 +178,22 @@ flowchart TD
 
 ---
 
-## 5. v1 首批硬编码 3 层绑定（`默认 → 层 2 → 层 3`）
+## 5. 默认 2 层预设绑定（`默认 ↔ 影音`）
 
-- 3 个独立层通过 `Keymap.layerOrder` 排序，在 `DefaultKeymap` 配置构造时共同复制 `Power` 键与 `Voice` 键（`层 2` / `层 3` 以及两个内置工具在暂无专属用途前临时占位沿用默认层 `Power` / `Voice` 设定，非架构硬性规则）：
-  - **电源 (`Power`)**：单击正向切层 / 双击逆向切层 / 长按（≥ 260ms）`Action.toggleOverview` 打开全屏 **总览 (`Overview`)**（工具内按电源会自动退出工具并切层或直达该工具的总览页签）
+面向开箱即用与大众零学习成本，默认预设收敛为 **2 个独立层（`默认` / `影音`）**；用户后续开放配置后可自由扩充为 3+ 层（引擎保留 `cycleLayer(step: ±1)` 与 `AppLayerRule` 完整能力）：
+
+- 两层通过 `Keymap.layerOrder = [.base, .media]` 排序，保持跨层一致的全局锚点键：
+  - **电源 (`Power`)**：单击松手即切换层（2 层预设省去 `doubleTap` 等待窗口，实现 0ms 松手切层）/ 长按（≥ 260ms）`Action.toggleOverview` 打开全屏 **总览 (`Overview`)**（工具内按电源自动退出工具并切层或直达对应工具总览页签）
   - **语音 (`Voice`)**：短按微信输入法开关语音（`左⌃左⇧左⌘`）/ 长按按住说话（`右⌃右⇧右⌘`）；工具内使用语音不退出当前工具
-- `层 2`、`层 3` 其余 11 键留空待按场景填充；`Base`（`默认`）层绑定如下：
+  - **OK 长按 / TV 单击**：全层一致进入 **网格指针** 与 **虚拟键盘**，避免切层后工具入口漂移
+
+### 5.1 `默认` 层（`.base`：日常浏览与轻光标底座）
 
 | 物理键 | 手势 | 动作 |
 | --- | --- | --- |
-| `Power` | `tap` / `doubleTap` / `hold (.trigger)` | 单击下一层 / 双击上一层 / 长按打开全屏 **总览 (`Overview`)**（可浏览所有层与工具并按 `OK` 直接切入/启动） |
+| `Power` | `tap` / `hold (.trigger)` | 单击切换至 `影音` 层（无双击等待）/ 长按打开全屏 **总览 (`Overview`)** |
 | `↑ / ↓ / ← / →` | `tap` / `hold (.continuous)` | 单击：方向键（`↑ / ↓ / ← / →`）；按住（≥ 180ms）：120 Hz 平滑变速移动鼠标光标（加速至 `1200 pt/s`） |
-| `OK` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：鼠标左键；双击：回车（`Return`）；长按（≥ 240ms）：打开内置 **网格指针工具 (`ToolID.gridPointer`)**（6 级四叉树 `1/4096`，`3+2+1` 组合预览矢量箭头，`OK` 短按点击 / **长按对称退出**，`返回` 撤销，`主页`/`音±` 切 5 态点击动作含拖拽，`菜单` 切屏） |
+| `OK` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：鼠标左键；双击：回车（`Return`）；长按（≥ 240ms）：打开内置 **网格指针工具 (`ToolID.gridPointer`)** |
 | `Back` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Ctrl+Tab`；双击：`Ctrl+Shift+Tab`；长按（≥ 320ms）：`Cmd+W` |
 | `Home` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Ctrl+Option+N`；双击：`Ctrl+Option+B`；长按（≥ 280ms）：调度中心（`Mission Control`） |
 | `Menu` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：下一曲（`NX_KEYTYPE_FAST`）；双击：上一曲（`NX_KEYTYPE_REWIND`）；长按（≥ 260ms）：播放/暂停（`NX_KEYTYPE_PLAY`） |
@@ -197,6 +201,21 @@ flowchart TD
 | `Vol-` | `tap` / `doubleTap` / `hold (.continuous)` | 单击：`Page Down`；双击：`End`；按住（≥ 200ms）：120 Hz 平滑下滚 |
 | `Voice` | `tap` / `hold (.continuous)` | 短按：`左⌃左⇧左⌘`（微信输入法开关语音）；长按：`右⌃右⇧右⌘`（微信输入法按住说话，松手结束） |
 | `TV` | `tap` | 单击（0ms）：打开内置 **虚拟键盘工具 (`ToolID.virtualKeyboard`)**（工具内短按 `TV` 退出、长按 `TV` 下→上→左→右循环移位） |
+
+### 5.2 `影音` 层（`.media`：视频、音乐与演示通用控制）
+
+| 物理键 | 手势 | 动作 |
+| --- | --- | --- |
+| `Power` | `tap` / `hold (.trigger)` | 单击切回 `默认` 层（无双击等待）/ 长按打开全屏 **总览 (`Overview`)** |
+| `↑ / ↓` | `tap` / `hold (.continuous)` | 单击：方向键（`↑ / ↓`，播放器内音量或选集）；按住（≥ 180ms）：120 Hz 平滑滚屏（看评论区/简介） |
+| `← / →` | `hold (.repeat, fireOnDown: true)` | 0ms 即触快退/快进（`← / →`，兼容 PPT 上/下一页），按住（≥ 240ms）90ms 连发 |
+| `OK` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Space`（播放/暂停 / PPT 下一页）；双击：`F`（全屏切换）；长按（≥ 240ms）：打开内置 **网格指针工具** |
+| `Back` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Esc`（退出全屏/弹窗/放映）；双击：`Cmd+[`（后退）；长按（≥ 320ms）：`Cmd+W`（关标签/窗口） |
+| `Home` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`M`（播放器静音）；双击：`C`（字幕开关）；长按（≥ 260ms）：系统全局静音（`NX_KEYTYPE_MUTE`） |
+| `Menu` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：下一曲；双击：上一曲；长按（≥ 260ms）：全局播放/暂停（后台音乐不受焦点影响） |
+| `Vol+ / Vol-` | `hold (.repeat, fireOnDown: true)` | 0ms 即触系统音量 `+ / -`（支持快速连按不误触静音），按住（≥ 240ms）80ms 连发调节 |
+| `Voice` | `tap` / `hold (.continuous)` | 同 `默认` 层（短按开关语音 / 长按按住说话） |
+| `TV` | `tap` | 同 `默认` 层（0ms 打开内置 **虚拟键盘工具**） |
 
 ---
 
