@@ -73,3 +73,15 @@ swift test --enable-swift-testing --disable-xctest   # Run KeymoteCore unit test
 ./scripts/build-app.sh --install --launch            # Test, build, sign, install /Applications/Keymote.app & launch
 ./Tools/HIDProbe/build.sh                            # Build dist/Keymote HID Probe.app + run --self-test
 ```
+
+## Automatic Versioning (SemVer)
+After substantive code changes, automatically update the app version in `scripts/build-app.sh` (`CFBundleShortVersionString` and integer `CFBundleVersion`) without waiting for the user to ask:
+- **PATCH (`x.y.Z` +1)**: Bug fixes, HID/mapping fixes, UI/HUD polish, or internal refactors.
+- **MINOR (`x.Y.0` +1, `Z` → `0`)**: New features, layers, tools, actions, or config options (and breaking changes while in `0.x.y`).
+- **MAJOR (`X.0.0` +1, `Y`/`Z` → `0`)**: Promoting from `0.x.y` to `1.0.0` or breaking changes after `1.0.0` — **ask the user to confirm first**.
+- **Build number**: Increment `CFBundleVersion` by `+1` (as a numeric string, e.g., `"1"` → `"2"`) whenever `CFBundleShortVersionString` is bumped.
+- **No bump**: Docs-only (`README.md`, `AGENTS.md`, `docs/`), comments, formatting, probe archives, or test-only changes.
+- **Deduplication**:
+  - Once `vX.Y.Z` Git tags exist, compare against the latest tag (`git describe --tags --abbrev=0`): do not increment again while already ahead of the latest tag; if change severity upgrades (e.g., `PATCH` → `MINOR`), recompute from the latest tag instead of stacking.
+  - Before the first `v*` tag exists, compare against `HEAD` (`git diff HEAD -- scripts/build-app.sh`): do not stack multiple bumps within uncommitted edits; recompute from `HEAD` if severity upgrades.
+- **Safety & reporting**: Never run `git tag` unless explicitly requested. Whenever the version changes, report `Version: v<old> (build <oldB>) -> v<new> (build <newB>) (<level>: <reason>)` in your final response.
