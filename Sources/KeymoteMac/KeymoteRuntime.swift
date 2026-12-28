@@ -8,29 +8,33 @@ public struct RuntimeStateSnapshot: Equatable, Sendable {
     public let shieldActive: Bool
     public let statusMessage: String
     public let hud: HUDSnapshot
+    public let voice: VoiceSessionSnapshot
 
     public init(
         device: RC003DeviceInfo?,
         permissions: PermissionSnapshot,
         shieldActive: Bool,
         statusMessage: String,
-        hud: HUDSnapshot
+        hud: HUDSnapshot,
+        voice: VoiceSessionSnapshot = VoiceSessionSnapshot()
     ) {
         self.device = device
         self.permissions = permissions
         self.shieldActive = shieldActive
         self.statusMessage = statusMessage
         self.hud = hud
+        self.voice = voice
     }
 }
 
 /// Coordinates `KeyEventSource`, `NativeKeyShield`, `FrontmostAppMonitor`,
-/// monotonic timers, `KeymoteEngine`, and `ActionExecutor`.
+/// `VoiceSessionCoordinator`, monotonic timers, `KeymoteEngine`, and `ActionExecutor`.
 public final class KeymoteRuntime: @unchecked Sendable {
     private let engineQueue = DispatchQueue(label: "keymote.runtime.engine", qos: .userInteractive)
     private let keySource: KeyEventSource
     private let shield: NativeKeyShield
     private let executor: ActionExecutor
+    private let voiceCoordinator: VoiceSessionCoordinator
     private var engine: KeymoteEngine
     private var timers: [TimerKind: DispatchSourceTimer] = [:]
 
@@ -42,6 +46,7 @@ public final class KeymoteRuntime: @unchecked Sendable {
     private var sessionActiveObserver: NSObjectProtocol?
 
     private var deviceInfo: RC003DeviceInfo?
+    private var voiceSnapshot: VoiceSessionSnapshot
     private var lastShieldVerifyNs: UInt64 = 0
     private var statusMessage: String = "正在初始化…"
     private var onStateChanged: (@Sendable (RuntimeStateSnapshot) -> Void)?
@@ -52,12 +57,17 @@ public final class KeymoteRuntime: @unchecked Sendable {
         keymap: Keymap = DefaultKeymap.make(),
         keySource: KeyEventSource = RC003HIDSource(),
         shield: NativeKeyShield = NativeKeyShield(),
-        executor: ActionExecutor = ActionExecutor()
+        executor: ActionExecutor = ActionExecutor(),
+        voiceCoordinator: VoiceSessionCoordinator = VoiceSessionCoordinator()
     ) {
         self.engine = KeymoteEngine(keymap: keymap)
         self.keySource = keySource
         self.shield = shield
         self.executor = executor
+        self.voiceCoordinator = voiceCoordinator
+        self.voiceSnapshot = voiceCoordinator.currentSnapshot
+        self.voiceCoordinator.setChordSynthesizer(executor)
+        self.executor.voiceHandler = voiceCoordinator
     }
 
     public func setStateObserver(_ observer: @escaping @Sendable (RuntimeStateSnapshot) -> Void) {
@@ -109,10 +119,12 @@ public final class KeymoteRuntime: @unchecked Sendable {
                 if info == nil {
                     self.shield.handleDeviceDisconnected()
                     self.processLocked(.deviceDisconnected(atNs: MonotonicClock.nowNanoseconds()))
+                    self.voiceCoordinator.emergencyCleanup()
                     self.executor.emergencyReleaseAll()
                 } else {
                     self.lastShieldVerifyNs = MonotonicClock.nowNanoseconds()
                     self.shield.handleDeviceConnected()
+                    self.voiceCoordinator.handleRemoteOrSystemWake()
                     self.emitSnapshotLocked()
                 }
             }
@@ -138,6 +150,14 @@ public final class KeymoteRuntime: @unchecked Sendable {
             }
         }
 
+        voiceCoordinator.setStateObserver { [weak self] newVoice in
+            guard let self else { return }
+            self.engineQueue.async {
+                self.voiceSnapshot = newVoice
+                self.emitSnapshotLocked()
+            }
+        }
+        voiceCoordinator.start()
         keySource.start()
 
         let registerMainObservers: @MainActor () -> Void = { [weak self] in
@@ -167,6 +187,7 @@ public final class KeymoteRuntime: @unchecked Sendable {
                 guard let self else { return }
                 self.engineQueue.async {
                     self.processLocked(.deviceDisconnected(atNs: MonotonicClock.nowNanoseconds()))
+                    self.voiceCoordinator.emergencyCleanup()
                     self.executor.emergencyReleaseAll()
                 }
             }
@@ -180,6 +201,7 @@ public final class KeymoteRuntime: @unchecked Sendable {
                 self.engineQueue.async {
                     self.lastShieldVerifyNs = MonotonicClock.nowNanoseconds()
                     self.shield.reapplyIfEnabled(force: true)
+                    self.voiceCoordinator.handleRemoteOrSystemWake()
                 }
             }
 
@@ -192,6 +214,7 @@ public final class KeymoteRuntime: @unchecked Sendable {
                 self.engineQueue.async {
                     self.lastShieldVerifyNs = MonotonicClock.nowNanoseconds()
                     self.shield.reapplyIfEnabled(force: true)
+                    self.voiceCoordinator.handleRemoteOrSystemWake()
                 }
             }
         }
@@ -211,6 +234,7 @@ public final class KeymoteRuntime: @unchecked Sendable {
         lifecycleLock.unlock()
 
         keySource.stop()
+        voiceCoordinator.stop()
         shield.onStatusChanged = nil
         engineQueue.sync {
             cancelAllTimersLocked()
@@ -281,11 +305,13 @@ public final class KeymoteRuntime: @unchecked Sendable {
             self.lastShieldVerifyNs = MonotonicClock.nowNanoseconds()
             self.shield.reapplyIfEnabled(force: true)
             self.processLocked(.resetAll(atNs: MonotonicClock.nowNanoseconds()))
+            self.voiceCoordinator.emergencyCleanup()
             self.executor.emergencyReleaseAll()
         }
     }
 
     public func refreshPermissions() {
+        voiceCoordinator.refreshAudioDevices()
         engineQueue.async { [weak self] in
             guard let self else { return }
             if self.deviceInfo != nil {
@@ -294,6 +320,32 @@ public final class KeymoteRuntime: @unchecked Sendable {
             }
             self.emitSnapshotLocked()
         }
+    }
+
+    // MARK: - Voice Microphone Source Controls
+
+    public func selectVoiceMicSource(_ source: VoiceMicSource) {
+        voiceCoordinator.selectSource(source, announce: true)
+    }
+
+    public func cycleVoiceMicSource() {
+        voiceCoordinator.cycleVoiceMicSource()
+    }
+
+    public func setVoiceRoutingMode(_ mode: VoiceMicRoutingMode) {
+        voiceCoordinator.setRoutingMode(mode)
+    }
+
+    public func setVoiceFallbackToSystem(_ enabled: Bool) {
+        voiceCoordinator.setFallbackToSystem(enabled)
+    }
+
+    public func setRemoteMicGainPercent(_ percent: Int) {
+        voiceCoordinator.setRemoteMicGainPercent(percent)
+    }
+
+    public func requestBluetoothAudio() {
+        voiceCoordinator.requestBluetoothConnection()
     }
 
     public func setToolRouter(_ router: ToolRouter?) {
@@ -374,7 +426,8 @@ public final class KeymoteRuntime: @unchecked Sendable {
             permissions: Permissions.currentSnapshot(),
             shieldActive: shield.isActive,
             statusMessage: statusMessage,
-            hud: hudOverride ?? engine.hudSnapshot
+            hud: hudOverride ?? engine.hudSnapshot,
+            voice: voiceSnapshot
         )
         observer(snap)
     }

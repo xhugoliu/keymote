@@ -26,10 +26,10 @@ public enum DefaultKeymap {
     )
 
     /// Shared Voice-key behavior (WeType short-tap toggle / hold push-to-talk),
-    /// copied across default layers & fallback tool bindings.
+    /// routed through `VoiceSessionCoordinator` for mic-source switching and optional RC003 ATVV audio.
     public static let voiceBehavior = KeyBehavior(
-        tap: .keyChord(weTypeToggleVoiceChord),
-        hold: .continuous(.holdChord(weTypePushToTalkChord)),
+        tap: .voiceToggle(weTypeToggleVoiceChord),
+        hold: .continuous(.voicePushToTalk(weTypePushToTalkChord)),
         timing: TimingOverride(holdMs: 220),
         hudLabel: "语音"
     )

@@ -1,15 +1,33 @@
 import AppKit
 import ApplicationServices
+import CoreBluetooth
 import Foundation
 import IOKit.hid
+
+public enum BluetoothPermissionStatus: String, Equatable, Hashable, Sendable {
+    case notDetermined
+    case authorized
+    case denied
+    case restricted
+
+    public var isAuthorized: Bool {
+        self == .authorized
+    }
+}
 
 public struct PermissionSnapshot: Equatable, Sendable {
     public let inputMonitoring: Bool
     public let accessibility: Bool
+    public let bluetooth: BluetoothPermissionStatus
 
-    public init(inputMonitoring: Bool, accessibility: Bool) {
+    public init(
+        inputMonitoring: Bool,
+        accessibility: Bool,
+        bluetooth: BluetoothPermissionStatus = .notDetermined
+    ) {
         self.inputMonitoring = inputMonitoring
         self.accessibility = accessibility
+        self.bluetooth = bluetooth
     }
 
     public var allGranted: Bool {
@@ -20,6 +38,7 @@ public struct PermissionSnapshot: Equatable, Sendable {
 public enum SystemSettingsPane: Sendable {
     case inputMonitoring
     case accessibility
+    case bluetooth
 
     var urlString: String {
         switch self {
@@ -27,6 +46,8 @@ public enum SystemSettingsPane: Sendable {
             return "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
         case .accessibility:
             return "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+        case .bluetooth:
+            return "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth"
         }
     }
 }
@@ -35,8 +56,19 @@ public enum Permissions {
     public static func currentSnapshot() -> PermissionSnapshot {
         PermissionSnapshot(
             inputMonitoring: hasInputMonitoring(),
-            accessibility: hasAccessibility()
+            accessibility: hasAccessibility(),
+            bluetooth: bluetoothStatus()
         )
+    }
+
+    public static func bluetoothStatus() -> BluetoothPermissionStatus {
+        switch CBManager.authorization {
+        case .allowedAlways: return .authorized
+        case .denied: return .denied
+        case .restricted: return .restricted
+        case .notDetermined: return .notDetermined
+        @unknown default: return .notDetermined
+        }
     }
 
     public static func hasInputMonitoring() -> Bool {

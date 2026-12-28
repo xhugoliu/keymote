@@ -10,14 +10,24 @@ public protocol ToolRouter: AnyObject, Sendable {
     func handleToolKeyEdge(toolID: ToolID, edge: PhysicalKeyEdge)
 }
 
+/// Protocol for routing voice dictation triggers and mic-source switching through `VoiceSessionCoordinator`.
+public protocol VoiceActionHandling: AnyObject, Sendable {
+    func handleVoiceToggle(chord: KeyChord)
+    func beginVoicePushToTalk(chord: KeyChord)
+    func endVoicePushToTalk(chord: KeyChord)
+    func cycleVoiceMicSource()
+    func setVoiceMicSource(_ source: VoiceMicSource)
+}
+
 /// Executes non-timer `EngineEffect` outputs against macOS HID, Workspace, Carbon TIS, and Process APIs.
 /// Cleanly separates synthesized input (`InputAction`), direct macOS APIs (`OSAction`), and ordered macros (`MacroAction`).
-public final class ActionExecutor: @unchecked Sendable {
+public final class ActionExecutor: VoiceChordSynthesizing, @unchecked Sendable {
     public let synthesizer: CGEventKeySynthesizer
     private let motionDriver: ContinuousMotionDriver
     private let commandQueue = DispatchQueue(label: "keymote.command.runner", qos: .userInitiated)
     private let macroQueue = DispatchQueue(label: "keymote.macro.runner", qos: .userInteractive)
     public weak var toolRouter: ToolRouter?
+    public weak var voiceHandler: VoiceActionHandling?
 
     public init(
         synthesizer: CGEventKeySynthesizer = CGEventKeySynthesizer(),
@@ -36,6 +46,12 @@ public final class ActionExecutor: @unchecked Sendable {
             switch continuous {
             case .holdChord(let chord):
                 synthesizer.beginHoldChord(chord)
+            case .voicePushToTalk(let chord):
+                if let voiceHandler {
+                    voiceHandler.beginVoicePushToTalk(chord: chord)
+                } else {
+                    synthesizer.beginHoldChord(chord)
+                }
             case .movePointer(let dir, let profile):
                 motionDriver.startPointer(direction: dir, profile: profile)
             case .smoothScroll(let dir, let profile):
@@ -48,6 +64,12 @@ public final class ActionExecutor: @unchecked Sendable {
             switch continuous {
             case .holdChord(let chord):
                 synthesizer.endHoldChord(chord)
+            case .voicePushToTalk(let chord):
+                if let voiceHandler {
+                    voiceHandler.endVoicePushToTalk(chord: chord)
+                } else {
+                    synthesizer.endHoldChord(chord)
+                }
             case .movePointer, .smoothScroll:
                 motionDriver.stop()
             case .peekOverview:
@@ -153,6 +175,19 @@ public final class ActionExecutor: @unchecked Sendable {
                 }
             }
 
+        case .voiceToggle(let chord):
+            if let voiceHandler {
+                voiceHandler.handleVoiceToggle(chord: chord)
+            } else {
+                synthesizer.tapChord(chord)
+            }
+
+        case .cycleVoiceMicSource:
+            voiceHandler?.cycleVoiceMicSource()
+
+        case .setVoiceMicSource(let source):
+            voiceHandler?.setVoiceMicSource(source)
+
         case .activateApp(let bundleID):
             DispatchQueue.main.async {
                 if let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first {
@@ -212,6 +247,20 @@ public final class ActionExecutor: @unchecked Sendable {
             config.addsToRecentItems = false
             NSWorkspace.shared.openApplication(at: url, configuration: config)
         }
+    }
+
+    // MARK: - VoiceChordSynthesizing
+
+    public func tapVoiceChord(_ chord: KeyChord) {
+        synthesizer.tapChord(chord)
+    }
+
+    public func beginVoiceHoldChord(_ chord: KeyChord) {
+        synthesizer.beginHoldChord(chord)
+    }
+
+    public func endVoiceHoldChord(_ chord: KeyChord) {
+        synthesizer.endHoldChord(chord)
     }
 
     private func runCommandAsync(_ spec: CommandSpec) {

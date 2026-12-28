@@ -259,6 +259,9 @@ public enum OSAction: Codable, Equatable, Hashable, Sendable {
     case launchpad
     case screenshotToolbar
     case switchInputSource
+    case voiceToggle(KeyChord)
+    case cycleVoiceMicSource
+    case setVoiceMicSource(VoiceMicSource)
     case activateApp(bundleID: String)
     case runCommand(CommandSpec)
 
@@ -270,6 +273,9 @@ public enum OSAction: Codable, Equatable, Hashable, Sendable {
         case .launchpad: return "应用启动台"
         case .screenshotToolbar: return "截屏工具"
         case .switchInputSource: return "切换输入法"
+        case .voiceToggle(let chord): return chord.displayLabel
+        case .cycleVoiceMicSource: return "切换麦源"
+        case .setVoiceMicSource(let source): return "麦源:\(source.shortLabel)"
         case .activateApp(let bundleID): return bundleID.split(separator: ".").last.map(String.init) ?? bundleID
         case .runCommand(let spec): return spec.label ?? URL(fileURLWithPath: spec.executable).lastPathComponent
         }
@@ -466,6 +472,9 @@ public enum Action: Codable, Equatable, Hashable, Sendable {
 
     public static func activateApp(bundleID: String) -> Action { .os(.activateApp(bundleID: bundleID)) }
     public static func runCommand(_ spec: CommandSpec) -> Action { .os(.runCommand(spec)) }
+    public static func voiceToggle(_ chord: KeyChord) -> Action { .os(.voiceToggle(chord)) }
+    public static var cycleVoiceMicSource: Action { .os(.cycleVoiceMicSource) }
+    public static func setVoiceMicSource(_ source: VoiceMicSource) -> Action { .os(.setVoiceMicSource(source)) }
 
     public static func chordSequence(_ chords: [KeyChord], stepDelayMs: Int = 16, label: String? = nil) -> Action {
         .macro(.chordSequence(chords, stepDelayMs: stepDelayMs, label: label))
@@ -475,6 +484,7 @@ public enum Action: Codable, Equatable, Hashable, Sendable {
 /// Stateful begin-on-hold / end-on-release action (guaranteed cleanup on keyUp / disconnect / reset).
 public enum ContinuousAction: Codable, Equatable, Hashable, Sendable {
     case holdChord(KeyChord)
+    case voicePushToTalk(KeyChord)
     case movePointer(Direction2D, profile: PointerSpeedProfile = .default)
     case smoothScroll(ScrollDirection, profile: ScrollSpeedProfile = .default)
     case peekOverview
@@ -482,6 +492,7 @@ public enum ContinuousAction: Codable, Equatable, Hashable, Sendable {
     public var defaultHUDLabel: String {
         switch self {
         case .holdChord(let chord): return chord.displayLabel
+        case .voicePushToTalk(let chord): return chord.displayLabel
         case .movePointer(let dir, _): return "指针\(dir.symbol)"
         case .smoothScroll(let dir, _): return dir.displayLabel
         case .peekOverview: return "总览"

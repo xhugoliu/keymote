@@ -42,9 +42,9 @@ struct KeymapCodableTests {
                     accentHex: "#0A84FF",
                     bindings: [
                         .voice: KeyBehavior(
-                            tap: .keyChord(KeyChord(modifiers: [.leftControl, .leftShift, .leftCommand], key: nil)),
-                            doubleTap: .os(.activateApp(bundleID: "com.apple.Safari")),
-                            hold: .continuous(.holdChord(KeyChord(modifiers: [.rightControl, .rightShift, .rightCommand], key: nil))),
+                            tap: .voiceToggle(KeyChord(modifiers: [.leftControl, .leftShift, .leftCommand], key: nil)),
+                            doubleTap: .cycleVoiceMicSource,
+                            hold: .continuous(.voicePushToTalk(KeyChord(modifiers: [.rightControl, .rightShift, .rightCommand], key: nil))),
                             timing: TimingOverride(holdMs: 210, doubleTapWindowMs: 200),
                             hudLabel: "语音"
                         ),

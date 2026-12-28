@@ -175,7 +175,7 @@ struct KeymoteEngineTests {
         let tapUp = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(200))))
         #expect(tapUp.effects == [
             .cancelTimer(.hold),
-            .performAction(.keyChord(DefaultKeymap.weTypeToggleVoiceChord)),
+            .performAction(.voiceToggle(DefaultKeymap.weTypeToggleVoiceChord)),
         ])
 
         // 2. Long hold (>= 220ms) enters Right-modifier PTT continuous session until release
@@ -184,12 +184,12 @@ struct KeymoteEngineTests {
 
         let holdTick = engine.handle(.timerFired(.hold, atNs: ms(720)))
         #expect(holdTick.effects == [
-            .beginContinuous(.holdChord(DefaultKeymap.weTypePushToTalkChord)),
+            .beginContinuous(.voicePushToTalk(DefaultKeymap.weTypePushToTalkChord)),
         ])
 
         let holdUp = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(1900))))
         #expect(holdUp.effects == [
-            .endContinuous(.holdChord(DefaultKeymap.weTypePushToTalkChord)),
+            .endContinuous(.voicePushToTalk(DefaultKeymap.weTypePushToTalkChord)),
         ])
     }
 
@@ -411,7 +411,7 @@ struct KeymoteEngineTests {
 
         let disconnect = engine.handle(.deviceDisconnected(atNs: ms(800)))
         #expect(disconnect.effects == [
-            .endContinuous(.holdChord(DefaultKeymap.weTypePushToTalkChord)),
+            .endContinuous(.voicePushToTalk(DefaultKeymap.weTypePushToTalkChord)),
         ])
         #expect(disconnect.hud.pressedKey == nil)
         #expect(disconnect.hud.activeContinuousLabel == nil)
@@ -729,14 +729,14 @@ struct KeymoteEngineTests {
         let mediaVoiceTap = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(120))))
         #expect(mediaVoiceTap.effects == [
             .cancelTimer(.hold),
-            .performAction(.keyChord(DefaultKeymap.weTypeToggleVoiceChord)),
+            .performAction(.voiceToggle(DefaultKeymap.weTypeToggleVoiceChord)),
         ])
 
         _ = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(250))))
         let mediaVoiceHold = engine.handle(.timerFired(.hold, atNs: ms(470)))
-        #expect(mediaVoiceHold.effects == [.beginContinuous(.holdChord(DefaultKeymap.weTypePushToTalkChord))])
+        #expect(mediaVoiceHold.effects == [.beginContinuous(.voicePushToTalk(DefaultKeymap.weTypePushToTalkChord))])
         let mediaVoiceUp = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(700))))
-        #expect(mediaVoiceUp.effects == [.endContinuous(.holdChord(DefaultKeymap.weTypePushToTalkChord))])
+        #expect(mediaVoiceUp.effects == [.endContinuous(.voicePushToTalk(DefaultKeymap.weTypePushToTalkChord))])
 
         // 2. Inside Virtual Keyboard: Voice tap & hold work WITHOUT closing the tool
         _ = engine.handle(.selectLockedLayer(.base, atNs: ms(800)))
@@ -748,7 +748,7 @@ struct KeymoteEngineTests {
         let vkVoiceTap = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(1020))))
         #expect(vkVoiceTap.effects == [
             .cancelTimer(.hold),
-            .performAction(.keyChord(DefaultKeymap.weTypeToggleVoiceChord)),
+            .performAction(.voiceToggle(DefaultKeymap.weTypeToggleVoiceChord)),
         ])
         #expect(vkVoiceTap.hud.activeToolID == .virtualKeyboard)
 
@@ -828,7 +828,7 @@ struct KeymoteEngineTests {
         // Releasing Voice ends continuous hold and refreshes a full 30s window
         let voiceEnd = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(142_000))))
         #expect(voiceEnd.effects == [
-            .endContinuous(.holdChord(DefaultKeymap.weTypePushToTalkChord)),
+            .endContinuous(.voicePushToTalk(DefaultKeymap.weTypePushToTalkChord)),
             .scheduleTimer(.overlayIdle, fireAtNs: ms(172_000)),
         ])
 
