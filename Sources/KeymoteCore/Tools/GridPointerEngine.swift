@@ -243,7 +243,7 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
             id: .gridPointer,
             name: ToolID.gridPointer.displayName,
             symbolName: "viewfinder",
-            accentHex: "#BF5AF2",
+            accentHex: nil,
             subtitle: "6 级四叉树 3+2+1 网格裁剪 · 5 态点击与两段拖拽（全量接管）",
             keySummaries: slots
         )

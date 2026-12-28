@@ -622,7 +622,7 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
             id: .virtualKeyboard,
             name: ToolID.virtualKeyboard.displayName,
             symbolName: "keyboard",
-            accentHex: "#32ADE6",
+            accentHex: nil,
             subtitle: "5 页 10×5 正交布局 · 顶排数字、中英标点与配对宏、Keypad、常用编辑快捷及 F1–F20 / 原生系统（全量接管）",
             keySummaries: slots
         )

@@ -45,7 +45,7 @@ public enum DefaultKeymap {
         let baseLayer = Layer(
             id: .base,
             name: "默认",
-            accentHex: "#34C759",
+            accentHex: nil,
             bindings: [
                 // Power: tap cycles forward, doubleTap cycles backward across layers
                 .power: powerCycleBehavior,
@@ -142,7 +142,7 @@ public enum DefaultKeymap {
         let layer2 = Layer(
             id: .layer2,
             name: "层 2",
-            accentHex: "#0A84FF",
+            accentHex: nil,
             bindings: [
                 .power: powerCycleBehavior,
                 .voice: voiceBehavior,
@@ -152,7 +152,7 @@ public enum DefaultKeymap {
         let layer3 = Layer(
             id: .layer3,
             name: "层 3",
-            accentHex: "#FF9F0A",
+            accentHex: nil,
             bindings: [
                 .power: powerCycleBehavior,
                 .voice: voiceBehavior,
