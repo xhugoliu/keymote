@@ -113,34 +113,58 @@ public final class CGEventKeySynthesizer: @unchecked Sendable {
         }
     }
 
-    /// Executes a Grid Pointer terminal action at exact global Quartz screen coordinates.
+    /// Computes cubic ease-out waypoints from `start` to `end` for smooth Grid Pointer gliding.
+    /// Short hops (< 4 pt) land directly; longer jumps scale adaptively between 8 and 18 frames (~60–135 ms).
+    public static func smoothGlideWaypoints(from start: CGPoint, to end: CGPoint) -> [CGPoint] {
+        let dx = end.x - start.x
+        let dy = end.y - start.y
+        let dist = hypot(dx, dy)
+        guard dist >= 4.0 else { return [end] }
+
+        let steps = min(18, max(8, Int((dist / 75.0).rounded()) + 6))
+        var points: [CGPoint] = []
+        points.reserveCapacity(steps)
+        for step in 1...steps {
+            if step == steps {
+                points.append(end)
+            } else {
+                let t = Double(step) / Double(steps)
+                let eased = 1.0 - pow(1.0 - t, 3.0)
+                points.append(CGPoint(x: start.x + dx * eased, y: start.y + dy * eased))
+            }
+        }
+        return points
+    }
+
+    /// Executes a Grid Pointer terminal action at exact global Quartz screen coordinates,
+    /// gliding the pointer smoothly from its current location to the target before clicking.
     public func performGridAction(at point: CGPoint, action: GridClickAction, dragStart: CGPoint? = nil) {
         queue.async { [weak self] in
             guard let self else { return }
             switch action {
             case .moveOnly:
-                self.postMouseMoveSync(to: point)
+                self.smoothMoveMouseSync(to: point)
 
             case .left:
-                self.postMouseMoveSync(to: point)
-                usleep(8_000)
+                self.smoothMoveMouseSync(to: point)
+                usleep(10_000)
                 self.postSingleClickSync(button: .left, at: point, clickState: 1)
 
             case .right:
-                self.postMouseMoveSync(to: point)
-                usleep(8_000)
+                self.smoothMoveMouseSync(to: point)
+                usleep(10_000)
                 self.postSingleClickSync(button: .right, at: point, clickState: 1)
 
             case .doubleLeft:
-                self.postMouseMoveSync(to: point)
-                usleep(8_000)
+                self.smoothMoveMouseSync(to: point)
+                usleep(10_000)
                 self.postSingleClickSync(button: .left, at: point, clickState: 1)
                 usleep(28_000)
                 self.postSingleClickSync(button: .left, at: point, clickState: 2)
 
             case .drag:
                 let start = dragStart ?? (CGEvent(source: nil)?.location ?? point)
-                self.postMouseMoveSync(to: start)
+                self.smoothMoveMouseSync(to: start)
                 usleep(12_000)
                 if let down = CGEvent(mouseEventSource: self.eventSource, mouseType: .leftMouseDown, mouseCursorPosition: start, mouseButton: .left) {
                     down.setIntegerValueField(.mouseEventClickState, value: 1)
@@ -150,14 +174,9 @@ public final class CGEventKeySynthesizer: @unchecked Sendable {
 
                 // Interpolate intermediate `.leftMouseDragged` frames so macOS window bars,
                 // text selections, and drag-and-drop targets engage reliably.
-                let steps = 14
+                let dragPoints = Self.smoothGlideWaypoints(from: start, to: point)
                 var prev = start
-                for step in 1...steps {
-                    let t = Double(step) / Double(steps)
-                    let cur = CGPoint(
-                        x: start.x + (point.x - start.x) * t,
-                        y: start.y + (point.y - start.y) * t
-                    )
+                for cur in dragPoints {
                     if let drag = CGEvent(mouseEventSource: self.eventSource, mouseType: .leftMouseDragged, mouseCursorPosition: cur, mouseButton: .left) {
                         drag.setDoubleValueField(.mouseEventDeltaX, value: cur.x - prev.x)
                         drag.setDoubleValueField(.mouseEventDeltaY, value: cur.y - prev.y)
@@ -176,12 +195,20 @@ public final class CGEventKeySynthesizer: @unchecked Sendable {
         }
     }
 
-    private func postMouseMoveSync(to point: CGPoint) {
-        let current = CGEvent(source: nil)?.location ?? point
-        if let move = CGEvent(mouseEventSource: eventSource, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left) {
-            move.setDoubleValueField(.mouseEventDeltaX, value: point.x - current.x)
-            move.setDoubleValueField(.mouseEventDeltaY, value: point.y - current.y)
-            move.post(tap: .cghidEventTap)
+    private func smoothMoveMouseSync(to point: CGPoint) {
+        let start = CGEvent(source: nil)?.location ?? point
+        let waypoints = Self.smoothGlideWaypoints(from: start, to: point)
+        var prev = start
+        for (idx, cur) in waypoints.enumerated() {
+            if let move = CGEvent(mouseEventSource: eventSource, mouseType: .mouseMoved, mouseCursorPosition: cur, mouseButton: .left) {
+                move.setDoubleValueField(.mouseEventDeltaX, value: cur.x - prev.x)
+                move.setDoubleValueField(.mouseEventDeltaY, value: cur.y - prev.y)
+                move.post(tap: .cghidEventTap)
+            }
+            prev = cur
+            if idx + 1 < waypoints.count {
+                usleep(7_500)
+            }
         }
     }
 
