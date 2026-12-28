@@ -291,10 +291,53 @@ public enum ProfileJSONSchema {
                         ],
                     ],
                 ],
+                "GridStageSpec": [
+                    "type": "object",
+                    "required": ["rows", "cols", "keys"],
+                    "additionalProperties": false,
+                    "properties": [
+                        "rows": ["type": "integer", "minimum": 1],
+                        "cols": ["type": "integer", "minimum": 1],
+                        "keys": ["type": "array", "minItems": 1, "items": ["$ref": "#/$defs/KeyID"]],
+                        "labels": ["type": "array", "items": ["type": "string"]],
+                    ],
+                ],
+                "GridLevelSpec": [
+                    "oneOf": [
+                        [
+                            "type": "object",
+                            "required": ["rows", "cols", "keys"],
+                            "additionalProperties": false,
+                            "properties": [
+                                "mode": ["type": "string", "const": "single"],
+                                "rows": ["type": "integer", "minimum": 1],
+                                "cols": ["type": "integer", "minimum": 1],
+                                "keys": ["type": "array", "minItems": 1, "items": ["$ref": "#/$defs/KeyID"]],
+                                "labels": ["type": "array", "items": ["type": "string"]],
+                            ],
+                        ],
+                        [
+                            "type": "object",
+                            "required": ["stage0", "stage1"],
+                            "additionalProperties": false,
+                            "properties": [
+                                "mode": ["type": "string", "const": "combo"],
+                                "stage0": ["$ref": "#/$defs/GridStageSpec"],
+                                "stage1": ["$ref": "#/$defs/GridStageSpec"],
+                            ],
+                        ],
+                    ],
+                ],
                 "GridPointerToolConfig": [
                     "type": "object",
                     "additionalProperties": false,
                     "properties": [
+                        "levels": [
+                            "type": "array",
+                            "minItems": 1,
+                            "items": ["$ref": "#/$defs/GridLevelSpec"],
+                            "description": "网格裁剪拓扑级列表（支持 single 四叉树与 combo 两步行列裁剪）。",
+                        ],
                         "previewGroups": ["type": "array", "items": ["type": "integer", "minimum": 1]],
                         "actionCycle": ["type": "array", "minItems": 1, "items": ["type": "string", "enum": gridActions]],
                         "showGrid": ["type": "boolean"],
@@ -309,10 +352,94 @@ public enum ProfileJSONSchema {
                         "nextMonitorKey": ["$ref": "#/$defs/KeyID"],
                     ],
                 ],
+                "VirtualKeyboardCell": [
+                    "oneOf": [
+                        ["type": "null", "description": "空白占位格（方向键自动跳过）"],
+                        [
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": [
+                                "label": ["type": "string", "description": "默认键帽显示文本"],
+                                "shiftedLabel": ["type": "string", "description": "Shift 激活时的键帽文本"],
+                                "chineseLabel": ["type": "string", "description": "中文输入法下的条件键帽文本"],
+                                "chineseShiftedLabel": ["type": "string", "description": "中文输入法 + Shift 下的键帽文本"],
+                                "action": ["$ref": "#/$defs/Action"],
+                                "absorbsModifiers": ["type": "boolean", "description": "是否吸收当前粘滞/锁定修饰键（key 动作默认 true，其余默认 false）"],
+                                "control": [
+                                    "type": "string",
+                                    "description": "工具私有控制：empty | clearModifiers | cycleDockPosition | switchMonitor | dismiss | modifier:<mod> | modifier",
+                                ],
+                                "modifier": ["type": "string", "enum": modifierTokens],
+                            ],
+                        ],
+                    ],
+                ],
+                "VirtualKeyboardPagePatch": [
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": [
+                        "id": ["type": "string"],
+                        "name": ["type": "string", "description": "页面标签名"],
+                        "rows": ["type": "integer", "minimum": 1],
+                        "cols": ["type": "integer", "minimum": 1],
+                        "replace": ["type": "boolean", "default": false],
+                        "includeModifierRow": ["type": "boolean", "default": false, "description": "10 列布局时自动在底部追加共享左右修饰键栏"],
+                        "grid": [
+                            "type": "array",
+                            "minItems": 1,
+                            "description": "二维行优先单元格矩阵 [[Cell | null]]",
+                            "items": [
+                                "type": "array",
+                                "minItems": 1,
+                                "items": ["$ref": "#/$defs/VirtualKeyboardCell"],
+                            ],
+                        ],
+                        "cells": [
+                            "oneOf": [
+                                [
+                                    "type": "object",
+                                    "description": "坐标增量补丁（键格式如 \"r1c8\" 或 \"1,8\"，值为 Cell 或 null）",
+                                    "additionalProperties": ["$ref": "#/$defs/VirtualKeyboardCell"],
+                                ],
+                                [
+                                    "type": "array",
+                                    "description": "一维行优先单元格数组（需配合 rows 与 cols）",
+                                    "items": ["$ref": "#/$defs/VirtualKeyboardCell"],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
                 "VirtualKeyboardToolConfig": [
                     "type": "object",
                     "additionalProperties": false,
                     "properties": [
+                        "pageOrder": [
+                            "type": "array",
+                            "minItems": 1,
+                            "items": ["type": "string"],
+                            "description": "虚拟键盘页面顺序（内置页 ID：input / nav / symbols / keypad / system）",
+                        ],
+                        "pages": [
+                            "oneOf": [
+                                [
+                                    "type": "object",
+                                    "description": "按页面 ID 增量覆盖、新增或设为 null 隐藏内置页",
+                                    "additionalProperties": [
+                                        "oneOf": [
+                                            ["type": "null"],
+                                            ["$ref": "#/$defs/VirtualKeyboardPagePatch"],
+                                        ],
+                                    ],
+                                ],
+                                [
+                                    "type": "array",
+                                    "description": "完整页面列表（常用于完整导出或 GUI 回写）",
+                                    "minItems": 1,
+                                    "items": ["$ref": "#/$defs/VirtualKeyboardPagePatch"],
+                                ],
+                            ],
+                        ],
                         "initialDockPosition": ["type": "string", "enum": dockPositions],
                         "initialRow": ["type": "integer", "minimum": 0],
                         "initialCol": ["type": "integer", "minimum": 0],

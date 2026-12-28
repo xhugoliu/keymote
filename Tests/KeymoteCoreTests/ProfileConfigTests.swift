@@ -271,10 +271,11 @@ struct ProfileConfigTests {
         #expect(!brokenRes.errors.isEmpty)
         #expect(brokenRes.errors.contains { $0.path.contains("missingTemplate") || $0.path.contains("useTemplates") })
 
-        // 2. Non-blocking warnings: runCommand while disabled, reserved `pages` field
+        // 2. Non-blocking warnings: runCommand while disabled, unknown top-level field
         let warningJSONC = """
         {
           "extends": "builtin:default",
+          "futureHint": true,
           "layers": {
             "base": {
               "bindings": {
@@ -283,22 +284,155 @@ struct ProfileConfigTests {
                 }
               }
             }
-          },
-          "tools": {
-            "virtualKeyboard": {
-              "pages": []
-            }
           }
         }
         """
         let warnRes = ProfileCodec.load(jsonc: warningJSONC, allowExternalCommands: false)
         #expect(warnRes.isValid)
         #expect(warnRes.profile?.externalCommands().count == 1)
-        #expect(warnRes.warnings.contains { $0.path == "tools.virtualKeyboard.pages" })
+        #expect(warnRes.warnings.contains { $0.path == "futureHint" })
         #expect(warnRes.warnings.contains { $0.message.contains("外部命令") })
     }
 
-    @Test("ProfileJSONSchema 生成合法且包含核心定义的 JSON Schema 文档")
+    @Test("虚拟键盘 pages 增量单格补丁、隐藏内置页、新增带共享修饰栏的自定义页与 pageOrder 往返无损")
+    func virtualKeyboardPagesPatchHideAddAndRoundTrip() throws {
+        let jsonc = """
+        {
+          "schemaVersion": 1,
+          "extends": "builtin:default",
+          "tools": {
+            "virtualKeyboard": {
+              "pageOrder": ["input", "system", "macros"],
+              "pages": {
+                "keypad": null,
+                "system": {
+                  "cells": {
+                    "r0c9": {
+                      "label": "左窗",
+                      "action": { "type": "runCommand", "executable": "/usr/local/bin/filmwmctl", "arguments": ["focus", "left"], "label": "左窗" }
+                    },
+                    "3,8": null
+                  }
+                },
+                "macros": {
+                  "name": "宏",
+                  "includeModifierRow": true,
+                  "grid": [
+                    [
+                      { "label": "全屏", "action": "key:lctrl+lcmd+f", "absorbsModifiers": false },
+                      { "label": "调度", "action": "os:missionControl" },
+                      null, null, null, null, null, null, null, null
+                    ],
+                    [null, null, null, null, null, null, null, null, null, null],
+                    [null, null, null, null, null, null, null, null, null, null],
+                    [null, null, null, null, null, null, null, null, null, { "label": "退出", "control": "dismiss" }]
+                  ]
+                }
+              }
+            }
+          }
+        }
+        """
+
+        let res = ProfileCodec.load(jsonc: jsonc, allowExternalCommands: true)
+        #expect(res.errors.isEmpty)
+        let profile = try #require(res.profile)
+
+        // Page order applied cleanly: input -> system -> macros
+        #expect(profile.virtualKeyboard.pages.map(\.id) == ["input", "system", "macros"])
+
+        // System page patched r0c9 to runCommand & cleared r3c8 to empty, while keeping r0c0 (F1) intact
+        let sysPage = try #require(profile.virtualKeyboard.pages.first { $0.id == "system" })
+        #expect(sysPage.cell(row: 0, col: 0)?.label == "F1")
+        #expect(sysPage.cell(row: 0, col: 9)?.label == "左窗")
+        #expect(sysPage.cell(row: 3, col: 8)?.isEmpty == true)
+
+        // Macros page automatically appended 5th shared modifier row (5x10)
+        let macrosPage = try #require(profile.virtualKeyboard.pages.first { $0.id == "macros" })
+        #expect(macrosPage.rows == 5)
+        #expect(macrosPage.cols == 10)
+        #expect(macrosPage.cell(row: 0, col: 0)?.kind == .action(.keyChord(KeyChord(modifiers: [.leftControl, .leftCommand], key: .f)), absorbsModifiers: false))
+        #expect(macrosPage.cell(row: 3, col: 9)?.kind == .control(.dismiss))
+        #expect(macrosPage.cell(row: 4, col: 0)?.kind == .control(.modifier(.leftOption)))
+
+        // External command inside Virtual Keyboard cell is discovered by security scanner
+        #expect(profile.externalCommands().count == 1)
+
+        // Export & reload full pages round-trips 100% identically
+        let exported = try ProfileCodec.exportJSON(profile: profile)
+        let reloaded = ProfileCodec.load(jsonc: exported, allowExternalCommands: true)
+        #expect(reloaded.errors.isEmpty)
+        #expect(reloaded.profile == profile)
+    }
+
+    @Test("网格指针 levels 自定义 single / combo 拓扑解析、深校验与无损往返")
+    func gridPointerLevelsSingleAndComboRoundTripAndValidation() throws {
+        let jsonc = """
+        {
+          "schemaVersion": 1,
+          "extends": "builtin:default",
+          "tools": {
+            "gridPointer": {
+              "previewGroups": [2, 1],
+              "levels": [
+                {
+                  "mode": "combo",
+                  "stage0": { "rows": 1, "cols": 4, "keys": ["up", "right", "left", "down"], "labels": ["1", "2", "3", "4"] },
+                  "stage1": { "rows": 4, "cols": 1, "keys": ["up", "right", "left", "down"], "labels": ["A", "B", "C", "D"] }
+                },
+                { "mode": "single", "rows": 2, "cols": 2, "keys": ["up", "right", "left", "down"], "labels": ["↑", "→", "←", "↓"] },
+                { "rows": 2, "cols": 2, "keys": ["up", "right", "left", "down"], "labels": ["↑", "→", "←", "↓"] }
+              ]
+            }
+          }
+        }
+        """
+
+        let res = ProfileCodec.load(jsonc: jsonc)
+        #expect(res.errors.isEmpty)
+        let profile = try #require(res.profile)
+        #expect(profile.gridPointer.levels.count == 3)
+        if case .combo(let s0, let s1) = profile.gridPointer.levels[0] {
+            #expect(s0.cols == 4 && s1.rows == 4)
+        } else {
+            Issue.record("Expected level 0 to be combo mode")
+        }
+
+        // Round-trip via exportJSON
+        let exported = try ProfileCodec.exportJSON(profile: profile)
+        let reloaded = ProfileCodec.load(jsonc: exported)
+        #expect(reloaded.errors.isEmpty)
+        #expect(reloaded.profile == profile)
+
+        // Deep validation catches mismatched grid stage keys & invalid cell actions inside OSK
+        let invalidToolJSONC = """
+        {
+          "extends": "builtin:default",
+          "tools": {
+            "gridPointer": {
+              "levels": [
+                { "rows": 2, "cols": 2, "keys": ["up", "up", "left"] }
+              ]
+            },
+            "virtualKeyboard": {
+              "pages": {
+                "system": {
+                  "cells": {
+                    "r0c0": { "label": "坏跳转", "action": "layer:nonexistentLayer" }
+                  }
+                }
+              }
+            }
+          }
+        }
+        """
+        let badRes = ProfileCodec.load(jsonc: invalidToolJSONC)
+        #expect(badRes.profile == nil)
+        #expect(badRes.errors.contains { $0.path.contains("tools.gridPointer.levels[0]") })
+        #expect(badRes.errors.contains { $0.path.contains("tools.virtualKeyboard.pages.system.cells.r0c0") })
+    }
+
+    @Test("ProfileJSONSchema 生成合法且包含全量核心与工具定义的 JSON Schema 文档")
     func jsonSchemaIsValidJSON() throws {
         let schemaText = ProfileJSONSchema.generateJSON()
         let data = Data(schemaText.utf8)
@@ -311,5 +445,8 @@ struct ProfileConfigTests {
         let defs = parsed?["$defs"] as? [String: Any]
         #expect(defs?["Action"] != nil)
         #expect(defs?["KeyBehavior"] != nil)
+        #expect(defs?["GridLevelSpec"] != nil)
+        #expect(defs?["VirtualKeyboardCell"] != nil)
+        #expect(defs?["VirtualKeyboardPagePatch"] != nil)
     }
 }

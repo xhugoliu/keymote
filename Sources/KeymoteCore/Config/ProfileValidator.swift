@@ -166,6 +166,17 @@ public enum ProfileValidator {
         let grid = profile.gridPointer
         if grid.levels.isEmpty {
             diagnostics.append(.init(severity: .error, path: "tools.gridPointer.levels", message: "网格指针至少需要 1 个分级"))
+        } else {
+            for (idx, level) in grid.levels.enumerated() {
+                let lPath = "tools.gridPointer.levels[\(idx)]"
+                switch level {
+                case .single(let stage):
+                    validateGridStage(stage, path: lPath, into: &diagnostics)
+                case .combo(let s0, let s1):
+                    validateGridStage(s0, path: "\(lPath).stage0", into: &diagnostics)
+                    validateGridStage(s1, path: "\(lPath).stage1", into: &diagnostics)
+                }
+            }
         }
         if grid.actionCycle.isEmpty {
             diagnostics.append(.init(severity: .error, path: "tools.gridPointer.actionCycle", message: "点击动作循环列表不能为空"))
@@ -188,6 +199,46 @@ public enum ProfileValidator {
         if vk.pages.isEmpty {
             diagnostics.append(.init(severity: .error, path: "tools.virtualKeyboard.pages", message: "虚拟键盘至少需要 1 页"))
         } else {
+            var seenPageIDs = Set<String>()
+            for (pIdx, page) in vk.pages.enumerated() {
+                let pPath = "tools.virtualKeyboard.pages.\(page.id.isEmpty ? String(pIdx) : page.id)"
+                if page.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    diagnostics.append(.init(severity: .error, path: "\(pPath).id", message: "页面 id 不能为空"))
+                } else if !seenPageIDs.insert(page.id).inserted {
+                    diagnostics.append(.init(severity: .error, path: "\(pPath).id", message: "页面 id \"\(page.id)\" 重复"))
+                }
+                if page.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    diagnostics.append(.init(severity: .error, path: "\(pPath).name", message: "页面名称不能为空"))
+                }
+                if page.rows < 1 || page.cols < 1 {
+                    diagnostics.append(.init(severity: .error, path: pPath, message: "页面行列数必须为正整数"))
+                }
+                let expectedCount = page.rows * page.cols
+                if page.cells.count != expectedCount {
+                    diagnostics.append(.init(
+                        severity: .error,
+                        path: "\(pPath).cells",
+                        message: "单元格总数（\(page.cells.count)）与 \(page.rows)×\(page.cols)（\(expectedCount)）不匹配"
+                    ))
+                }
+                if !page.cells.contains(where: { !$0.isEmpty }) {
+                    diagnostics.append(.init(severity: .error, path: "\(pPath).cells", message: "页面至少需要包含 1 个非空白单元格"))
+                }
+                for (cIdx, cell) in page.cells.enumerated() {
+                    if case .action(let action, _) = cell.kind {
+                        let r = cIdx / max(1, page.cols)
+                        let c = cIdx % max(1, page.cols)
+                        validateAction(
+                            action,
+                            path: "\(pPath).cells.r\(r)c\(c).action",
+                            layers: layers,
+                            knownTools: knownTools,
+                            into: &diagnostics
+                        )
+                    }
+                }
+            }
+
             let firstPage = vk.pages[0]
             if vk.initialRow < 0 || vk.initialRow >= firstPage.rows {
                 diagnostics.append(.init(
@@ -351,6 +402,43 @@ public enum ProfileValidator {
             diagnostics.append(.init(severity: .error, path: path, message: "必须大于等于 \(min)"))
         } else if value > max {
             diagnostics.append(.init(severity: .warning, path: path, message: "数值 \(value) 偏大（建议 ≤ \(max)）"))
+        }
+    }
+
+    private static func validateGridStage(
+        _ stage: GridStageSpec,
+        path: String,
+        into diagnostics: inout [ProfileDiagnostic]
+    ) {
+        if stage.rows < 1 {
+            diagnostics.append(.init(severity: .error, path: "\(path).rows", message: "必须大于等于 1"))
+        }
+        if stage.cols < 1 {
+            diagnostics.append(.init(severity: .error, path: "\(path).cols", message: "必须大于等于 1"))
+        }
+        let expected = max(1, stage.rows) * max(1, stage.cols)
+        if stage.keys.count != expected {
+            diagnostics.append(.init(
+                severity: .error,
+                path: "\(path).keys",
+                message: "按键数（\(stage.keys.count)）与 \(stage.rows)×\(stage.cols)（\(expected)）不匹配"
+            ))
+        }
+        if stage.labels.count != expected {
+            diagnostics.append(.init(
+                severity: .error,
+                path: "\(path).labels",
+                message: "标签数（\(stage.labels.count)）与 \(stage.rows)×\(stage.cols)（\(expected)）不匹配"
+            ))
+        }
+        var seenKeys = Set<KeyID>()
+        for key in stage.keys {
+            if !seenKeys.insert(key).inserted {
+                diagnostics.append(.init(severity: .error, path: "\(path).keys", message: "同一阶段内存在重复按键 \"\(key.rawValue)\""))
+            }
+            if RC003HardwareSpec.descriptorByKey[key] == nil {
+                diagnostics.append(.init(severity: .warning, path: "\(path).keys", message: "按键 \"\(key.rawValue)\" 非标准 RC003 13 键"))
+            }
         }
     }
 

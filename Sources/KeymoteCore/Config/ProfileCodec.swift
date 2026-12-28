@@ -690,8 +690,18 @@ public enum ProfileCodec {
         for k in dict.keys.sorted() where !allowed.contains(k) {
             ctx.warning("tools.gridPointer.\(k)", "未知字段 \"\(k)\"，已忽略")
         }
-        if dict["levels"] != nil {
-            ctx.warning("tools.gridPointer.levels", "自定义网格拓扑暂未在当前版本开放，已忽略并沿用内置 6 级四叉树")
+        if let rawLevels = dict["levels"] {
+            if let arr = rawLevels as? [Any] {
+                var parsedLevels: [GridLevelSpec] = []
+                for (i, item) in arr.enumerated() {
+                    if let level = parseGridLevelSpec(item, path: "tools.gridPointer.levels[\(i)]", ctx: &ctx) {
+                        parsedLevels.append(level)
+                    }
+                }
+                grid.levels = parsedLevels
+            } else {
+                ctx.error("tools.gridPointer.levels", "必须是网格分级数组")
+            }
         }
         if let v = dict["previewGroups"] {
             if let arr = v as? [Any] {
@@ -783,13 +793,16 @@ public enum ProfileCodec {
             "directionHoldJumpMs", "okRepeatDelayMs", "okRepeatIntervalMs", "physicalHoldMs", "closeHoldDockMs",
             "closeKey", "confirmKey", "backspaceKey", "spaceKey", "returnKey", "prevPageKey", "nextPageKey",
             "backHoldModifier", "homeHoldModifier", "prevPageHoldModifier", "nextPageHoldModifier",
-            "pages",
+            "pageOrder", "pages",
         ]
         for k in dict.keys.sorted() where !allowed.contains(k) {
             ctx.warning("tools.virtualKeyboard.\(k)", "未知字段 \"\(k)\"，已忽略")
         }
-        if dict["pages"] != nil {
-            ctx.warning("tools.virtualKeyboard.pages", "虚拟键盘自定义页与逐格编辑暂未在当前版本开放，已忽略并沿用内置 5 页正交布局")
+        if let rawPages = dict["pages"] {
+            applyVirtualKeyboardPagesOverlay(rawPages, into: &vk.pages, ctx: &ctx)
+        }
+        if let rawPageOrder = dict["pageOrder"] {
+            applyVirtualKeyboardPageOrder(rawPageOrder, into: &vk.pages, ctx: &ctx)
         }
         if let v = dict["initialDockPosition"] {
             if let s = v as? String, let pos = VirtualKeyboardDockPosition(rawValue: s) {
@@ -1681,6 +1694,7 @@ public enum ProfileCodec {
 
     private static func encodeGridPointerConfig(_ g: GridPointerConfig) -> [String: Any] {
         [
+            "levels": g.levels.map(encodeGridLevelSpec),
             "previewGroups": g.previewGroups,
             "actionCycle": g.actionCycle.map(\.rawValue),
             "showGrid": g.showGrid,
@@ -1698,6 +1712,8 @@ public enum ProfileCodec {
 
     private static func encodeVirtualKeyboardConfig(_ v: VirtualKeyboardConfig) -> [String: Any] {
         [
+            "pageOrder": v.pages.map(\.id),
+            "pages": v.pages.map(encodeVirtualKeyboardPage),
             "initialDockPosition": v.initialDockPosition.rawValue,
             "initialRow": v.initialRow,
             "initialCol": v.initialCol,
@@ -1718,6 +1734,605 @@ public enum ProfileCodec {
             "prevPageHoldModifier": KeyChordDSL.formatModifier(v.prevPageHoldModifier),
             "nextPageHoldModifier": KeyChordDSL.formatModifier(v.nextPageHoldModifier),
         ]
+    }
+
+    // MARK: - Grid Pointer Levels & Virtual Keyboard Pages Parsers / Encoders
+
+    private static func parseGridLevelSpec(
+        _ raw: Any,
+        path: String,
+        ctx: inout ParseContext
+    ) -> GridLevelSpec? {
+        guard let obj = raw as? [String: Any] else {
+            ctx.error(path, "网格分级必须是对象")
+            return nil
+        }
+
+        let explicitMode = obj["mode"] as? String
+        if obj["mode"] != nil, explicitMode == nil {
+            ctx.error("\(path).mode", "必须是字符串（\"single\" 或 \"combo\"）")
+            return nil
+        }
+
+        let isCombo = explicitMode == "combo" || (explicitMode == nil && (obj["stage0"] != nil || obj["stage1"] != nil))
+        if isCombo {
+            guard let rawStage0 = obj["stage0"] else {
+                ctx.error("\(path).stage0", "combo 模式必须提供 stage0")
+                return nil
+            }
+            guard let rawStage1 = obj["stage1"] else {
+                ctx.error("\(path).stage1", "combo 模式必须提供 stage1")
+                return nil
+            }
+            let s0 = parseGridStageSpec(rawStage0, path: "\(path).stage0", ctx: &ctx)
+            let s1 = parseGridStageSpec(rawStage1, path: "\(path).stage1", ctx: &ctx)
+            guard let s0, let s1 else { return nil }
+            return .combo(stage0: s0, stage1: s1)
+        }
+
+        if let explicitMode, explicitMode != "single" {
+            ctx.error("\(path).mode", "未知网格分级模式 \"\(explicitMode)\"（仅支持 \"single\" 或 \"combo\"）")
+            return nil
+        }
+
+        let stageSource: Any = obj["stage"] ?? obj
+        let stagePath = obj["stage"] != nil ? "\(path).stage" : path
+        guard let stage = parseGridStageSpec(stageSource, path: stagePath, ctx: &ctx) else {
+            return nil
+        }
+        return .single(stage)
+    }
+
+    private static func parseGridStageSpec(
+        _ raw: Any,
+        path: String,
+        ctx: inout ParseContext
+    ) -> GridStageSpec? {
+        guard let obj = raw as? [String: Any] else {
+            ctx.error(path, "网格阶段定义必须是对象")
+            return nil
+        }
+        guard let rows = asInt(obj["rows"]), rows >= 1 else {
+            ctx.error("\(path).rows", "必须是正整数")
+            return nil
+        }
+        guard let cols = asInt(obj["cols"]), cols >= 1 else {
+            ctx.error("\(path).cols", "必须是正整数")
+            return nil
+        }
+        guard let rawKeys = obj["keys"] as? [Any] else {
+            ctx.error("\(path).keys", "必须是按键名字符串数组")
+            return nil
+        }
+        var keys: [KeyID] = []
+        for (idx, item) in rawKeys.enumerated() {
+            if let s = item as? String, !s.isEmpty {
+                keys.append(KeyID(s))
+            } else {
+                ctx.error("\(path).keys[\(idx)]", "必须是非空按键名")
+            }
+        }
+        var labels: [String] = []
+        if let rawLabels = obj["labels"] {
+            guard let arr = rawLabels as? [Any] else {
+                ctx.error("\(path).labels", "必须是字符串数组")
+                return nil
+            }
+            for (idx, item) in arr.enumerated() {
+                if let s = item as? String {
+                    labels.append(s)
+                } else {
+                    ctx.error("\(path).labels[\(idx)]", "必须是字符串")
+                }
+            }
+        } else {
+            labels = keys.map(\.rawValue)
+        }
+        return GridStageSpec(rows: rows, cols: cols, keys: keys, labels: labels)
+    }
+
+    private static func encodeGridStageSpec(_ s: GridStageSpec) -> [String: Any] {
+        [
+            "rows": s.rows,
+            "cols": s.cols,
+            "keys": s.keys.map(\.rawValue),
+            "labels": s.labels,
+        ]
+    }
+
+    private static func encodeGridLevelSpec(_ level: GridLevelSpec) -> [String: Any] {
+        switch level {
+        case .single(let stage):
+            return [
+                "mode": "single",
+                "rows": stage.rows,
+                "cols": stage.cols,
+                "keys": stage.keys.map(\.rawValue),
+                "labels": stage.labels,
+            ]
+        case .combo(let stage0, let stage1):
+            return [
+                "mode": "combo",
+                "stage0": encodeGridStageSpec(stage0),
+                "stage1": encodeGridStageSpec(stage1),
+            ]
+        }
+    }
+
+    private static func applyVirtualKeyboardPagesOverlay(
+        _ rawPages: Any,
+        into pages: inout [VirtualKeyboardPageSpec],
+        ctx: inout ParseContext
+    ) {
+        // Form A: Full ordered array of pages (e.g. GUI save / full export)
+        if let pageArray = rawPages as? [Any] {
+            var replaced: [VirtualKeyboardPageSpec] = []
+            for (idx, item) in pageArray.enumerated() {
+                let pPath = "tools.virtualKeyboard.pages[\(idx)]"
+                guard let obj = item as? [String: Any] else {
+                    ctx.error(pPath, "页面定义必须是对象")
+                    continue
+                }
+                guard let id = obj["id"] as? String, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    ctx.error("\(pPath).id", "页面对象必须提供非空 id")
+                    continue
+                }
+                if let parsed = parseVirtualKeyboardPage(
+                    id: id,
+                    obj: obj,
+                    existing: nil,
+                    path: pPath,
+                    ctx: &ctx
+                ) {
+                    replaced.append(parsed)
+                }
+            }
+            pages = replaced
+            return
+        }
+
+        // Form B: Keyed object map by page ID for VS-Code-style incremental override / hide (`null`) / add
+        guard let pagesDict = rawPages as? [String: Any] else {
+            ctx.error("tools.virtualKeyboard.pages", "必须是按页面 ID 映射的对象或完整页面数组")
+            return
+        }
+
+        var orderedIDs = pages.map(\.id)
+        var pageByID: [String: VirtualKeyboardPageSpec] = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0) })
+
+        for pageID in pagesDict.keys.sorted() {
+            let pPath = "tools.virtualKeyboard.pages.\(pageID)"
+            let rawVal = pagesDict[pageID]
+            if rawVal is NSNull {
+                pageByID.removeValue(forKey: pageID)
+                orderedIDs.removeAll { $0 == pageID }
+                continue
+            }
+            guard let obj = rawVal as? [String: Any] else {
+                ctx.error(pPath, "页面定义必须是对象或 null")
+                continue
+            }
+            if let merged = parseVirtualKeyboardPage(
+                id: pageID,
+                obj: obj,
+                existing: pageByID[pageID],
+                path: pPath,
+                ctx: &ctx
+            ) {
+                pageByID[pageID] = merged
+                if !orderedIDs.contains(pageID) {
+                    orderedIDs.append(pageID)
+                }
+            }
+        }
+
+        pages = orderedIDs.compactMap { pageByID[$0] }
+    }
+
+    private static func applyVirtualKeyboardPageOrder(
+        _ rawPageOrder: Any,
+        into pages: inout [VirtualKeyboardPageSpec],
+        ctx: inout ParseContext
+    ) {
+        guard let arr = rawPageOrder as? [Any] else {
+            ctx.error("tools.virtualKeyboard.pageOrder", "必须是页面 ID 字符串数组")
+            return
+        }
+        let byID = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0) })
+        var ordered: [VirtualKeyboardPageSpec] = []
+        var seen = Set<String>()
+        for (idx, item) in arr.enumerated() {
+            guard let id = item as? String, !id.isEmpty else {
+                ctx.error("tools.virtualKeyboard.pageOrder[\(idx)]", "必须是非空页面 ID")
+                continue
+            }
+            guard let page = byID[id] else {
+                ctx.error("tools.virtualKeyboard.pageOrder[\(idx)]", "引用的页面 \"\(id)\" 不存在")
+                continue
+            }
+            if seen.insert(id).inserted {
+                ordered.append(page)
+            }
+        }
+        pages = ordered
+    }
+
+    private static func parseVirtualKeyboardPage(
+        id: String,
+        obj: [String: Any],
+        existing: VirtualKeyboardPageSpec?,
+        path: String,
+        ctx: inout ParseContext
+    ) -> VirtualKeyboardPageSpec? {
+        let allowed: Set<String> = ["id", "name", "rows", "cols", "replace", "includeModifierRow", "grid", "cells"]
+        for k in obj.keys.sorted() where !allowed.contains(k) {
+            ctx.warning("\(path).\(k)", "未知虚拟键盘页面字段 \"\(k)\"，已忽略")
+        }
+
+        var replaceAll = false
+        if let rawReplace = obj["replace"] {
+            if let b = asBool(rawReplace) { replaceAll = b } else { ctx.error("\(path).replace", "必须是布尔值") }
+        }
+
+        var includeModifierRow = false
+        if let rawModRow = obj["includeModifierRow"] {
+            if let b = asBool(rawModRow) { includeModifierRow = b } else { ctx.error("\(path).includeModifierRow", "必须是布尔值") }
+        }
+
+        var name = existing?.name ?? id
+        if let rawName = obj["name"] {
+            if let s = rawName as? String {
+                name = s
+            } else {
+                ctx.error("\(path).name", "必须是字符串")
+            }
+        }
+
+        // Case 1: 2D row matrix `grid: [[Cell | null]]`
+        if let rawGrid = obj["grid"] {
+            guard let rowList = rawGrid as? [Any], !rowList.isEmpty else {
+                ctx.error("\(path).grid", "必须是非空二维数组")
+                return nil
+            }
+            var parsedCells: [VirtualKeyboardCell] = []
+            var expectedCols: Int?
+            for (rIdx, rawRow) in rowList.enumerated() {
+                guard let colList = rawRow as? [Any], !colList.isEmpty else {
+                    ctx.error("\(path).grid[\(rIdx)]", "每一行必须是非空数组")
+                    return nil
+                }
+                if let exp = expectedCols {
+                    if colList.count != exp {
+                        ctx.error("\(path).grid[\(rIdx)]", "列数（\(colList.count)）与第 0 行列数（\(exp)）不一致")
+                        return nil
+                    }
+                } else {
+                    expectedCols = colList.count
+                }
+                for (cIdx, rawCell) in colList.enumerated() {
+                    if let cell = parseVirtualKeyboardCell(rawCell, path: "\(path).grid[\(rIdx)][\(cIdx)]", ctx: &ctx) {
+                        parsedCells.append(cell)
+                    } else {
+                        parsedCells.append(.empty)
+                    }
+                }
+            }
+            var rowsCount = rowList.count
+            let colsCount = expectedCols ?? 1
+            if includeModifierRow {
+                if colsCount == VirtualKeyboardConfig.sharedModifierRow.count {
+                    parsedCells.append(contentsOf: VirtualKeyboardConfig.sharedModifierRow)
+                    rowsCount += 1
+                } else {
+                    ctx.error("\(path).includeModifierRow", "includeModifierRow 仅适用于 \(VirtualKeyboardConfig.sharedModifierRow.count) 列布局（当前为 \(colsCount) 列）")
+                }
+            }
+            if let explicitRows = asInt(obj["rows"]), explicitRows != rowsCount {
+                ctx.error("\(path).rows", "显式 rows（\(explicitRows)）与 grid 实际行数（\(rowsCount)）不一致")
+            }
+            if let explicitCols = asInt(obj["cols"]), explicitCols != colsCount {
+                ctx.error("\(path).cols", "显式 cols（\(explicitCols)）与 grid 实际列数（\(colsCount)）不一致")
+            }
+            return VirtualKeyboardPageSpec(id: id, name: name, rows: rowsCount, cols: colsCount, cells: parsedCells)
+        }
+
+        // Case 2: Flat array `cells: [Cell | null]`
+        if let rawCellsArr = obj["cells"] as? [Any] {
+            var rowsCount = asInt(obj["rows"]) ?? existing?.rows ?? 0
+            let colsCount = asInt(obj["cols"]) ?? existing?.cols ?? 0
+            guard rowsCount >= 1 else {
+                ctx.error("\(path).rows", "使用扁平 cells 数组时必须提供正整数 rows")
+                return nil
+            }
+            guard colsCount >= 1 else {
+                ctx.error("\(path).cols", "使用扁平 cells 数组时必须提供正整数 cols")
+                return nil
+            }
+            var parsedCells: [VirtualKeyboardCell] = []
+            parsedCells.reserveCapacity(rawCellsArr.count + (includeModifierRow ? VirtualKeyboardConfig.sharedModifierRow.count : 0))
+            for (idx, rawCell) in rawCellsArr.enumerated() {
+                if let cell = parseVirtualKeyboardCell(rawCell, path: "\(path).cells[\(idx)]", ctx: &ctx) {
+                    parsedCells.append(cell)
+                } else {
+                    parsedCells.append(.empty)
+                }
+            }
+            if includeModifierRow {
+                if colsCount == VirtualKeyboardConfig.sharedModifierRow.count {
+                    parsedCells.append(contentsOf: VirtualKeyboardConfig.sharedModifierRow)
+                    rowsCount += 1
+                } else {
+                    ctx.error("\(path).includeModifierRow", "includeModifierRow 仅适用于 \(VirtualKeyboardConfig.sharedModifierRow.count) 列布局")
+                }
+            }
+            return VirtualKeyboardPageSpec(id: id, name: name, rows: rowsCount, cols: colsCount, cells: parsedCells)
+        }
+
+        // Case 3: Coordinate patch map `cells: { "r1c8": Cell | null }` or metadata-only update
+        var rowsCount = existing?.rows ?? 5
+        var colsCount = existing?.cols ?? 10
+        if let rawR = obj["rows"] {
+            if let r = asInt(rawR), r >= 1 { rowsCount = r } else { ctx.error("\(path).rows", "必须是正整数") }
+        }
+        if let rawC = obj["cols"] {
+            if let c = asInt(rawC), c >= 1 { colsCount = c } else { ctx.error("\(path).cols", "必须是正整数") }
+        }
+
+        var cells: [VirtualKeyboardCell]
+        if let existing, !replaceAll, existing.rows == rowsCount, existing.cols == colsCount {
+            cells = existing.cells
+        } else {
+            cells = Array(repeating: .empty, count: rowsCount * colsCount)
+            if includeModifierRow && colsCount == VirtualKeyboardConfig.sharedModifierRow.count && rowsCount >= 1 {
+                let start = (rowsCount - 1) * colsCount
+                for c in 0..<colsCount {
+                    cells[start + c] = VirtualKeyboardConfig.sharedModifierRow[c]
+                }
+            }
+        }
+
+        if let rawCellsObj = obj["cells"] {
+            guard let patchMap = rawCellsObj as? [String: Any] else {
+                ctx.error("\(path).cells", "必须是坐标补丁对象（如 { \"r1c8\": ... }）或单元格数组")
+                return nil
+            }
+            for coordKey in patchMap.keys.sorted() {
+                let cPath = "\(path).cells.\(coordKey)"
+                guard let (r, c) = parseGridCoordinate(coordKey) else {
+                    ctx.error(cPath, "无效坐标键 \"\(coordKey)\"（支持格式：\"r1c8\" 或 \"1,8\"）")
+                    continue
+                }
+                guard r >= 0, r < rowsCount, c >= 0, c < colsCount else {
+                    ctx.error(cPath, "坐标 (\(r), \(c)) 超出页面范围（\(rowsCount)×\(colsCount)）")
+                    continue
+                }
+                if let cell = parseVirtualKeyboardCell(patchMap[coordKey] as Any, path: cPath, ctx: &ctx) {
+                    cells[r * colsCount + c] = cell
+                }
+            }
+        } else if existing == nil {
+            ctx.error(path, "新增虚拟键盘页面必须提供 grid 或 cells")
+            return nil
+        }
+
+        return VirtualKeyboardPageSpec(id: id, name: name, rows: rowsCount, cols: colsCount, cells: cells)
+    }
+
+    private static func parseGridCoordinate(_ raw: String) -> (row: Int, col: Int)? {
+        let s = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if s.hasPrefix("r"), let cIdx = s.firstIndex(of: "c") {
+            let rowStr = s[s.index(after: s.startIndex)..<cIdx]
+            let colStr = s[s.index(after: cIdx)...]
+            if let r = Int(rowStr), let c = Int(colStr) {
+                return (r, c)
+            }
+        }
+        let commaParts = s.split(separator: ",")
+        if commaParts.count == 2,
+           let r = Int(commaParts[0].trimmingCharacters(in: .whitespaces)),
+           let c = Int(commaParts[1].trimmingCharacters(in: .whitespaces)) {
+            return (r, c)
+        }
+        return nil
+    }
+
+    private static func parseVirtualKeyboardCell(
+        _ raw: Any,
+        path: String,
+        ctx: inout ParseContext
+    ) -> VirtualKeyboardCell? {
+        if raw is NSNull {
+            return .empty
+        }
+        if let str = raw as? String {
+            if str.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return .empty
+            }
+            ctx.error(path, "单元格必须是对象、null 或空字符串（不能直接写非空字符串 \"\(str)\"）")
+            return nil
+        }
+        guard let obj = raw as? [String: Any] else {
+            ctx.error(path, "单元格必须是对象或 null")
+            return nil
+        }
+
+        let allowed: Set<String> = [
+            "label", "shiftedLabel", "chineseLabel", "chineseShiftedLabel",
+            "action", "absorbsModifiers", "control", "modifier",
+        ]
+        for k in obj.keys.sorted() where !allowed.contains(k) {
+            ctx.warning("\(path).\(k)", "未知单元格字段 \"\(k)\"，已忽略")
+        }
+
+        let hasAction = obj["action"] != nil && !(obj["action"] is NSNull)
+        let hasControl = obj["control"] != nil && !(obj["control"] is NSNull)
+        if hasAction && hasControl {
+            ctx.error(path, "单元格不能同时指定 action 与 control")
+            return nil
+        }
+        if !hasAction && !hasControl {
+            ctx.error(path, "单元格必须指定 action 或 control")
+            return nil
+        }
+
+        let explicitLabel: String?
+        if let rawLabel = obj["label"], !(rawLabel is NSNull) {
+            if let s = rawLabel as? String {
+                explicitLabel = s
+            } else {
+                ctx.error("\(path).label", "必须是字符串")
+                return nil
+            }
+        } else {
+            explicitLabel = nil
+        }
+
+        var shiftedLabel: String?
+        if let rawShifted = obj["shiftedLabel"], !(rawShifted is NSNull) {
+            if let s = rawShifted as? String { shiftedLabel = s } else { ctx.error("\(path).shiftedLabel", "必须是字符串") }
+        }
+        var chineseLabel: String?
+        if let rawZh = obj["chineseLabel"], !(rawZh is NSNull) {
+            if let s = rawZh as? String { chineseLabel = s } else { ctx.error("\(path).chineseLabel", "必须是字符串") }
+        }
+        var chineseShiftedLabel: String?
+        if let rawZhShift = obj["chineseShiftedLabel"], !(rawZhShift is NSNull) {
+            if let s = rawZhShift as? String { chineseShiftedLabel = s } else { ctx.error("\(path).chineseShiftedLabel", "必须是字符串") }
+        }
+
+        if hasControl {
+            guard let ctrlStr = obj["control"] as? String else {
+                ctx.error("\(path).control", "必须是字符串")
+                return nil
+            }
+            let control: VirtualKeyboardControl
+            let defaultLabel: String
+            if ctrlStr == "empty" {
+                return .empty
+            } else if ctrlStr == "clearModifiers" {
+                control = .clearModifiers
+                defaultLabel = "清饰"
+            } else if ctrlStr == "cycleDockPosition" {
+                control = .cycleDockPosition
+                defaultLabel = "移位"
+            } else if ctrlStr == "switchMonitor" {
+                control = .switchMonitor
+                defaultLabel = "切屏"
+            } else if ctrlStr == "dismiss" {
+                control = .dismiss
+                defaultLabel = "退出"
+            } else if ctrlStr == "modifier" {
+                guard let modStr = obj["modifier"] as? String, let mod = KeyChordDSL.parseModifier(modStr) else {
+                    ctx.error("\(path).modifier", "control=\"modifier\" 时必须提供有效修饰键名")
+                    return nil
+                }
+                control = .modifier(mod)
+                defaultLabel = mod.shortSymbol
+            } else if ctrlStr.hasPrefix("modifier:") {
+                let modStr = String(ctrlStr.dropFirst("modifier:".count))
+                guard let mod = KeyChordDSL.parseModifier(modStr) else {
+                    ctx.error("\(path).control", "无效修饰键 \"\(modStr)\"")
+                    return nil
+                }
+                control = .modifier(mod)
+                defaultLabel = mod.shortSymbol
+            } else {
+                ctx.error("\(path).control", "未知虚拟键盘控制类型 \"\(ctrlStr)\"")
+                return nil
+            }
+
+            return VirtualKeyboardCell(
+                label: explicitLabel ?? defaultLabel,
+                shiftedLabel: shiftedLabel,
+                chineseLabel: chineseLabel,
+                chineseShiftedLabel: chineseShiftedLabel,
+                kind: .control(control)
+            )
+        }
+
+        guard let action = parseAction(obj["action"] as Any, path: "\(path).action", ctx: &ctx) else {
+            return nil
+        }
+
+        let absorbsModifiers: Bool
+        if let rawAbsorb = obj["absorbsModifiers"], !(rawAbsorb is NSNull) {
+            if let b = asBool(rawAbsorb) {
+                absorbsModifiers = b
+            } else {
+                ctx.error("\(path).absorbsModifiers", "必须是布尔值")
+                absorbsModifiers = false
+            }
+        } else {
+            if case .input(.keyChord) = action {
+                absorbsModifiers = true
+            } else {
+                absorbsModifiers = false
+            }
+        }
+
+        return VirtualKeyboardCell(
+            label: explicitLabel ?? action.defaultHUDLabel,
+            shiftedLabel: shiftedLabel,
+            chineseLabel: chineseLabel,
+            chineseShiftedLabel: chineseShiftedLabel,
+            kind: .action(action, absorbsModifiers: absorbsModifiers)
+        )
+    }
+
+    private static func encodeVirtualKeyboardPage(_ page: VirtualKeyboardPageSpec) -> [String: Any] {
+        var grid: [[Any]] = []
+        grid.reserveCapacity(page.rows)
+        for r in 0..<page.rows {
+            var rowArr: [Any] = []
+            rowArr.reserveCapacity(page.cols)
+            for c in 0..<page.cols {
+                let idx = r * page.cols + c
+                let cell = idx < page.cells.count ? page.cells[idx] : .empty
+                rowArr.append(encodeVirtualKeyboardCell(cell))
+            }
+            grid.append(rowArr)
+        }
+        return [
+            "id": page.id,
+            "name": page.name,
+            "rows": page.rows,
+            "cols": page.cols,
+            "grid": grid,
+        ]
+    }
+
+    private static func encodeVirtualKeyboardCell(_ cell: VirtualKeyboardCell) -> Any {
+        if cell.isEmpty {
+            return NSNull()
+        }
+        var obj: [String: Any] = ["label": cell.label]
+        if let shifted = cell.shiftedLabel { obj["shiftedLabel"] = shifted }
+        if let zh = cell.chineseLabel { obj["chineseLabel"] = zh }
+        if let zhShifted = cell.chineseShiftedLabel { obj["chineseShiftedLabel"] = zhShifted }
+        switch cell.kind {
+        case .action(let action, let absorbs):
+            obj["action"] = encodeAction(action)
+            let defaultAbsorbs: Bool = if case .input(.keyChord) = action { true } else { false }
+            if absorbs != defaultAbsorbs {
+                obj["absorbsModifiers"] = absorbs
+            }
+        case .control(let ctrl):
+            switch ctrl {
+            case .empty:
+                return NSNull()
+            case .modifier(let mod):
+                obj["control"] = "modifier:\(KeyChordDSL.formatModifier(mod))"
+            case .clearModifiers:
+                obj["control"] = "clearModifiers"
+            case .cycleDockPosition:
+                obj["control"] = "cycleDockPosition"
+            case .switchMonitor:
+                obj["control"] = "switchMonitor"
+            case .dismiss:
+                obj["control"] = "dismiss"
+            }
+        }
+        return obj
     }
 
     // MARK: - Strict JSON Primitive Helpers (distinguish Bool vs NSNumber Int/Double)
