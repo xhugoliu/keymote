@@ -16,6 +16,9 @@ final class HUDWindowController {
     private var lastLayerID: LayerID?
     private var layerFlashActive: Bool = false
     private var layerFlashWorkItem: DispatchWorkItem?
+    private var lastVoiceNoticeSequence: UInt64 = 0
+    private var voiceNoticeFlashActive: Bool = false
+    private var voiceNoticeFlashWorkItem: DispatchWorkItem?
     private var latestSnapshot: RuntimeStateSnapshot?
 
     init(viewModel: AppViewModel) {
@@ -75,6 +78,24 @@ final class HUDWindowController {
         }
         lastLayerID = currentLayer
 
+        let noticeSeq = snapshot.voice.noticeSequence
+        if noticeSeq != lastVoiceNoticeSequence {
+            lastVoiceNoticeSequence = noticeSeq
+            if let notice = snapshot.voice.lastNotice, !notice.isEmpty {
+                voiceNoticeFlashWorkItem?.cancel()
+                voiceNoticeFlashActive = true
+                let item = DispatchWorkItem { [weak self] in
+                    guard let self else { return }
+                    self.voiceNoticeFlashActive = false
+                    if let latest = self.latestSnapshot {
+                        self.updatePanels(snapshot: latest)
+                    }
+                }
+                voiceNoticeFlashWorkItem = item
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.6, execute: item)
+            }
+        }
+
         updatePanels(snapshot: snapshot)
     }
 
@@ -100,9 +121,13 @@ final class HUDWindowController {
         overlayPanel.orderOut(nil)
 
         let isTransient: Bool = if case .transient = snapshot.hud.source { true } else { false }
+        let hasVoiceActivity = voiceNoticeFlashActive ||
+            snapshot.voice.isToggleSessionActive ||
+            snapshot.voice.remoteStreamElapsedSec != nil
         let showPill = layerFlashActive ||
             isTransient ||
-            snapshot.hud.activeContinuousLabel != nil
+            snapshot.hud.activeContinuousLabel != nil ||
+            hasVoiceActivity
 
         guard showPill else {
             pillPanel.orderOut(nil)
@@ -110,7 +135,7 @@ final class HUDWindowController {
         }
 
         if let visibleFrame = screen?.visibleFrame {
-            let size = NSSize(width: 320, height: 44)
+            let size = NSSize(width: 380, height: 44)
             let x = visibleFrame.midX - size.width / 2
             let y = visibleFrame.minY + 26
             pillPanel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
@@ -131,11 +156,29 @@ private struct LayerPillRootView: View {
 
     var body: some View {
         let hud = viewModel.snapshot.hud
+        let voice = viewModel.snapshot.voice
         let showSourceBadge = hud.source.badgeText != hud.activeLayerName
+        let pillActivity: (text: String, warning: Bool)? = {
+            if let elapsed = voice.remoteStreamElapsedSec, voice.isPushToTalkActive {
+                let remaining = max(0, ATVVProtocol.firmwareSessionCapSeconds - elapsed)
+                return ("遥控器麦 \(elapsed)s / 60s", remaining <= 10)
+            }
+            if let activity = hud.activeContinuousLabel {
+                return (activity, false)
+            }
+            if voice.isToggleSessionActive {
+                return ("语音 · \(voice.config.selectedSource.shortLabel)", false)
+            }
+            if let notice = voice.lastNotice, !notice.isEmpty, voice.noticeSequence > 0 {
+                let warn = notice.contains("按住") || notice.contains("上限") || notice.contains("不可用") || notice.contains("回退")
+                return (notice, warn)
+            }
+            return nil
+        }()
 
         HStack(spacing: KM.Space.sm) {
             Circle()
-                .fill(KM.Overlay.inkPrimary)
+                .fill(pillActivity?.warning == true ? KM.Overlay.signalWarning : KM.Overlay.inkPrimary)
                 .frame(width: 5, height: 5)
 
             Text(hud.activeLayerName)
@@ -162,14 +205,14 @@ private struct LayerPillRootView: View {
                     )
             }
 
-            if let activity = hud.activeContinuousLabel {
+            if let activity = pillActivity {
                 Rectangle()
                     .fill(KM.Overlay.lineSubtle)
                     .frame(width: KM.Stroke.regular, height: 12)
 
-                Text(activity)
+                Text(activity.text)
                     .font(KM.TypeScale.label(.medium, mono: true))
-                    .foregroundStyle(KM.Overlay.inkPrimary)
+                    .foregroundStyle(activity.warning ? KM.Overlay.signalWarning : KM.Overlay.inkPrimary)
                     .lineLimit(1)
                     .fixedSize()
             }

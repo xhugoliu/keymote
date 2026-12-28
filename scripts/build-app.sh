@@ -62,12 +62,13 @@ with open(sys.argv[1], "wb") as f:
         "CFBundleDisplayName": "Keymote",
         "CFBundleExecutable": "Keymote",
         "CFBundlePackageType": "APPL",
-        "CFBundleVersion": "4",
-        "CFBundleShortVersionString": "0.3.0",
+        "CFBundleVersion": "5",
+        "CFBundleShortVersionString": "0.4.0",
         "LSMinimumSystemVersion": "14.0",
         "LSUIElement": True,
         "NSHighResolutionCapable": True,
         "NSPrincipalClass": "NSApplication",
+        "NSBluetoothAlwaysUsageDescription": "Keymote 需要蓝牙权限以连接小米遥控器 RC003 的 ATVV 麦克风语音流并读取电量状态。",
     }, f)
 PY
 

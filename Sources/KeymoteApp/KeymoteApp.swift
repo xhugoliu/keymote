@@ -216,6 +216,38 @@ enum KeymoteSelfTest {
             return 1
         }
 
+        // 7. Verify ATVV 16 kHz capability parsing, IMA-ADPCM decoding & VoiceMicSource resolution
+        guard let caps = ATVVCapabilities.parse(Data([0x0B, 0x01, 0x00, 0x00, 0x03, 0x00, 0x78, 0x00, 0x00])),
+              caps.supports16kHz, caps.frameSize == 120 else {
+            fputs("Self-test failed: ATVV RC003 capability parse mismatch\n", stderr)
+            return 1
+        }
+        var adpcm = IMAADPCMDecoder()
+        let pcm = adpcm.decode(Data(repeating: 0x12, count: 120))
+        var post = ATVVPCMPostProcessor()
+        let floats = post.processToFloat32(pcm, gainPercent: 100)
+        guard pcm.count == 240, floats.count == 240 else {
+            fputs("Self-test failed: IMA-ADPCM decode/post-process count mismatch\n", stderr)
+            return 1
+        }
+        let vmic = AudioInputDeviceInfo(
+            uid: VirtualMicDriverSpec.deviceUID,
+            name: VirtualMicDriverSpec.deviceName,
+            transport: .usb,
+            inputChannelCount: 2,
+            outputChannelCount: 2
+        )
+        let resolvedRemote = VoiceMicSourceResolver.resolve(
+            config: VoiceMicConfig(selectedSource: .remoteMic),
+            availableInputs: [vmic],
+            activeVirtualMic: vmic,
+            bleReady: true
+        )
+        guard resolvedRemote == .remoteMic(virtualDevice: vmic) else {
+            fputs("Self-test failed: VoiceMicSourceResolver remote mic resolution mismatch\n", stderr)
+            return 1
+        }
+
         print("Keymote self-test passed.")
         return 0
     }

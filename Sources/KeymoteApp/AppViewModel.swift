@@ -8,6 +8,7 @@ import KeymoteMac
 final class AppViewModel: ObservableObject {
     @Published var snapshot: RuntimeStateSnapshot
     @Published var copiedToast: Bool = false
+    @Published var copiedDriverInstallToast: Bool = false
 
     let runtime: KeymoteRuntime
     private var permissionPollTimer: Timer?
@@ -56,6 +57,39 @@ final class AppViewModel: ObservableObject {
 
     func resetAll() {
         runtime.resetAll()
+    }
+
+    func selectVoiceMicSource(_ source: VoiceMicSource) {
+        runtime.selectVoiceMicSource(source)
+    }
+
+    func cycleVoiceMicSource() {
+        runtime.cycleVoiceMicSource()
+    }
+
+    func setVoiceRoutingMode(_ mode: VoiceMicRoutingMode) {
+        runtime.setVoiceRoutingMode(mode)
+    }
+
+    func setVoiceFallbackToSystem(_ enabled: Bool) {
+        runtime.setVoiceFallbackToSystem(enabled)
+    }
+
+    func setRemoteMicGainPercent(_ percent: Int) {
+        runtime.setRemoteMicGainPercent(percent)
+    }
+
+    func requestBluetoothAudio() {
+        runtime.requestBluetoothAudio()
+    }
+
+    func copyDriverInstallCommand() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("./scripts/install-mic-driver.sh", forType: .string)
+        copiedDriverInstallToast = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
+            self?.copiedDriverInstallToast = false
+        }
     }
 
     func copyKeymapJSON() {
