@@ -25,8 +25,8 @@ public struct KeymoteEngine: Sendable {
     }
 
     public private(set) var keymap: Keymap
-    public let toolReferences: [HUDToolReference]
-    public let toolFallbackKeys: [ToolID: Set<KeyID>]
+    public private(set) var toolReferences: [HUDToolReference]
+    public private(set) var toolFallbackKeys: [ToolID: Set<KeyID>]
     public private(set) var frontmostBundleID: String?
     public private(set) var lockedLayerID: LayerID?
     public private(set) var activeToolID: ToolID?
@@ -47,6 +47,17 @@ public struct KeymoteEngine: Sendable {
         self.keymap = keymap
         self.toolReferences = toolReferences
         self.toolFallbackKeys = toolFallbackKeys
+    }
+
+    public init(profile: KeymoteProfile) {
+        self.init(
+            keymap: profile.keymap,
+            toolReferences: [
+                profile.gridPointer.keymapReference(),
+                profile.virtualKeyboard.keymapReference(),
+            ],
+            toolFallbackKeys: profile.toolFallbackKeys
+        )
     }
 
     /// Current read-only HUD state projection.
@@ -89,7 +100,23 @@ public struct KeymoteEngine: Sendable {
             cleanupActivePressAndPending(effects: &effects)
             clearTransientStack(effects: &effects)
             overviewTarget = nil
+            closeActiveToolIfNeeded(effects: &effects)
             keymap = newKeymap
+            if let locked = lockedLayerID, keymap.layers[locked] == nil {
+                lockedLayerID = nil
+            }
+
+        case .reloadProfile(let profile, _):
+            cleanupActivePressAndPending(effects: &effects)
+            clearTransientStack(effects: &effects)
+            overviewTarget = nil
+            closeActiveToolIfNeeded(effects: &effects)
+            keymap = profile.keymap
+            toolFallbackKeys = profile.toolFallbackKeys
+            toolReferences = [
+                profile.gridPointer.keymapReference(),
+                profile.virtualKeyboard.keymapReference(),
+            ]
             if let locked = lockedLayerID, keymap.layers[locked] == nil {
                 lockedLayerID = nil
             }
@@ -415,6 +442,7 @@ public struct KeymoteEngine: Sendable {
         case .frontmostAppChanged(_, let atNs): return atNs
         case .deviceDisconnected(let atNs): return atNs
         case .reloadKeymap(_, let atNs): return atNs
+        case .reloadProfile(_, let atNs): return atNs
         case .selectLockedLayer(_, let atNs): return atNs
         case .performEngineAction(_, let atNs): return atNs
         case .closeTool(let atNs): return atNs
@@ -509,7 +537,7 @@ public struct KeymoteEngine: Sendable {
         case .cycleLayer(let step):
             closeActiveToolIfNeeded(effects: &effects)
             clearTransientStack(effects: &effects)
-            let order = keymap.orderedLayerIDs
+            let order = keymap.cycleLayerIDs
             guard !order.isEmpty else { return }
             let (currentLayer, _) = resolveActiveLayer()
             let currentIdx = order.firstIndex(of: currentLayer.id) ?? 0
@@ -767,9 +795,15 @@ public struct KeymoteEngine: Sendable {
             }
         }
 
-        let sortedLayers: [HUDLayerItem] = keymap.orderedLayerIDs.compactMap { id in
+        let sortedLayers: [HUDLayerItem] = keymap.allOrderedLayerIDs.compactMap { id in
             guard let item = keymap.layers[id] else { return nil }
-            return HUDLayerItem(id: item.id, name: item.name, accentHex: item.accentHex)
+            return HUDLayerItem(
+                id: item.id,
+                name: item.name,
+                accentHex: item.accentHex,
+                isCycleLayer: keymap.isCycleLayer(id),
+                roleBadge: keymap.onDemandRoleBadge(for: id)
+            )
         }
 
         let isPeekingOverview: Bool

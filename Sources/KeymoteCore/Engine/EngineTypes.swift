@@ -32,6 +32,7 @@ public enum EngineInput: Equatable, Sendable {
     case frontmostAppChanged(bundleID: String?, atNs: UInt64)
     case deviceDisconnected(atNs: UInt64)
     case reloadKeymap(Keymap, atNs: UInt64)
+    case reloadProfile(KeymoteProfile, atNs: UInt64)
     case selectLockedLayer(LayerID?, atNs: UInt64)
     case performEngineAction(EngineAction, atNs: UInt64)
     case closeTool(atNs: UInt64)
@@ -114,11 +115,21 @@ public struct HUDLayerItem: Equatable, Identifiable, Sendable {
     public let id: LayerID
     public let name: String
     public let accentHex: String?
+    public let isCycleLayer: Bool
+    public let roleBadge: String?
 
-    public init(id: LayerID, name: String, accentHex: String? = nil) {
+    public init(
+        id: LayerID,
+        name: String,
+        accentHex: String? = nil,
+        isCycleLayer: Bool = true,
+        roleBadge: String? = nil
+    ) {
         self.id = id
         self.name = name
         self.accentHex = accentHex
+        self.isCycleLayer = isCycleLayer
+        self.roleBadge = roleBadge
     }
 }
 

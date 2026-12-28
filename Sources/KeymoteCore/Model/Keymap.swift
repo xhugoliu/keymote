@@ -181,8 +181,21 @@ public struct Keymap: Codable, Equatable, Sendable {
         layers[baseLayerID] ?? Layer(id: baseLayerID, name: "默认", bindings: [:])
     }
 
-    /// Deterministic layer ordering used by both `cycleLayer` and HUD/menu layer lists.
-    public var orderedLayerIDs: [LayerID] {
+    /// Layers explicitly participating in `cycleLayer` rotation (`layerOrder`).
+    /// Falls back to `allOrderedLayerIDs` when `layerOrder` is empty so simple programmatic keymaps keep working.
+    public var cycleLayerIDs: [LayerID] {
+        var result: [LayerID] = []
+        for id in layerOrder where layers[id] != nil && !result.contains(id) {
+            result.append(id)
+        }
+        if result.isEmpty {
+            return allOrderedLayerIDs
+        }
+        return result
+    }
+
+    /// Deterministic ordering of ALL layers (`cycleLayerIDs` first, then on-demand App/Transient layers).
+    public var allOrderedLayerIDs: [LayerID] {
         var result: [LayerID] = []
         for id in layerOrder where layers[id] != nil && !result.contains(id) {
             result.append(id)
@@ -195,5 +208,45 @@ public struct Keymap: Codable, Equatable, Sendable {
             .sorted { $0.rawValue < $1.rawValue }
         result.append(contentsOf: remaining)
         return result
+    }
+
+    /// Backward-compatible alias returning all ordered layers for HUD/Overview lists.
+    public var orderedLayerIDs: [LayerID] {
+        allOrderedLayerIDs
+    }
+
+    public func isCycleLayer(_ id: LayerID) -> Bool {
+        cycleLayerIDs.contains(id)
+    }
+
+    /// Returns a concise role badge (`应用` / `前缀` / `按需`) for non-cycle on-demand layers, or `nil` for primary cycle layers.
+    public func onDemandRoleBadge(for id: LayerID) -> String? {
+        guard !isCycleLayer(id) else { return nil }
+        let isAppTarget = appRules.contains { $0.layerID == id }
+        if isAppTarget { return "应用" }
+
+        let isTransientTarget = layers.values.contains { layer in
+            layer.bindings.values.contains { behavior in
+                Self.actionReferencesTransientLayer(behavior.tap, target: id) ||
+                    Self.actionReferencesTransientLayer(behavior.doubleTap, target: id) ||
+                    Self.holdActionReferencesTransientLayer(behavior.hold, target: id)
+            }
+        }
+        if isTransientTarget { return "前缀" }
+        return "按需"
+    }
+
+    private static func actionReferencesTransientLayer(_ action: Action?, target: LayerID) -> Bool {
+        guard case .engine(.pushTransient(let layerID, _)) = action else { return false }
+        return layerID == target
+    }
+
+    private static func holdActionReferencesTransientLayer(_ hold: HoldAction?, target: LayerID) -> Bool {
+        switch hold {
+        case .trigger(let action), .repeat(let action, _, _, _):
+            return actionReferencesTransientLayer(action, target: target)
+        case .continuous, nil:
+            return false
+        }
     }
 }

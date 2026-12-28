@@ -3,7 +3,7 @@ import Foundation
 /// Logical key identifier decoupled from hardware HID usage codes.
 /// Open `RawRepresentable` string design keeps v1 ergonomic (dot-syntax static constants)
 /// while allowing future remotes/controllers to introduce new keys without engine rewrites.
-public struct KeyID: RawRepresentable, Codable, Hashable, Sendable, CustomStringConvertible {
+public struct KeyID: RawRepresentable, Codable, CodingKeyRepresentable, Hashable, Sendable, CustomStringConvertible {
     public let rawValue: String
 
     public init(rawValue: String) {
@@ -12,6 +12,12 @@ public struct KeyID: RawRepresentable, Codable, Hashable, Sendable, CustomString
 
     public init(_ rawValue: String) {
         self.rawValue = rawValue
+    }
+
+    public var codingKey: any CodingKey { rawValue.codingKey }
+
+    public init?<T: CodingKey>(codingKey: T) {
+        self.init(rawValue: codingKey.stringValue)
     }
 
     public var description: String { rawValue }
@@ -33,7 +39,7 @@ public struct KeyID: RawRepresentable, Codable, Hashable, Sendable, CustomString
 }
 
 /// Logical layer identifier.
-public struct LayerID: RawRepresentable, Codable, Hashable, Sendable, CustomStringConvertible {
+public struct LayerID: RawRepresentable, Codable, CodingKeyRepresentable, Hashable, Sendable, CustomStringConvertible {
     public let rawValue: String
 
     public init(rawValue: String) {
@@ -42,6 +48,12 @@ public struct LayerID: RawRepresentable, Codable, Hashable, Sendable, CustomStri
 
     public init(_ rawValue: String) {
         self.rawValue = rawValue
+    }
+
+    public var codingKey: any CodingKey { rawValue.codingKey }
+
+    public init?<T: CodingKey>(codingKey: T) {
+        self.init(rawValue: codingKey.stringValue)
     }
 
     public var description: String { rawValue }
@@ -52,7 +64,7 @@ public struct LayerID: RawRepresentable, Codable, Hashable, Sendable, CustomStri
 
 /// Interactive tool identifier for built-in full-screen / floating tools that temporarily
 /// take over physical remote keys while active (e.g. Grid Pointer, future OSK / Palette).
-public struct ToolID: RawRepresentable, Codable, Hashable, Sendable, CustomStringConvertible {
+public struct ToolID: RawRepresentable, Codable, CodingKeyRepresentable, Hashable, Sendable, CustomStringConvertible {
     public let rawValue: String
 
     public init(rawValue: String) {
@@ -61,6 +73,12 @@ public struct ToolID: RawRepresentable, Codable, Hashable, Sendable, CustomStrin
 
     public init(_ rawValue: String) {
         self.rawValue = rawValue
+    }
+
+    public var codingKey: any CodingKey { rawValue.codingKey }
+
+    public init?<T: CodingKey>(codingKey: T) {
+        self.init(rawValue: codingKey.stringValue)
     }
 
     public var description: String { rawValue }

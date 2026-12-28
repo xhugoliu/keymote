@@ -12,6 +12,14 @@ struct KeymapCodableTests {
         let data = try encoder.encode(original)
         let decoded = try JSONDecoder().decode(Keymap.self, from: data)
         #expect(decoded == original)
+
+        // Verify CodingKeyRepresentable encodes [LayerID: Layer] & [KeyID: KeyBehavior] as JSON objects (not arrays)
+        let rawObj = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let layersObj = rawObj?["layers"] as? [String: Any]
+        let baseObj = layersObj?["base"] as? [String: Any]
+        let bindingsObj = baseObj?["bindings"] as? [String: Any]
+        #expect(layersObj?["base"] != nil)
+        #expect(bindingsObj?["power"] != nil)
     }
 
     @Test("全量 Action（engine / input / os / macro）与 HoldAction / ContinuousAction 往返无损")
