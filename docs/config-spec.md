@@ -1,6 +1,6 @@
 # Keymote 外部声明式配置与热重载规范
 
-> 状态：**活跃设计规范（2026-12-28 已落地，`v0.5.0`）**，作为 Keymote 外部声明式 JSONC 配置文件、增量预设合并、JSON Schema 校验、父目录级热重载与外部命令安全边界的唯一技术规范。  
+> 状态：**活跃设计规范（2026-12-28 已落地，`v0.6.0` 全量可配置）**，作为 Keymote 外部声明式 JSONC 配置文件、增量预设合并、JSON Schema 校验、父目录级热重载、CLI 校验与外部命令安全边界的唯一技术规范。  
 > 配套架构基线见 [v1-architecture-spec.md](v1-architecture-spec.md) 与 [voice-mic-spec.md](voice-mic-spec.md)；硬件边界严格遵循 [hardware-dossier.md](hardware-dossier.md)（严格 `1KRO`、`RC003` 13 键、ATVV HTT-only）。
 
 ---
@@ -13,7 +13,7 @@
 4. **声明式配置与运行态偏好静动分离**：
    - **配置文件** 负责静态声明：层与 13 键绑定、共享模板、`appRules`、`timing`、指针/滚轮速度曲线、`toolFallbackKeys`、语音热键与会话高级时序参数、工具基础参数；
    - **`UserDefaults`** 负责运行态高频切换：当前语音麦源（`selectedSource`）、路由模式（`routingMode`）、遥控器增益（`remoteMicGainPercent`）及外部命令授权开关。**热重载绝不覆盖用户刚在菜单栏或遥控器上切换好的当前麦源。**
-5. **MVP 开放范围克制**：第一版开放全部高频核心配置（主层/自定义层、App 规则、时序、速度曲线、语音热键与时序、工具常用参数）；虚拟键盘 5 页 × 50 格逐格定义与网格指针自定义拓扑在 Schema 中预留扩展槽位，后续按需开放。
+5. **全量可配置（面向 AI Agent + 未来 GUI 双消费者）**：整份 `KeymoteProfile`（含主层/自定义层、`appRules`、时序、速度曲线、语音热键与时序、`tools.gridPointer.levels` 自定义拓扑、`tools.virtualKeyboard.pages` / `pageOrder` 单格增量补丁与整页矩阵）已 100% 开放并支持无损导出回读；同时提供 `--validate-config [path] [--json]` 与 `--print-schema` 无头 CLI 便于 AI Agent 闭环校验。
 6. **命令安全边界**：外部配置中的 `runCommand` 默认受菜单栏「允许执行外部命令」总开关保护（默认关闭），开启前拦截执行并给出清晰引导，同时不阻断配置文件内其他正常键位。
 7. **多层与按需层体验**：仅 `layerOrder` 显式列出的层参与 `Power` 单击循环；App 专属层与 `&osl` 前缀层归为按需层不污染主循环；菜单栏超过 3 层自动切为紧凑下拉选择器；临时前缀层犹豫提示暂沿用全屏总览。
 
@@ -251,17 +251,34 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
 
 > 若要更换第三方语音输入法快捷键（例如从微信输入法改为 Typeless / macOS 听写），直接在 `templates` 或 `layers.<id>.bindings.voice` 中修改 `voiceToggle` / `voicePTT` 即可，所有层共用时通过 `templates` 改一处全局生效。
 
-### 4.8 `tools` 基础参数（MVP 范围）
+### 4.8 `tools` 全量配置（网格指针与虚拟键盘）
 
 - **`tools.gridPointer`**：
-  - `previewGroups`（如 `[3, 2, 1]`）、`actionCycle`（`["left", "right", "doubleLeft", "moveOnly", "drag"]`）、`showGrid`、`showDiagonals`
+  - 拓扑与分级：`levels`（`single` 单步或 `combo` 两步 `stage0`/`stage1`，每阶段配 `rows`/`cols`/`keys`/`labels`）、`previewGroups`（如 `[3, 2, 1]`）、`actionCycle`（`["left", "right", "doubleLeft", "moveOnly", "drag"]`）、`showGrid`、`showDiagonals`
   - 键位与阈值：`directClickKey`、`directClickHoldCancelMs`、`undoKey`、`cancelKey`、`switchActionKey`、`nextActionAltKey`、`prevActionAltKey`、`nextMonitorKey`
-  - *预留槽位（后续开放）*：`levels`
 - **`tools.virtualKeyboard`**：
-  - `initialDockPosition`（`"bottom" | "top" | "left" | "right"`）、`initialRow`、`initialCol`
+  - 页面与逐格布局：
+    - `pageOrder`（页面显示顺序，内置页 ID 为 `input` / `nav` / `symbols` / `keypad` / `system`）；
+    - `pages`（同时支持 **对象增量补丁形态** 与 **完整页面数组形态**）：
+      - 隐藏内置页：`"keypad": null`；
+      - 单格增量补丁：`"system": { "cells": { "r0c9": { "label": "左窗", "action": ... }, "3,8": null } }`（支持 `"r<row>c<col>"` 或 `"<row>,<col>"` 坐标，其余 49 格自动继承）；
+      - 新增/替换整页：用二维行矩阵 `grid: [[Cell | null]]`（或扁平 `cells` + `rows` + `cols`），10 列布局可设 `"includeModifierRow": true` 自动追加共享左右修饰键栏；自定义行列数自动适配悬浮面板尺寸；
+      - 单元格字段：`label` / `shiftedLabel` / `chineseLabel` / `chineseShiftedLabel` + `action`（含可选 `absorbsModifiers`）或 `control`（`empty` / `clearModifiers` / `cycleDockPosition` / `switchMonitor` / `dismiss` / `modifier:<mod>`）。
+  - 位置与初始光标：`initialDockPosition`（`"bottom" | "top" | "left" | "right"`）、`initialRow`、`initialCol`
   - 阈值：`directionHoldJumpMs`、`okRepeatDelayMs`、`okRepeatIntervalMs`、`physicalHoldMs`、`closeHoldDockMs`
   - 物理键与长按左修饰：`closeKey`、`confirmKey`、`backspaceKey`、`spaceKey`、`returnKey`、`prevPageKey`、`nextPageKey`、`backHoldModifier`、`homeHoldModifier`、`prevPageHoldModifier`、`nextPageHoldModifier`
-  - *预留槽位（后续开放）*：`pages`
+
+### 4.9 无头 CLI 校验与 Schema 输出（面向 AI Agent 与自动化）
+
+```sh
+# 校验默认路径（KEYMOTE_CONFIG 或 ~/.config/keymote/config.jsonc）或指定文件
+/Applications/Keymote.app/Contents/MacOS/Keymote --validate-config [path] [--json]
+
+# 直接向标准输出打印当前版本完整 keymote.schema.json
+/Applications/Keymote.app/Contents/MacOS/Keymote --print-schema
+```
+
+- 校验通过返回退出码 `0`，存在语法/语义错误或显式路径不存在时返回 `1`；`--json` 模式输出结构化 `valid` / `errors` / `warnings` / 层与工具统计。
 
 ---
 
@@ -480,15 +497,15 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
 
 ---
 
-## 8. 落地与验收状态（`v0.5.0` 已完成）
+## 8. 落地与验收状态（`v0.6.0` 全量完成）
 
-1. **阶段 1（`KeymoteCore` 配置内核 + 单测 · ✅ 已落地）**：
+1. **阶段 1（`KeymoteCore` 全量配置内核 + 单测 · ✅ 已落地）**：
    - `CodingKeyRepresentable`、`Keymap.cycleLayerIDs` / `allOrderedLayerIDs`、`KeymoteProfile`、`KeymoteEngine.reloadProfile`；
-   - `JSONCPreprocessor`（带行列映射的零依赖注释/尾逗号剥离）、`KeyChordDSL`、`ProfileCodec`、`ProfileValidator`、`ProfileJSONSchema`（导出 `keymote.schema.json`）；
-   - `KeymoteCoreTests` 新增 `ProfileConfigTests` 与对象序列化校验（共 51 项核心单测全绿）。
-2. **阶段 2（`KeymoteMac` 热重载与安全护栏 + `KeymoteApp` UI 闭环 · ✅ 已落地）**：
+   - `JSONCPreprocessor`（带行列映射的零依赖注释/尾逗号剥离）、`KeyChordDSL`、`ProfileCodec`（全量覆盖主层、`appRules`、`timing`、`motion`、`voice`、`tools.gridPointer.levels`、`tools.virtualKeyboard.pages`/`pageOrder` 与 100% 无损导出）、`ProfileValidator`（含网格分级与虚拟键盘逐格动作深校验）、`ProfileJSONSchema`；
+   - `KeymoteCoreTests` 共 53 项核心单测全绿。
+2. **阶段 2（`KeymoteMac` 热重载与安全护栏 + `KeymoteApp` UI & CLI 闭环 · ✅ 已落地）**：
    - `ConfigStore` + `ConfigFileWatcher`（父目录监听 + 200ms 防抖 + SHA256 去重 + 首次模板与 Schema 生成）；
    - `KeymoteRuntime` 原子重载闭环（关工具/防卡键/更新引擎与工具配置/保留 `UserDefaults` 麦源/Last-Known-Good 回滚/忽略自身菜单栏激活）；
    - `ActionExecutor` 外部命令默认关闭总开关拦截 + 非阻塞并发子进程回收；
-   - `StatusBarController` 与 `OverviewOverlayView` 3+ 层/按需层适配、配置状态与错误展示、「打开配置 / 重载 / 复制完整生效配置 / 复制前台 App ID」交互、HUD 统一横幅提示；
-   - `KeymoteMacTests` 新增 `ConfigStoreAndReloadTests`（共 16 项 macOS 单测全绿，合计 67 项），已升级至 `v0.5.0 (build 7)` 并通过 `./scripts/build-app.sh --install --launch` 验收。
+   - `StatusBarController`、`OverviewOverlayView`、`HUDWindowController`、`VirtualKeyboardController`（支持自定义行列数动态面板尺寸）与 `--validate-config [path] [--json]` / `--print-schema` CLI；
+   - `KeymoteMacTests` 共 16 项 macOS 单测全绿（合计 69 项），已升级至 `v0.6.0 (build 8)` 并通过 `./scripts/build-app.sh --install --launch` 验收。

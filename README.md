@@ -6,13 +6,13 @@
 
 把 **小米蓝牙遥控器 2 Pro (`RC003`)** 改造成面向 macOS 的单手无线输入设备（支持冬天揣口袋盲操）：围绕 **13 键 1KRO 独立层状态机**、**Clickey 风格全屏总览与内置网格指针工具**、**内置无焦点正交虚拟键盘**、**120 Hz 平滑光标与触控板级滚轮**、以及 **多麦源选择与 RC003 BLE ATVV 无线麦（MIT 虚拟声卡驱动）**。
 
-> 当前阶段：**v0.5 桌面控制、内置网格指针、内置虚拟键盘、多麦源 / 遥控器无线麦（ATVV + MIT `KeymoteMic.driver`）与外部声明式 JSONC 配置热重载均已落地（SwiftPM 三模块 + 67 项 Swift Testing 单测，可安装至 `/Applications/Keymote.app` 直接日常使用）**。
+> 当前阶段：**v0.6 桌面控制、内置网格指针、内置虚拟键盘、多麦源 / 遥控器无线麦（ATVV + MIT `KeymoteMic.driver`）与全量外部声明式 JSONC 配置热重载均已落地（SwiftPM 三模块 + 69 项 Swift Testing 单测，可安装至 `/Applications/Keymote.app` 直接日常使用）**。
 
 ## 已实现能力
 
-- **外部声明式配置与热重载（`~/.config/keymote/config.jsonc`）**：
-  - 零三方依赖 **JSONC**（支持注释与尾逗号）+ 自动导出伴生 **`keymote.schema.json`**（VS Code / Cursor / Zed 开箱补全与校验），支持 `KEYMOTE_CONFIG` 环境变量覆盖；
-  - 默认 `extends: "builtin:default"` 增量覆盖与声明式 `templates` 共享模板（也支持 `extends: "none"` 从零接管），支持自定义层、按需 App 自动层（`appRules`）、全局 `timing` / 光标与滚轮速度曲线、语音热键与时序及工具基础参数；
+- **全量外部声明式配置与热重载（`~/.config/keymote/config.jsonc`）**：
+  - 零三方依赖 **JSONC**（支持注释与尾逗号）+ 自动导出伴生 **`keymote.schema.json`**（VS Code / Cursor / Zed 与 AI Agent 开箱补全与校验），支持 `KEYMOTE_CONFIG` 环境变量覆盖及 `--validate-config [path] [--json]` / `--print-schema` 无头 CLI；
+  - 默认 `extends: "builtin:default"` 增量覆盖与声明式 `templates` 共享模板（也支持 `extends: "none"` 从零接管），100% 覆盖自定义层、按需 App 自动层（`appRules`）、全局 `timing` / 光标与滚轮速度曲线、语音热键与时序、**网格指针 `levels` 拓扑**及**虚拟键盘 `pages` / `pageOrder` 单格补丁与整页矩阵**（动态适配面板尺寸）；
   - 父目录级监听 + 200ms 防抖 + SHA256 去重（免疫编辑器原子保存换 inode），解析/语义报错自动保持上一有效版本（Last-Known-Good）并在菜单栏与 HUD 提示；热重载绝不覆盖 `UserDefaults` 运行态麦源选择；`runCommand` 外部命令默认受菜单栏总开关拦截保护并采用非阻塞并发执行；菜单栏超过 3 层自动切为紧凑下拉选择器并支持一键复制当前前台 App Bundle ID。
 
 - **零拆机原厂直连 + 原生键屏蔽**：基于 macOS `IOHIDDevice + IOHIDManager` 双路去重读取 13 颗原始按键，启动时通过 `hidutil` 仅对 `RC003` 屏蔽原生系统键，退出自动恢复。
@@ -35,7 +35,7 @@
 # 1. 首次运行：在登录钥匙串生成本地自签证书（"Keymote Local Dev"），避免重编掉权限
 ./scripts/setup-codesign.sh
 
-# 2. 运行 67 项单测、release 编译、签名并安装拉起 /Applications/Keymote.app
+# 2. 运行 69 项单测、release 编译、签名并安装拉起 /Applications/Keymote.app
 ./scripts/build-app.sh --install --launch
 
 # 3. （可选）编译并安装 MIT 虚拟麦驱动 KeymoteMic.driver，以启用 RC003 遥控器内置麦克风
@@ -76,7 +76,7 @@ open "dist/Keymote HID Probe.app"
 
 ## 下一步
 
-1. **Phase 2（推进中）**：方向键快捷工具盘与虚拟键盘自定义页扩展（无焦点 D-Pad 虚拟键盘、多麦源选择、`RC003` BLE ATVV 无线麦 / 电量显示、以及外部声明式 JSONC 配置热重载均已落地）。
+1. **Phase 2（推进中）**：可视化 GUI 配置窗口与方向键快捷工具盘（无焦点 D-Pad 虚拟键盘、多麦源选择、`RC003` BLE ATVV 无线麦 / 电量显示、以及全量外部声明式 JSONC 配置热重载与 CLI 校验均已落地）。
 2. **Phase 3（长期）**：跨平台多端演进（Windows / Linux 宿主适配、`primary` 逻辑主修饰键、`AppMatcher` 与 `DeviceProfile` 多设备扩展）。
 
 ## 许可证
@@ -93,13 +93,13 @@ open "dist/Keymote HID Probe.app"
 
 Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-handed wireless controller for macOS (designed for eyes-free pocket operation): built around a **13-key 1KRO independent-layer state machine**, **Clickey-style full-screen Overview & built-in Grid Pointer tool**, a **non-activating orthographic Virtual Keyboard**, **120 Hz smooth pointer & trackpad-phase scrolling**, and **multi-source voice input with optional RC003 BLE ATVV wireless mic (MIT HAL driver)**.
 
-> Current phase: **v0.5 desktop engine, built-in Grid Pointer, built-in Virtual Keyboard, multi-source voice / RC003 BLE ATVV wireless mic (clean-room MIT `KeymoteMic.driver`), and external declarative JSONC config hot-reload are live (3-target SwiftPM architecture + 67 Swift Testing unit tests, installable to `/Applications/Keymote.app` for daily use)**.
+> Current phase: **v0.6 desktop engine, built-in Grid Pointer, built-in Virtual Keyboard, multi-source voice / RC003 BLE ATVV wireless mic (clean-room MIT `KeymoteMic.driver`), and 100%-complete external declarative JSONC config hot-reload are live (3-target SwiftPM architecture + 69 Swift Testing unit tests, installable to `/Applications/Keymote.app` for daily use)**.
 
 ## What's Live
 
-- **External declarative JSONC config & hot-reload (`~/.config/keymote/config.jsonc`)**:
-  - Zero-dependency **JSONC** (comments + trailing commas) with auto-exported companion **`keymote.schema.json`** for editor autocomplete & validation (and `KEYMOTE_CONFIG` override);
-  - Defaults to `extends: "builtin:default"` incremental patching + shared `templates` (or `extends: "none"` for full takeover), covering custom layers, on-demand App-Aware layers (`appRules`), `timing`, pointer/scroll speed curves, voice hotkeys/timing, and tool parameters;
+- **Full external declarative JSONC config, hot-reload & CLI validation (`~/.config/keymote/config.jsonc`)**:
+  - Zero-dependency **JSONC** (comments + trailing commas) with auto-exported companion **`keymote.schema.json`** for editor & AI Agent autocomplete/validation (`KEYMOTE_CONFIG` override + `--validate-config [path] [--json]` & `--print-schema` headless CLI);
+  - Defaults to `extends: "builtin:default"` incremental patching + shared `templates` (or `extends: "none"` for full takeover), covering custom layers, on-demand App-Aware layers (`appRules`), `timing`, pointer/scroll speed curves, voice hotkeys/timing, **Grid Pointer `levels`**, and **Virtual Keyboard `pages` / `pageOrder`** (per-cell coordinate patches or full 2D grids with dynamic panel sizing);
   - Parent-directory watcher with 200ms debounce & SHA256 deduplication (atomic-save safe), Last-Known-Good rollback with field-path diagnostics, strict separation from runtime `UserDefaults` mic source preferences, fail-closed `runCommand` authorization toggle + non-blocking execution, 3+ layer menu dropdown, and one-click frontmost App Bundle ID copy.
 
 - **Zero-disassembly HID capture + native key shield**: Reads all 13 raw `RC003` keys via deduplicated `IOHIDDevice + IOHIDManager` callbacks while temporarily neutralizing macOS native actions via scoped `hidutil UserKeyMapping` (automatically restored on exit).
@@ -122,7 +122,7 @@ Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-hande
 # 1. One-time: create a local self-signed Code Signing cert ("Keymote Local Dev") to keep TCC permissions across rebuilds
 ./scripts/setup-codesign.sh
 
-# 2. Run 67 unit tests, build release, sign, install to /Applications/Keymote.app, and launch
+# 2. Run 69 unit tests, build release, sign, install to /Applications/Keymote.app, and launch
 ./scripts/build-app.sh --install --launch
 
 # 3. Optional: build & install the clean-room MIT virtual mic driver to use RC003's built-in mic
@@ -163,7 +163,7 @@ open "dist/Keymote HID Probe.app"
 
 ## Next Steps
 
-1. **Phase 2 (In Progress)**: Quick D-Pad tool palette and optional per-cell Virtual Keyboard layout customization (non-activating D-Pad virtual keyboard, multi-source mic routing, `RC003` BLE ATVV wireless mic / battery status, and external declarative JSONC config hot-reload are live).
+1. **Phase 2 (In Progress)**: Visual GUI configuration window and quick D-Pad tool palette (non-activating D-Pad virtual keyboard, multi-source mic routing, `RC003` BLE ATVV wireless mic / battery status, and 100%-complete external declarative JSONC config hot-reload + CLI validator are live).
 2. **Phase 3 (Long-Term)**: Multi-platform expansion (Windows / Linux host backends, logical `primary` modifier, `AppMatcher`, and `DeviceProfile` multi-device support).
 
 ## License
