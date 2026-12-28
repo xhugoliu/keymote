@@ -277,21 +277,19 @@ final class GridPointerController: ToolRouter, @unchecked Sendable {
     }
 }
 
-// MARK: - Clickey-Style Full-Screen Grid Pointer Overlay View
+// MARK: - Unified Monochrome Full-Screen Grid Pointer Overlay View
 
 private struct GridPointerOverlayView: View {
     @ObservedObject var viewModel: GridPointerViewModel
-
-    // Exact Clickey default mask opacity (120 / 255 ≈ 0.47)
-    private static let gridMaskOpacity: Double = 120.0 / 255.0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
-            // 1. Full-screen Clickey translucent dark mask + crisp 1px white grid & U/R/L/D labels
+            // 1. Full-screen translucent dark scrim + architectural quadtree grid & vector arrows
             Canvas { context, size in
                 context.fill(
                     Path(CGRect(origin: .zero, size: size)),
-                    with: .color(Color.black.opacity(Self.gridMaskOpacity))
+                    with: .color(KM.Overlay.scrimGrid)
                 )
 
                 guard let step = viewModel.displayStep else { return }
@@ -312,13 +310,12 @@ private struct GridPointerOverlayView: View {
 
                 // Subtle highlight inside the active region when zoomed past root
                 if step.levelIndex > 0 {
-                    context.fill(Path(regionRect), with: .color(Color.white.opacity(0.04)))
+                    context.fill(Path(regionRect), with: .color(KM.Overlay.gridZoomTint))
                 }
 
                 // Hierarchical grid lines (stronger major quadrant lines on multi-level combo preview)
                 if viewModel.showGrid {
                     if step.subGridDepth > 1 {
-                        // Draw fine -> mid -> major lines for instant visual hierarchy
                         var finePath = Path()
                         var midPath = Path()
                         var majorPath = Path()
@@ -354,12 +351,12 @@ private struct GridPointerOverlayView: View {
                             }
                         }
 
-                        let fineOpacity = step.subGridDepth >= 3 ? 0.24 : 0.42
-                        context.stroke(finePath, with: .color(Color.white.opacity(fineOpacity)), lineWidth: 0.75)
+                        let fineColor = step.subGridDepth >= 3 ? KM.Overlay.gridFine : KM.Overlay.gridMid
+                        context.stroke(finePath, with: .color(fineColor), lineWidth: KM.Stroke.hairline)
                         if step.subGridDepth >= 3 {
-                            context.stroke(midPath, with: .color(Color.white.opacity(0.46)), lineWidth: 0.9)
+                            context.stroke(midPath, with: .color(KM.Overlay.gridMid), lineWidth: KM.Stroke.regular)
                         }
-                        context.stroke(majorPath, with: .color(Color.white.opacity(0.92)), lineWidth: 1.2)
+                        context.stroke(majorPath, with: .color(KM.Overlay.gridMajor), lineWidth: KM.Stroke.regular)
                     } else {
                         var gridPath = Path()
                         gridPath.addRect(regionRect)
@@ -373,18 +370,18 @@ private struct GridPointerOverlayView: View {
                             gridPath.move(to: CGPoint(x: rx, y: y))
                             gridPath.addLine(to: CGPoint(x: rx + rw, y: y))
                         }
-                        context.stroke(gridPath, with: .color(Color.white.opacity(0.90)), lineWidth: 1.0)
+                        context.stroke(gridPath, with: .color(KM.Overlay.gridMajor), lineWidth: KM.Stroke.regular)
                     }
                 }
 
-                // Subtle diagonals on single-step layers so 8×8 / 4×4 combo grids stay crisp and uncluttered
+                // Subtle diagonals on single-step levels so 8×8 / 4×4 combo grids stay uncluttered
                 if viewModel.showDiagonals && step.subGridDepth == 1 {
                     var diagPath = Path()
                     diagPath.move(to: CGPoint(x: rx, y: ry))
                     diagPath.addLine(to: CGPoint(x: rx + rw, y: ry + rh))
                     diagPath.move(to: CGPoint(x: rx + rw, y: ry))
                     diagPath.addLine(to: CGPoint(x: rx, y: ry + rh))
-                    context.stroke(diagPath, with: .color(Color.white.opacity(0.28)), lineWidth: 0.8)
+                    context.stroke(diagPath, with: .color(KM.Overlay.gridDiagonal), lineWidth: KM.Stroke.hairline)
                 }
 
                 // Drag preview dashed line from start point to current region center
@@ -395,24 +392,24 @@ private struct GridPointerOverlayView: View {
                     dragLine.addLine(to: centerPt)
                     context.stroke(
                         dragLine,
-                        with: .color(Color.white.opacity(0.75)),
-                        style: StrokeStyle(lineWidth: 1.6, dash: [8, 6])
+                        with: .color(KM.Overlay.inkPrimary.opacity(0.80)),
+                        style: StrokeStyle(lineWidth: KM.Stroke.emphasis, dash: [8, 6])
                     )
 
-                    let startCircle = Path(ellipseIn: CGRect(x: startPt.x - 6, y: startPt.y - 6, width: 12, height: 12))
-                    context.fill(startCircle, with: .color(Color.white.opacity(0.95)))
-                    context.stroke(startCircle, with: .color(Color.black.opacity(0.65)), lineWidth: 2)
+                    let startCircle = Path(ellipseIn: CGRect(x: startPt.x - 5.5, y: startPt.y - 5.5, width: 11, height: 11))
+                    context.fill(startCircle, with: .color(KM.Overlay.inkPrimary))
+                    context.stroke(startCircle, with: .color(KM.Overlay.glyphHalo), lineWidth: KM.Stroke.emphasis)
 
                     let endRing = Path(ellipseIn: CGRect(x: centerPt.x - 5, y: centerPt.y - 5, width: 10, height: 10))
-                    context.stroke(endRing, with: .color(Color.white.opacity(0.92)), lineWidth: 1.6)
+                    context.stroke(endRing, with: .color(KM.Overlay.inkPrimary), lineWidth: KM.Stroke.emphasis)
                 } else {
-                    // Subtle center crosshair dot showing exact `OK` click target
+                    // Crisp center crosshair dot showing exact `OK` click target
                     let dot = Path(ellipseIn: CGRect(x: centerPt.x - 3, y: centerPt.y - 3, width: 6, height: 6))
-                    context.fill(dot, with: .color(Color.white.opacity(0.92)))
-                    context.stroke(dot, with: .color(Color.black.opacity(0.60)), lineWidth: 1.2)
+                    context.fill(dot, with: .color(KM.Overlay.inkPrimary))
+                    context.stroke(dot, with: .color(KM.Overlay.glyphHalo), lineWidth: KM.Stroke.regular)
                 }
 
-                // Render crisp vector arrows for directional labels (↑ → ← ↓), fallback to text otherwise
+                // Render crisp vector arrows for directional labels (↑ → ← ↓), fallback to monospace text
                 let charLen = max(1, step.labels.first?.count ?? 1)
                 let widthBound = cellW / max(1.6, CGFloat(charLen) * 1.12)
                 let heightRatio: CGFloat = switch charLen {
@@ -422,7 +419,7 @@ private struct GridPointerOverlayView: View {
                 }
                 let heightBound = cellH * heightRatio
                 let glyphSize = min(32, max(8.5, min(widthBound, heightBound)))
-                let font = Font.system(size: glyphSize, weight: .semibold, design: charLen > 1 ? .monospaced : .rounded)
+                let font = Font.system(size: glyphSize, weight: .semibold, design: .monospaced)
 
                 for (index, label) in step.labels.enumerated() {
                     let row = index / cols
@@ -440,40 +437,47 @@ private struct GridPointerOverlayView: View {
                         )
                     } else {
                         var shadowedCtx = context
-                        shadowedCtx.addFilter(.shadow(color: .black.opacity(0.65), radius: 3, x: 0, y: 1))
+                        shadowedCtx.addFilter(.shadow(color: KM.Overlay.glyphHalo, radius: 2, x: 0, y: 1))
                         let text = Text(label.uppercased())
                             .font(font)
-                            .foregroundColor(.white)
+                            .foregroundColor(KM.Overlay.inkPrimary)
                         shadowedCtx.draw(text, at: CGPoint(x: cx, y: cy), anchor: .center)
                     }
                 }
             }
             .ignoresSafeArea()
 
-            // 2. Clickey-style floating center action hint pill
+            // 2. Clean monochrome floating center action hint toast
             if let hint = viewModel.actionHintText {
                 Text(hint)
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
-                    .foregroundStyle(Color.white.opacity(0.94))
-                    .padding(.horizontal, 22)
-                    .padding(.vertical, 12)
+                    .font(KM.TypeScale.display(.semibold))
+                    .foregroundStyle(KM.Overlay.inkPrimary)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 10)
                     .background(
-                        Capsule(style: .continuous)
-                            .fill(Color.black.opacity(0.42))
-                            .overlay(Capsule().strokeBorder(OverlayTheme.hairline, lineWidth: 1))
+                        RoundedRectangle(cornerRadius: KM.Radius.lg, style: .continuous)
+                            .fill(KM.Overlay.surfaceBase)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: KM.Radius.lg, style: .continuous)
+                                    .strokeBorder(KM.Overlay.lineStrong, lineWidth: KM.Stroke.regular)
+                            )
                     )
-                    .shadow(color: .black.opacity(0.35), radius: 10, y: 3)
-                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                    .shadow(
+                        color: KM.Shadow.panelColor,
+                        radius: KM.Shadow.panelRadius,
+                        y: KM.Shadow.panelY
+                    )
+                    .transition(.opacity.combined(with: .scale(scale: 0.97)))
             }
 
-            // 3. Compact bottom legend bar aligned with OverlayTheme
+            // 3. Compact bottom legend bar aligned with Overview footer chrome
             VStack {
                 Spacer()
                 bottomLegend
                     .padding(.bottom, 22)
             }
         }
-        .animation(.easeOut(duration: 0.12), value: viewModel.actionHintText)
+        .animation(KM.Motion.easeOut(KM.Motion.snappy, reduceMotion: reduceMotion), value: viewModel.actionHintText)
     }
 
     private var bottomLegend: some View {
@@ -481,33 +485,55 @@ private struct GridPointerOverlayView: View {
         let totalSteps = viewModel.displayStep?.totalLevels ?? 6
         let actionText = viewModel.clickAction.displayLabel(dragStartPicked: viewModel.dragStartPoint != nil)
 
-        return HStack(spacing: 12) {
+        return HStack(spacing: KM.Space.sm) {
+            // CrAnE inverted action badge (replaces hardcoded `.green`)
             Text(actionText)
-                .font(.system(size: 12, weight: .bold, design: .rounded))
-                .foregroundStyle(.green)
+                .font(KM.TypeScale.label(.semibold))
+                .foregroundStyle(KM.Overlay.emphasisInk)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(
+                    RoundedRectangle(cornerRadius: KM.Radius.xs, style: .continuous)
+                        .fill(KM.Overlay.emphasisFill)
+                )
 
-            Text("·")
-                .foregroundStyle(OverlayTheme.textMuted)
+            Text("\(stepNum)/\(totalSteps)")
+                .font(KM.TypeScale.caption(.medium, mono: true))
+                .foregroundStyle(KM.Overlay.inkPrimary)
 
-            Text("第 \(stepNum)/\(totalSteps) 级")
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
-                .foregroundStyle(OverlayTheme.textPrimary)
+            Rectangle()
+                .fill(KM.Overlay.lineSubtle)
+                .frame(width: KM.Stroke.regular, height: 12)
 
-            Text("·")
-                .foregroundStyle(OverlayTheme.textMuted)
-
-            Text("↑↓←→ 裁剪  ·  OK 短按点击 / 长按退出  ·  返回 撤销  ·  主页/音± 切动作\(viewModel.monitorCount > 1 ? "  ·  菜单 切屏" : "")")
-                .font(.system(size: 11, weight: .medium, design: .rounded))
-                .foregroundStyle(OverlayTheme.textSecondary)
+            HStack(spacing: KM.Space.xs) {
+                RC003LegendSegment([.up, .down, .left, .right], label: "裁剪", iconSize: 11)
+                RC003LegendDot()
+                RC003LegendSegment([.ok], label: "点击/长按退", iconSize: 11)
+                RC003LegendDot()
+                RC003LegendSegment([.back], label: "撤销", iconSize: 11)
+                RC003LegendDot()
+                RC003LegendSegment(alternatives: [[.home], [.volUp, .volDown]], label: "动作", iconSize: 11)
+                if viewModel.monitorCount > 1 {
+                    RC003LegendDot()
+                    RC003LegendSegment([.menu], label: "切屏", iconSize: 11)
+                }
+            }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, KM.Space.md)
         .padding(.vertical, 7)
         .background(
-            Capsule(style: .continuous)
-                .fill(Color.black.opacity(0.56))
-                .overlay(Capsule().strokeBorder(OverlayTheme.hairline, lineWidth: 1))
+            RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
+                .fill(KM.Overlay.surfaceBase)
+                .overlay(
+                    RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
+                        .strokeBorder(KM.Overlay.lineDefault, lineWidth: KM.Stroke.regular)
+                )
         )
-        .shadow(color: .black.opacity(0.38), radius: 8, y: 2)
+        .shadow(
+            color: KM.Shadow.panelColor,
+            radius: KM.Shadow.panelRadius,
+            y: KM.Shadow.panelY
+        )
     }
 
     // MARK: - Crisp Vector Arrow Renderer
@@ -556,10 +582,10 @@ private struct GridPointerOverlayView: View {
             shadowPath = shadowPath.applying(CGAffineTransform(translationX: 0, y: 1))
             context.stroke(
                 shadowPath,
-                with: .color(Color.black.opacity(0.55)),
+                with: .color(KM.Overlay.glyphHalo),
                 style: StrokeStyle(lineWidth: lineWidth + 1.8, lineCap: .round, lineJoin: .round)
             )
-            context.stroke(path, with: .color(Color.white.opacity(alpha)), style: strokeStyle)
+            context.stroke(path, with: .color(KM.Overlay.inkPrimary.opacity(alpha)), style: strokeStyle)
         }
     }
 

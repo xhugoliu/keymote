@@ -48,6 +48,9 @@ rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 cp "$BIN_PATH" "$APP_DIR/Contents/MacOS/Keymote"
 chmod +x "$APP_DIR/Contents/MacOS/Keymote"
+if [[ -d "$REPO_ROOT/Sources/KeymoteApp/Resources/Icons" ]]; then
+    cp -R "$REPO_ROOT/Sources/KeymoteApp/Resources/Icons" "$APP_DIR/Contents/Resources/Icons"
+fi
 
 python3 - "$APP_DIR/Contents/Info.plist" <<'PY'
 import plistlib, sys

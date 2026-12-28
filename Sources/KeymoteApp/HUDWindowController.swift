@@ -110,7 +110,7 @@ final class HUDWindowController {
         }
 
         if let visibleFrame = screen?.visibleFrame {
-            let size = NSSize(width: 280, height: 46)
+            let size = NSSize(width: 320, height: 44)
             let x = visibleFrame.midX - size.width / 2
             let y = visibleFrame.minY + 26
             pillPanel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
@@ -131,48 +131,65 @@ private struct LayerPillRootView: View {
 
     var body: some View {
         let hud = viewModel.snapshot.hud
-        let accent = Color(hex: hud.activeLayerAccentHex) ?? .green
+        let showSourceBadge = hud.source.badgeText != hud.activeLayerName
 
-        HStack(spacing: 8) {
+        HStack(spacing: KM.Space.sm) {
             Circle()
-                .fill(accent)
-                .frame(width: 8, height: 8)
+                .fill(KM.Overlay.inkPrimary)
+                .frame(width: 5, height: 5)
 
             Text(hud.activeLayerName)
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
+                .font(KM.TypeScale.body(.semibold))
+                .foregroundStyle(KM.Overlay.inkPrimary)
                 .lineLimit(1)
                 .fixedSize()
 
-            Text(hud.source.badgeText)
-                .font(.system(size: 10, weight: .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(0.76))
-                .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(Color.white.opacity(0.14)))
+            if showSourceBadge {
+                Text(hud.source.badgeText)
+                    .font(KM.TypeScale.caption(.medium, mono: true))
+                    .foregroundStyle(KM.Overlay.inkSecondary)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(
+                        RoundedRectangle(cornerRadius: KM.Radius.xs, style: .continuous)
+                            .fill(KM.Overlay.surfaceWell)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: KM.Radius.xs, style: .continuous)
+                                    .strokeBorder(KM.Overlay.lineSubtle, lineWidth: KM.Stroke.hairline)
+                            )
+                    )
+            }
 
             if let activity = hud.activeContinuousLabel {
+                Rectangle()
+                    .fill(KM.Overlay.lineSubtle)
+                    .frame(width: KM.Stroke.regular, height: 12)
+
                 Text(activity)
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundStyle(accent)
+                    .font(KM.TypeScale.label(.medium, mono: true))
+                    .foregroundStyle(KM.Overlay.inkPrimary)
                     .lineLimit(1)
                     .fixedSize()
             }
         }
         .fixedSize()
-        .padding(.horizontal, 12)
+        .padding(.horizontal, KM.Space.md)
         .padding(.vertical, 7)
         .background(
-            Capsule(style: .continuous)
-                .fill(Color.black.opacity(0.76))
+            RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
+                .fill(KM.Overlay.surfaceBase)
                 .overlay(
-                    Capsule(style: .continuous)
-                        .strokeBorder(accent.opacity(0.55), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
+                        .strokeBorder(KM.Overlay.lineDefault, lineWidth: KM.Stroke.regular)
                 )
         )
-        .shadow(color: .black.opacity(0.32), radius: 8, y: 3)
+        .shadow(
+            color: KM.Shadow.panelColor,
+            radius: KM.Shadow.panelRadius,
+            y: KM.Shadow.panelY
+        )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

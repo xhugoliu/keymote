@@ -11,11 +11,11 @@ final class VirtualKeyboardViewModel: ObservableObject {
     @Published var hintText: String?
     @Published var inputSourceLabel: String = "ABC"
     @Published var isChineseInputMode: Bool = false
-    let modifierHoldBadges: [ModifierKey: String]
+    let modifierHoldKeys: [ModifierKey: KeyID]
 
-    init(initialSnapshot: VirtualKeyboardSnapshot, modifierHoldBadges: [ModifierKey: String] = [:]) {
+    init(initialSnapshot: VirtualKeyboardSnapshot, modifierHoldKeys: [ModifierKey: KeyID] = [:]) {
         self.snapshot = initialSnapshot
-        self.modifierHoldBadges = modifierHoldBadges
+        self.modifierHoldKeys = modifierHoldKeys
     }
 }
 
@@ -33,36 +33,26 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
     @MainActor private var hintWorkItem: DispatchWorkItem?
     @MainActor private var inputSourceObserver: NSObjectProtocol?
 
-    // Fixed panel dimensions for uniform 10×5 orthographic grid (4 content rows + 1 modifier row)
-    private static let panelSize = NSSize(width: 604, height: 336)
+    // Exact equal-margin panel geometry:
+    // H = 8*2 (shadow) + 12*2 (uniform pad) + 16 (header) + 11 (gap) + 171 (4 rows) + 13 (6+1+6 h-divider) + 39 (Row 4) = 290
+    // W = 8*2 (shadow) + 12*2 (uniform pad) + 555 (10 keys) + 13 (6+1+6 v-divider) + 60 (rail) = 668
+    private static let panelSize = NSSize(width: 668, height: 290)
 
     @MainActor
     init(runtime: KeymoteRuntime, config: VirtualKeyboardConfig = .rc003Default()) {
         self.runtime = runtime
         self.config = config
         let previewEngine = VirtualKeyboardEngine(config: config)
-        let holdBadges: [ModifierKey: String] = [
-            config.backHoldModifier: Self.shortPhysicalKeyTag(config.backspaceKey),
-            config.homeHoldModifier: Self.shortPhysicalKeyTag(config.spaceKey),
-            config.prevPageHoldModifier: Self.shortPhysicalKeyTag(config.prevPageKey),
-            config.nextPageHoldModifier: Self.shortPhysicalKeyTag(config.nextPageKey),
+        let holdKeys: [ModifierKey: KeyID] = [
+            config.backHoldModifier: config.backspaceKey,
+            config.homeHoldModifier: config.spaceKey,
+            config.prevPageHoldModifier: config.prevPageKey,
+            config.nextPageHoldModifier: config.nextPageKey,
         ]
         self.viewModel = VirtualKeyboardViewModel(
             initialSnapshot: previewEngine.snapshot,
-            modifierHoldBadges: holdBadges
+            modifierHoldKeys: holdKeys
         )
-    }
-
-    private static func shortPhysicalKeyTag(_ key: KeyID) -> String {
-        switch key {
-        case .back: return "返"
-        case .home: return "主"
-        case .menu: return "菜"
-        case .volUp: return "音+"
-        case .volDown: return "音-"
-        case .tv: return "TV"
-        default: return RC003HardwareSpec.descriptorByKey[key]?.shortLabel ?? key.rawValue
-        }
     }
 
     // MARK: - ToolRouter (called from runtime engine queue)
@@ -172,7 +162,9 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
                 cancelTimer(kind: kind)
 
             case .flashHint(let text):
-                flashHint(text, duration: 0.95)
+                if Self.shouldDisplayHint(text, pageNames: eng.snapshot.pageNames) {
+                    flashHint(text, duration: 0.95)
+                }
 
             case .dismissed:
                 didDismiss = true
@@ -289,6 +281,17 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
         DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
     }
 
+    /// Suppresses high-frequency engine hints whose visual state already updates in-place
+    /// (right vertical page rail, Row 4 modifier tiles, or panel dock jump).
+    private static func shouldDisplayHint(_ text: String, pageNames: [String]) -> Bool {
+        if pageNames.contains(text) { return false }
+        if text == "已清空修饰键" || text.hasSuffix(" · 单") || text.hasSuffix(" · 锁") || text.hasSuffix(" · 释放") {
+            return false
+        }
+        if text.hasPrefix("已移至") { return false }
+        return true
+    }
+
     @MainActor
     private func startObservingInputSource() {
         stopObservingInputSource()
@@ -314,169 +317,148 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
     }
 }
 
-// MARK: - Compact Non-Activating Orthographic Virtual Keyboard View
+// MARK: - Compact Non-Activating Orthographic Virtual Keyboard View (Plan A: Right Vertical Page Rail)
 
 private struct VirtualKeyboardOverlayView: View {
     @ObservedObject var viewModel: VirtualKeyboardViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let accent = Color(red: 0.204, green: 0.780, blue: 0.349) // #34C759
-    private static let stickyColor = Color(red: 1.0, green: 0.624, blue: 0.039) // Amber
-    private static let lockedColor = Color(red: 0.039, green: 0.518, blue: 1.0) // Vivid Blue
+    private static let keyHeight: CGFloat = 39
+    private static let gridSpacing: CGFloat = 5
+    private static let contentGridHeight: CGFloat = keyHeight * 4 + gridSpacing * 3 // 171 pt
+    private static let railWidth: CGFloat = 60
 
     var body: some View {
         let snap = viewModel.snapshot
 
-        VStack(spacing: 9) {
-            headerBar(snap: snap)
-            keyGrid(snap: snap)
-            footerLegend
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 12)
-        .padding(.bottom, 11)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color(white: 0.06).opacity(0.92))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(OverlayTheme.hairline, lineWidth: 1)
-                )
-        )
-        .shadow(color: .black.opacity(0.55), radius: 20, y: 8)
-        .padding(8)
-        .animation(.easeOut(duration: 0.08), value: snap.cursorCellIndex)
-        .animation(.easeOut(duration: 0.10), value: snap.pageIndex)
-        .animation(.easeOut(duration: 0.10), value: viewModel.hintText)
-        .animation(.easeOut(duration: 0.10), value: viewModel.isChineseInputMode)
-    }
+        VStack(spacing: 0) {
+            // 1. Top bar slot (16 pt): icon legend / swaps in-place to transient hint — zero keycap overlap
+            headerSlot
 
-    // MARK: - Header Bar (Page Tabs + Active Modifier Pills + Input Source)
+            Spacer(minLength: 0)
 
-    private func headerBar(snap: VirtualKeyboardSnapshot) -> some View {
-        HStack(spacing: 10) {
-            // Left: Virtual Keyboard Page Tabs
-            HStack(spacing: 3) {
-                ForEach(Array(snap.pageNames.enumerated()), id: \.offset) { idx, name in
-                    let isSelected = idx == snap.pageIndex
-                    Text(name)
-                        .font(.system(size: 11, weight: isSelected ? .bold : .medium, design: .rounded))
-                        .foregroundStyle(isSelected ? Color.white : OverlayTheme.textSecondary)
-                        .padding(.horizontal, 7.5)
-                        .padding(.vertical, 4)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(isSelected ? Self.accent.opacity(0.28) : Color.clear)
-                                .overlay(
-                                    Capsule(style: .continuous)
-                                        .strokeBorder(isSelected ? Self.accent.opacity(0.80) : Color.clear, lineWidth: 1)
-                                )
-                        )
-                }
-            }
-            .padding(3)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(Color.white.opacity(0.06))
-                    .overlay(Capsule().strokeBorder(OverlayTheme.hairlineMuted, lineWidth: 0.8))
-            )
-
-            Spacer(minLength: 4)
-
-            // Center: Live Hint Toast OR Stacked Active Modifier Strip
-            if let hint = viewModel.hintText {
-                Text(hint)
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Self.accent)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(Self.accent.opacity(0.16))
-                            .overlay(Capsule().strokeBorder(Self.accent.opacity(0.45), lineWidth: 0.8))
-                    )
-            } else if !snap.activeModifiers.isEmpty {
-                HStack(spacing: 4) {
-                    ForEach(snap.activeModifiers) { badge in
-                        let color = badge.state == .locked ? Self.lockedColor : Self.stickyColor
-                        HStack(spacing: 3) {
-                            Text(badge.modifier.shortSymbol)
-                                .font(.system(size: 10, weight: .bold, design: .rounded))
-                            if let tag = badge.state.badgeLabel {
-                                Text(tag)
-                                    .font(.system(size: 9, weight: .bold, design: .rounded))
-                                    .padding(.horizontal, 3)
-                                    .padding(.vertical, 0.5)
-                                    .background(Capsule().fill(Color.black.opacity(0.28)))
-                            }
-                        }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(color.opacity(badge.state == .locked ? 0.55 : 0.34))
-                                .overlay(Capsule().strokeBorder(color.opacity(0.9), lineWidth: 0.9))
-                        )
+            // 2. Primary block (171 pt exact): 10×4 primary keys | 6-1-6 vertical hairline | 5 vertical page tabs
+            HStack(alignment: .top, spacing: KM.Space.xs) {
+                VStack(spacing: Self.gridSpacing) {
+                    ForEach(0..<max(0, snap.rows - 1), id: \.self) { row in
+                        keyRowView(snap: snap, row: row)
                     }
                 }
-            } else {
-                let pageTag: String = switch snap.pageName {
-                case "数字": "Keypad 独立键码"
-                case "符号": viewModel.isChineseInputMode ? "中文标点 · 成对置中" : "英文标点 · 成对置中"
-                case "系统": "左 F1–F20 · 右 原生系统"
-                default: viewModel.isChineseInputMode ? "中文输入 · 正交 10×5" : "英文输入 · 正交 10×5"
-                }
-                Text(pageTag)
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundStyle(OverlayTheme.textMuted)
+
+                Rectangle()
+                    .fill(KM.Overlay.lineSubtle)
+                    .frame(width: KM.Stroke.regular, height: Self.contentGridHeight)
+
+                verticalPageRail(snap: snap)
+                    .frame(width: Self.railWidth, height: Self.contentGridHeight)
             }
 
-            Spacer(minLength: 4)
-
-            // Right: Live macOS Input Source Badge
-            Text(viewModel.inputSourceLabel)
-                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                .foregroundStyle(viewModel.isChineseInputMode ? Color.white : OverlayTheme.textPrimary)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(viewModel.isChineseInputMode ? Color.teal.opacity(0.32) : Color.white.opacity(0.10))
-                        .overlay(
-                            Capsule().strokeBorder(
-                                viewModel.isChineseInputMode ? Color.teal.opacity(0.75) : OverlayTheme.hairline,
-                                lineWidth: 0.8
-                            )
-                        )
-                )
-        }
-        .frame(height: 28)
-    }
-
-    // MARK: - 10×5 Orthographic Key Grid
-
-    private func keyGrid(snap: VirtualKeyboardSnapshot) -> some View {
-        VStack(spacing: 5) {
-            ForEach(0..<max(0, snap.rows - 1), id: \.self) { row in
-                keyRowView(snap: snap, row: row)
-            }
-
+            // 3. Continuous full-width 6-1-6 horizontal hairline (matching vertical divider gap 1:1)
             if snap.rows > 1 {
                 Rectangle()
-                    .fill(Color.white.opacity(0.11))
-                    .frame(height: 1)
-                    .padding(.vertical, 1)
+                    .fill(KM.Overlay.lineSubtle)
+                    .frame(height: KM.Stroke.regular)
+                    .padding(.vertical, KM.Space.xs)
 
-                keyRowView(snap: snap, row: snap.rows - 1)
+                // 4. Bottom key strip (39 pt exact): 10 modifier keys | 6-1-6 vertical hairline | live IME tile
+                HStack(alignment: .center, spacing: KM.Space.xs) {
+                    keyRowView(snap: snap, row: snap.rows - 1)
+
+                    Rectangle()
+                        .fill(KM.Overlay.lineSubtle)
+                        .frame(width: KM.Stroke.regular, height: Self.keyHeight)
+
+                    inputSourceTile
+                        .frame(width: Self.railWidth, height: Self.keyHeight)
+                }
             } else if snap.rows == 1 {
                 keyRowView(snap: snap, row: 0)
             }
         }
+        .padding(KM.Space.md)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(
+            RoundedRectangle(cornerRadius: KM.Radius.lg, style: .continuous)
+                .fill(KM.Overlay.surfaceBase)
+                .overlay(
+                    RoundedRectangle(cornerRadius: KM.Radius.lg, style: .continuous)
+                        .strokeBorder(KM.Overlay.lineDefault, lineWidth: KM.Stroke.regular)
+                )
+        )
+        .shadow(
+            color: KM.Shadow.panelColor,
+            radius: KM.Shadow.panelRadius,
+            y: KM.Shadow.panelY
+        )
+        .padding(KM.Space.sm)
+        .animation(KM.Motion.easeOut(KM.Motion.instant, reduceMotion: reduceMotion), value: snap.cursorCellIndex)
+        .animation(KM.Motion.easeOut(KM.Motion.snappy, reduceMotion: reduceMotion), value: snap.pageIndex)
+        .animation(KM.Motion.easeOut(KM.Motion.snappy, reduceMotion: reduceMotion), value: viewModel.hintText)
+        .animation(KM.Motion.easeOut(KM.Motion.snappy, reduceMotion: reduceMotion), value: viewModel.isChineseInputMode)
     }
 
+    // MARK: - Right Vertical Page Rail (1:1 Spatial Mapping to Physical Right-Side Vol+ / Vol- Rocker)
+
+    private func verticalPageRail(snap: VirtualKeyboardSnapshot) -> some View {
+        VStack(spacing: 3) {
+            ForEach(Array(snap.pageNames.enumerated()), id: \.offset) { idx, name in
+                let isSelected = idx == snap.pageIndex
+                Text(name)
+                    .font(KM.TypeScale.label(isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? KM.Overlay.emphasisInk : KM.Overlay.inkSecondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(
+                        RoundedRectangle(cornerRadius: KM.Radius.xs, style: .continuous)
+                            .fill(isSelected ? KM.Overlay.emphasisFill : Color.clear)
+                    )
+            }
+        }
+        .padding(3)
+        .background(
+            RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                .fill(KM.Overlay.surfaceWell)
+                .overlay(
+                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                        .strokeBorder(KM.Overlay.lineSubtle, lineWidth: KM.Stroke.hairline)
+                )
+        )
+    }
+
+    // MARK: - Bottom-Right Live macOS Input Source Tile (Flush with Row 4 Modifiers)
+
+    private var inputSourceTile: some View {
+        let isChinese = viewModel.isChineseInputMode
+        return ZStack {
+            RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                .fill(isChinese ? KM.Overlay.emphasisFill : KM.Overlay.surfaceWell)
+                .overlay(
+                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                        .strokeBorder(
+                            isChinese ? KM.Overlay.emphasisFill : KM.Overlay.lineDefault,
+                            lineWidth: KM.Stroke.hairline
+                        )
+                )
+
+            // Top-left Menu-hold SVG cue echoing `< / ⌂ / + / −` on Row 4 left modifiers
+            RC003KeyIcon(key: .menu, size: 9.5)
+                .foregroundStyle(isChinese ? KM.Overlay.emphasisInk.opacity(0.45) : KM.Overlay.inkMuted)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(.top, 2.5)
+                .padding(.leading, 3.5)
+
+            Text(viewModel.inputSourceLabel)
+                .font(KM.TypeScale.label(.semibold, mono: !isChinese))
+                .foregroundStyle(isChinese ? KM.Overlay.emphasisInk : KM.Overlay.inkPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.80)
+                .padding(.horizontal, 4)
+        }
+    }
+
+    // MARK: - 10-Column Orthographic Key Row
+
     private func keyRowView(snap: VirtualKeyboardSnapshot, row: Int) -> some View {
-        HStack(spacing: 5) {
+        HStack(spacing: Self.gridSpacing) {
             ForEach(0..<snap.cols, id: \.self) { col in
                 let idx = row * snap.cols + col
                 if idx < snap.cells.count {
@@ -484,7 +466,7 @@ private struct VirtualKeyboardOverlayView: View {
                     if cell.isEmpty {
                         Color.clear
                             .frame(maxWidth: .infinity)
-                            .frame(height: 39)
+                            .frame(height: Self.keyHeight)
                     } else {
                         keyTile(
                             cell: cell,
@@ -560,128 +542,128 @@ private struct VirtualKeyboardOverlayView: View {
             return false
         }()
 
+        let isInverted = (isFocused || isPressed) && latchState == .off
+        let latchSignal: Color? = switch latchState {
+        case .sticky: KM.Overlay.signalSticky
+        case .locked: KM.Overlay.signalLocked
+        case .off: nil
+        }
+
         let fillColor: Color = {
+            if let signal = latchSignal {
+                if isPressed { return signal.opacity(0.42) }
+                return signal.opacity(isFocused ? 0.34 : 0.18)
+            }
             if isPressed {
-                return Self.accent.opacity(0.55)
+                return KM.Overlay.emphasisPressed
             }
-            switch latchState {
-            case .locked:
-                return Self.lockedColor.opacity(isFocused ? 0.56 : 0.42)
-            case .sticky:
-                return Self.stickyColor.opacity(isFocused ? 0.44 : 0.28)
-            case .off:
-                if isFocused {
-                    return Self.accent.opacity(0.28)
-                }
-                if isModifierKey {
-                    return Color.white.opacity(0.06)
-                }
-                if isSystemRightZone {
-                    return Color(red: 0.22, green: 0.54, blue: 0.96).opacity(0.14)
-                }
-                if isPairMacro {
-                    return Color.teal.opacity(0.20)
-                }
-                if isEditShortcut {
-                    return Color.white.opacity(0.14)
-                }
-                if isNumpadDigit {
-                    return Color.white.opacity(0.16)
-                }
-                if isControlKey {
-                    return Color.white.opacity(0.08)
-                }
-                return Color.white.opacity(0.10)
+            if isFocused {
+                return KM.Overlay.emphasisFill
             }
+            if isSystemRightZone || isPairMacro {
+                return KM.Overlay.surfaceZoneAlt
+            }
+            if isNumpadDigit || isEditShortcut {
+                return KM.Overlay.surfaceWellActive
+            }
+            if isModifierKey || isControlKey {
+                return KM.Overlay.surfaceWell
+            }
+            return KM.Overlay.surfaceTile
         }()
 
         let borderColor: Color = {
             if isFocused {
-                return Color.white.opacity(0.96)
+                return KM.Overlay.lineFocus
             }
-            switch latchState {
-            case .locked:
-                return Self.lockedColor.opacity(0.90)
-            case .sticky:
-                return Self.stickyColor.opacity(0.88)
-            case .off:
-                if isSystemRightZone {
-                    return Color(red: 0.30, green: 0.62, blue: 1.0).opacity(0.28)
-                }
-                if isPairMacro {
-                    return Color.teal.opacity(0.45)
-                }
-                return Color.white.opacity(isModifierKey ? 0.12 : 0.15)
+            if let signal = latchSignal {
+                return signal.opacity(0.82)
             }
+            if isPressed {
+                return KM.Overlay.emphasisPressed
+            }
+            if isSystemRightZone || isPairMacro {
+                return KM.Overlay.lineStrong.opacity(0.65)
+            }
+            return isModifierKey ? KM.Overlay.lineSubtle : KM.Overlay.lineDefault
         }()
 
-        let borderWidth: CGFloat = isFocused ? 2.0 : (latchState != .off ? 1.2 : 0.8)
+        let borderWidth: CGFloat = {
+            if isFocused && latchState != .off { return KM.Stroke.emphasis }
+            if isFocused || latchState != .off { return KM.Stroke.regular }
+            return KM.Stroke.hairline
+        }()
+
+        let primaryInk: Color = isInverted ? KM.Overlay.emphasisInk : KM.Overlay.inkPrimary
+        let secondaryInk: Color = isInverted ? KM.Overlay.emphasisInk.opacity(0.58) : KM.Overlay.inkSecondary
+        let mutedInk: Color = isInverted ? KM.Overlay.emphasisInk.opacity(0.50) : KM.Overlay.inkMuted
+
         let chineseMode = viewModel.isChineseInputMode
         let label = cell.displayLabel(shiftActive: shiftActive, chineseMode: chineseMode)
         let secondaryHint = cell.secondaryHintLabel(shiftActive: shiftActive, chineseMode: chineseMode)
-        let holdKeyTag: String? = {
+        let holdPhysicalKey: KeyID? = {
             if case .control(.modifier(let mod)) = cell.kind {
-                return viewModel.modifierHoldBadges[mod]
+                return viewModel.modifierHoldKeys[mod]
             }
             return nil
         }()
 
-        let fontSize: CGFloat = {
-            if label.count >= 4 { return 11 }
-            if label.count == 3 { return 12 }
-            if label.count == 2 { return 13 }
-            return 16
+        let keyWeight: Font.Weight = (isFocused || latchState != .off) ? .semibold : .medium
+        let useMono = !isModifierKey && label.allSatisfy { $0.isASCII }
+        let labelFont: Font = {
+            if label.count >= 4 { return KM.TypeScale.caption(keyWeight, mono: useMono) }
+            if label.count == 3 { return KM.TypeScale.label(keyWeight, mono: useMono) }
+            if label.count == 2 { return KM.TypeScale.body(keyWeight, mono: useMono) }
+            return KM.TypeScale.keyGlyph(keyWeight, mono: true)
         }()
 
         return ZStack {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
                 .fill(fillColor)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
                         .strokeBorder(borderColor, lineWidth: borderWidth)
                 )
-                .shadow(color: isFocused ? Self.accent.opacity(0.45) : .clear, radius: isFocused ? 6 : 0)
 
-            // Subtle physical-hold shortcut badge on Row 4 left modifiers (返 / 主 / 音+ / 音-)
-            if let holdKeyTag {
-                Text(holdKeyTag)
-                    .font(.system(size: 7.5, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Color.white.opacity(isFocused || latchState != .off ? 0.72 : 0.36))
+            // Physical-hold shortcut icon on Row 4 left modifiers (canonical RC003 SVG)
+            if let holdPhysicalKey {
+                RC003KeyIcon(key: holdPhysicalKey, size: 9.5)
+                    .foregroundStyle(latchState != .off ? KM.Overlay.inkPrimary.opacity(0.75) : mutedInk)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .padding(.top, 2.5)
-                    .padding(.leading, 4)
+                    .padding(.leading, 3.5)
             }
 
-            // Secondary shifted symbol preview in top-right for dual-symbol ANSI keys (e.g., `:` / `：` on `;`, `<` / `《` on `,`)
+            // Secondary shifted symbol preview in top-right for dual-symbol ANSI keys
             if let shifted = secondaryHint {
                 Text(shifted)
-                    .font(.system(size: 8.5, weight: .medium, design: .monospaced))
-                    .foregroundStyle(Color.white.opacity(0.42))
+                    .font(KM.TypeScale.micro(.regular, mono: true))
+                    .foregroundStyle(secondaryInk)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(.top, 3)
-                    .padding(.trailing, 5)
+                    .padding(.top, 2.5)
+                    .padding(.trailing, 4.5)
             }
 
-            // Paired auto-center macro badge ("↔") in top-right corner
+            // Paired auto-center macro badge ("↔") in top-right corner (monochrome architectural cue)
             if isPairMacro {
                 Text("↔")
-                    .font(.system(size: 8.5, weight: .bold, design: .rounded))
-                    .foregroundStyle(Color.teal.opacity(0.92))
+                    .font(KM.TypeScale.micro(.semibold))
+                    .foregroundStyle(secondaryInk)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .padding(.top, 2.5)
                     .padding(.trailing, 4)
             }
 
-            // Modifier latch badge ("单" / "锁") in top-right corner
-            if let badge = latchState.badgeLabel {
+            // Restrained micro-signal latch badge ("单" / "锁") in top-right corner
+            if let badge = latchState.badgeLabel, let signal = latchSignal {
                 Text(badge)
-                    .font(.system(size: 8, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .font(KM.TypeScale.micro(.bold))
+                    .foregroundStyle(KM.Overlay.emphasisInk)
                     .padding(.horizontal, 3.5)
-                    .padding(.vertical, 1)
+                    .padding(.vertical, 0.5)
                     .background(
-                        Capsule(style: .continuous)
-                            .fill(latchState == .locked ? Self.lockedColor : Self.stickyColor)
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(signal)
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .padding(.top, 2.5)
@@ -689,24 +671,46 @@ private struct VirtualKeyboardOverlayView: View {
             }
 
             Text(label)
-                .font(.system(size: fontSize, weight: isFocused || latchState != .off ? .bold : .semibold, design: isModifierKey ? .rounded : .monospaced))
+                .font(labelFont)
                 .lineLimit(1)
-                .minimumScaleFactor(0.72)
-                .foregroundStyle(isFocused || latchState != .off ? Color.white : OverlayTheme.textPrimary)
+                .minimumScaleFactor(0.74)
+                .foregroundStyle(primaryInk)
                 .padding(.horizontal, 2)
         }
         .frame(maxWidth: .infinity)
         .frame(height: 39)
     }
 
-    // MARK: - Bottom Key Legend
+    // MARK: - Top Key Legend / In-Place Transient Hint Slot
 
-    private var footerLegend: some View {
-        Text("↑↓←→ 选键(长按跳) · OK 输入 · 返/主/音± 长按切左修饰 · 菜单 ↩/长按中英 · TV 退/长按移位")
-            .font(.system(size: 10, weight: .medium, design: .rounded))
-            .foregroundStyle(OverlayTheme.textSecondary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.80)
-            .frame(height: 16)
+    private var headerSlot: some View {
+        ZStack {
+            if let hint = viewModel.hintText {
+                Text(hint)
+                    .font(KM.TypeScale.label(.medium))
+                    .foregroundStyle(KM.Overlay.inkPrimary)
+                    .lineLimit(1)
+                    .transition(.opacity)
+            } else {
+                HStack(spacing: KM.Space.xs) {
+                    RC003LegendSegment([.up, .down, .left, .right], label: "选键", iconSize: 10.5)
+                    RC003LegendDot()
+                    RC003LegendSegment([.ok], label: "输入", iconSize: 10.5)
+                    RC003LegendDot()
+                    RC003LegendSegment([.back], label: "⌫", iconSize: 10.5)
+                    RC003LegendDot()
+                    RC003LegendSegment([.home], label: "空格", iconSize: 10.5)
+                    RC003LegendDot()
+                    RC003LegendSegment([.menu], label: "↩/长按中英", iconSize: 10.5)
+                    RC003LegendDot()
+                    RC003LegendSegment([.volUp, .volDown], label: "翻页", iconSize: 10.5)
+                    RC003LegendDot()
+                    RC003LegendSegment([.tv], label: "退/长按移位", iconSize: 10.5)
+                }
+                .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 16)
     }
 }

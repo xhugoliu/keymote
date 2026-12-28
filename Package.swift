@@ -24,7 +24,10 @@ let package = Package(
         .executableTarget(
             name: "KeymoteApp",
             dependencies: ["KeymoteCore", "KeymoteMac"],
-            path: "Sources/KeymoteApp"
+            path: "Sources/KeymoteApp",
+            resources: [
+                .copy("Resources/Icons"),
+            ]
         ),
         .testTarget(
             name: "KeymoteCoreTests",

@@ -194,6 +194,14 @@ enum KeymoteSelfTest {
             return 1
         }
 
+        // 6. Verify all 13 canonical RC003 SVG icon assets load cleanly from bundle
+        let missing = RC003IconLibrary.missingIcons()
+        guard missing.isEmpty else {
+            let names = missing.map(\.rawValue).joined(separator: ", ")
+            fputs("Self-test failed: missing RC003 SVG icon assets: \(names)\n", stderr)
+            return 1
+        }
+
         print("Keymote self-test passed.")
         return 0
     }
