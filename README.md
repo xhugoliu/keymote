@@ -12,7 +12,7 @@
 
 - **全量外部声明式配置与热重载（`~/.config/keymote/config.jsonc`）**：
   - 零三方依赖 **JSONC**（支持注释与尾逗号）+ 自动导出伴生 **`keymote.schema.json`**（VS Code / Cursor / Zed 与 AI Agent 开箱补全与校验），支持 `KEYMOTE_CONFIG` 环境变量覆盖及 `--validate-config [path] [--json]` / `--print-schema` 无头 CLI；
-  - 默认 `extends: "builtin:default"` 增量覆盖与声明式 `templates` 共享模板（也支持 `extends: "none"` 从零接管），100% 覆盖自定义层、按需 App 自动层（`appRules`）、状态胶囊停靠位置（`hud.pillPosition`：`top/bottom/left/right/center`，默认居中）、全局 `timing` / 光标与滚轮速度曲线、语音热键与时序、**网格指针 `levels` 拓扑**及**虚拟键盘 `pages` / `pageOrder` 单格补丁与整页矩阵**（动态适配面板尺寸）；
+  - 默认 `extends: "builtin:default"` 增量覆盖与声明式 `templates` 共享模板（也支持 `extends: "none"` 从零接管），100% 覆盖自定义层、按需 App 自动层（`appRules`）、状态胶囊停靠位置（`hud.pillPosition`：`top/bottom/left/right/center`，默认底部）、全局 `timing` / 光标与滚轮速度曲线、语音热键与时序、**网格指针 `levels` 拓扑**及**虚拟键盘 `pages` / `pageOrder` 单格补丁与整页矩阵**（动态适配面板尺寸）；
   - 父目录级监听 + 200ms 防抖 + SHA256 去重（免疫编辑器原子保存换 inode），解析/语义报错自动保持上一有效版本（Last-Known-Good）并在菜单栏与 HUD 提示；热重载绝不覆盖 `UserDefaults` 运行态麦源选择；`runCommand` 外部命令默认受菜单栏总开关拦截保护并采用非阻塞并发执行；菜单栏超过 3 层自动切为紧凑下拉选择器并支持一键复制当前前台 App Bundle ID。
 
 - **零拆机原厂直连 + 原生键屏蔽**：基于 macOS `IOHIDDevice + IOHIDManager` 双路去重读取 13 颗原始按键，启动时通过 `hidutil` 仅对 `RC003` 屏蔽原生系统键，退出自动恢复。
@@ -104,7 +104,7 @@ Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-hande
 
 - **Full external declarative JSONC config, hot-reload & CLI validation (`~/.config/keymote/config.jsonc`)**:
   - Zero-dependency **JSONC** (comments + trailing commas) with auto-exported companion **`keymote.schema.json`** for editor & AI Agent autocomplete/validation (`KEYMOTE_CONFIG` override + `--validate-config [path] [--json]` & `--print-schema` headless CLI);
-  - Defaults to `extends: "builtin:default"` incremental patching + shared `templates` (or `extends: "none"` for full takeover), covering custom layers, on-demand App-Aware layers (`appRules`), HUD status pill placement (`hud.pillPosition`: `top/bottom/left/right/center`, default `center`), `timing`, pointer/scroll speed curves, voice hotkeys/timing, **Grid Pointer `levels`**, and **Virtual Keyboard `pages` / `pageOrder`** (per-cell coordinate patches or full 2D grids with dynamic panel sizing);
+  - Defaults to `extends: "builtin:default"` incremental patching + shared `templates` (or `extends: "none"` for full takeover), covering custom layers, on-demand App-Aware layers (`appRules`), HUD status pill placement (`hud.pillPosition`: `top/bottom/left/right/center`, default `bottom`), `timing`, pointer/scroll speed curves, voice hotkeys/timing, **Grid Pointer `levels`**, and **Virtual Keyboard `pages` / `pageOrder`** (per-cell coordinate patches or full 2D grids with dynamic panel sizing);
   - Parent-directory watcher with 200ms debounce & SHA256 deduplication (atomic-save safe), Last-Known-Good rollback with field-path diagnostics, strict separation from runtime `UserDefaults` mic source preferences, fail-closed `runCommand` authorization toggle + non-blocking execution, 3+ layer menu dropdown, and one-click frontmost App Bundle ID copy.
 
 - **Zero-disassembly HID capture + native key shield**: Reads all 13 raw `RC003` keys via deduplicated `IOHIDDevice + IOHIDManager` callbacks while temporarily neutralizing macOS native actions via scoped `hidutil UserKeyMapping` (automatically restored on exit).

@@ -134,8 +134,8 @@ public enum ProfileJSONSchema {
                         "pillPosition": [
                             "type": "string",
                             "enum": ["top", "bottom", "left", "right", "center"],
-                            "default": "center",
-                            "description": "状态胶囊停靠位置：top（上）/ bottom（下）/ left（左）/ right（右）/ center（中，默认）",
+                            "default": "bottom",
+                            "description": "状态胶囊停靠位置：top（上）/ bottom（下，默认）/ left（左）/ right（右）/ center（中）",
                         ],
                     ],
                 ],

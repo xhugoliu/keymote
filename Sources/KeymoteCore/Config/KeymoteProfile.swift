@@ -61,7 +61,7 @@ public enum HUDPillPosition: String, Codable, CaseIterable, Equatable, Hashable,
 public struct HUDConfig: Codable, Equatable, Hashable, Sendable {
     public var pillPosition: HUDPillPosition
 
-    public init(pillPosition: HUDPillPosition = .center) {
+    public init(pillPosition: HUDPillPosition = .bottom) {
         self.pillPosition = pillPosition
     }
 

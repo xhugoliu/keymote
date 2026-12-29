@@ -505,9 +505,9 @@ struct ProfileConfigTests {
         #expect(disableRes.profile?.keymap.appRules.isEmpty == true)
     }
 
-    @Test("hud.pillPosition 默认居中，支持上下左右中 5 方位无损往返并校验非法值")
+    @Test("hud.pillPosition 默认底部，支持上下左右中 5 方位无损往返并校验非法值")
     func hudPillPositionDefaultsRoundTripAndValidation() throws {
-        #expect(KeymoteProfile.builtinDefault().hud.pillPosition == .center)
+        #expect(KeymoteProfile.builtinDefault().hud.pillPosition == .bottom)
 
         for pos in HUDPillPosition.allCases {
             let jsonc = """

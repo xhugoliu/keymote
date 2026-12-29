@@ -15,9 +15,9 @@ public enum ProfileCodec {
       // 如需从零完全自定义，改为 "none"。
       "extends": "builtin:default",
 
-      // 示例 1：微调全局鼠标光标、滚轮速度或状态胶囊位置（top / bottom / left / right / center，默认 center）
+      // 示例 1：微调全局鼠标光标、滚轮速度或状态胶囊位置（top / bottom / left / right / center，默认 bottom）
       // "hud": {
-      //   "pillPosition": "center"
+      //   "pillPosition": "bottom"
       // },
       // "motion": {
       //   "pointer": { "maxSpeedPtPerSec": 1400 },

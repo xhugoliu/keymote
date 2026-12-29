@@ -114,7 +114,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
 | `layerOrder` | `string[]` | `["window", "tab", "media"]` | `Power` 单击循环与菜单栏主序；未列入此数组的层为按需层（App / 前缀） |
 | `timing` | `object` | 见 4.6 | 全局手势与 30 秒无操作退出阈值（局部覆盖） |
 | `motion` | `object` | 见 4.6 | 全局指针与平滑滚轮默认速度曲线（局部覆盖，未单配曲线的按键自动继承） |
-| `hud` | `object` | `{ "pillPosition": "center" }` | 悬浮状态胶囊位置（`top` / `bottom` / `left` / `right` / `center`，默认居中） |
+| `hud` | `object` | `{ "pillPosition": "bottom" }` | 悬浮状态胶囊位置（`top` / `bottom` / `left` / `right` / `center`，默认底部） |
 | `templates` | `{ [name]: { [KeyID]: KeyBehavior \| null } }` | `{}` | 声明式跨层共享键模板（加载期静态展开） |
 | `layers` | `{ [LayerID]: LayerPatch \| null }` | `{}` | 层的增量覆盖、新增或删除（设为 `null` 删除内置层） |
 | `appRulesMode` | `"replace" \| "prepend" \| "append"` | `"replace"` | `appRules` 与内置浏览器/影音规则的合并方式（传 `"appRules": []` 可关闭默认自动切层） |
@@ -528,5 +528,5 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
    - `ConfigStore` + `ConfigFileWatcher`（父目录监听 + 200ms 防抖 + SHA256 去重 + 首次模板与 Schema 生成）；
    - `KeymoteRuntime` 原子重载闭环（关工具/防卡键/更新引擎与工具配置/保留 `UserDefaults` 麦源/Last-Known-Good 回滚/忽略自身菜单栏激活）；
    - `ActionExecutor` 外部命令默认关闭总开关拦截 + 非阻塞并发子进程回收 + 离散动作胶囊反馈白名单；
-   - `StatusBarController`、`OverviewOverlayView`、`HUDWindowController`（移除模式角标、未连接遥控器时静默跟层、支持上下左右中 5 方位胶囊停靠默认居中）、`VirtualKeyboardController`（支持自定义行列数动态面板尺寸与 `UserDefaults` 停靠位置记忆默认底部）与 `--validate-config [path] [--json]` / `--print-schema` CLI；
-   - `KeymoteMacTests` 共 18 项 macOS 单测全绿（合计 78 项），已升级至 `v0.9.1 (build 16)` 并通过 `./scripts/build-app.sh --install --launch` 验收。
+   - `StatusBarController`、`OverviewOverlayView`、`HUDWindowController`（移除模式角标、未连接遥控器时静默跟层、支持上下左右中 5 方位胶囊停靠默认底部）、`VirtualKeyboardController`（支持自定义行列数动态面板尺寸与 `UserDefaults` 停靠位置记忆默认底部）与 `--validate-config [path] [--json]` / `--print-schema` CLI；
+   - `KeymoteMacTests` 共 18 项 macOS 单测全绿（合计 78 项），已升级至 `v0.9.2 (build 17)` 并通过 `./scripts/build-app.sh --install --launch` 验收。
