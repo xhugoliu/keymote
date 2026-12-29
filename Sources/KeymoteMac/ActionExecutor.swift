@@ -40,6 +40,7 @@ public final class ActionExecutor: VoiceChordSynthesizing, @unchecked Sendable {
     private let securityLock = NSLock()
     private var _allowExternalCommands: Bool = false
     public var onExternalCommandBlocked: (@Sendable (CommandSpec) -> Void)?
+    public var onActionFeedback: (@Sendable (String) -> Void)?
     public var commandRunnerOverride: (@Sendable (CommandSpec) -> Void)?
     public weak var toolRouter: ToolRouter?
     public weak var voiceHandler: VoiceActionHandling?
@@ -125,25 +126,47 @@ public final class ActionExecutor: VoiceChordSynthesizing, @unchecked Sendable {
 
     /// Dispatches any host-executable `Action` by category (`InputAction`, `OSAction`, `MacroAction`).
     /// `EngineAction` is resolved internally by `KeymoteEngine` / `KeymoteRuntime`.
-    public func performAction(_ action: Action) {
+    public func performAction(_ action: Action, emitFeedback: Bool = true) {
         switch action {
         case .input(let inputAction):
-            performInputAction(inputAction)
+            performInputAction(inputAction, emitFeedback: emitFeedback)
 
         case .os(let osAction):
-            performOSAction(osAction)
+            performOSAction(osAction, emitFeedback: emitFeedback)
 
         case .macro(let macro):
-            performMacroAction(macro)
+            performMacroAction(macro, emitFeedback: emitFeedback)
 
         case .engine:
             break
         }
     }
 
+    /// Returns the transient bottom-pill label for discrete actions that lack native macOS OSD/animation
+    /// (`playPause`/`nextTrack`/`previousTrack`, `macro`, and authorized `runCommand`;
+    /// `switchInputSource` dynamically appends the switched input source name at execution time).
+    public static func discreteFeedbackLabel(for action: Action) -> String? {
+        switch action {
+        case .input(.mediaKey(let mediaKey)):
+            switch mediaKey {
+            case .playPause, .nextTrack, .previousTrack:
+                return mediaKey.displayLabel
+            case .volumeUp, .volumeDown, .mute, .brightnessUp, .brightnessDown:
+                return nil
+            }
+        case .macro(let macro):
+            return macro.steps.isEmpty ? nil : macro.defaultHUDLabel
+        case .os(.runCommand(let spec)):
+            let label = spec.label ?? URL(fileURLWithPath: spec.executable).lastPathComponent
+            return label.isEmpty ? nil : label
+        case .input, .os, .engine:
+            return nil
+        }
+    }
+
     // MARK: - 1. Pure HID Input Synthesis (`InputAction`)
 
-    private func performInputAction(_ action: InputAction) {
+    private func performInputAction(_ action: InputAction, emitFeedback: Bool) {
         switch action {
         case .keyChord(let chord):
             synthesizer.tapChord(chord)
@@ -156,12 +179,15 @@ public final class ActionExecutor: VoiceChordSynthesizing, @unchecked Sendable {
 
         case .mediaKey(let mediaKey):
             synthesizer.sendMediaKey(mediaKey)
+            if emitFeedback, let label = Self.discreteFeedbackLabel(for: .input(.mediaKey(mediaKey))) {
+                onActionFeedback?(label)
+            }
         }
     }
 
     // MARK: - 2. Native macOS OS / Workspace / Carbon TIS APIs (`OSAction`)
 
-    private func performOSAction(_ action: OSAction) {
+    private func performOSAction(_ action: OSAction, emitFeedback: Bool) {
         switch action {
         case .missionControl:
             // Launch via LaunchServices (`NSWorkspace`) so macOS 27 AMFI Launch Constraints are satisfied.
@@ -194,12 +220,18 @@ public final class ActionExecutor: VoiceChordSynthesizing, @unchecked Sendable {
 
         case .switchInputSource:
             if Thread.isMainThread {
-                MainActor.assumeIsolated {
-                    _ = InputSourceManager.switchToNextInputSource()
+                let badge = MainActor.assumeIsolated {
+                    InputSourceManager.switchToNextInputSource()
+                }
+                if emitFeedback {
+                    onActionFeedback?("输入法 · \(badge.shortLabel)")
                 }
             } else {
-                DispatchQueue.main.async {
-                    _ = InputSourceManager.switchToNextInputSource()
+                DispatchQueue.main.async { [weak self] in
+                    let badge = InputSourceManager.switchToNextInputSource()
+                    if emitFeedback {
+                        self?.onActionFeedback?("输入法 · \(badge.shortLabel)")
+                    }
                 }
             }
 
@@ -226,14 +258,17 @@ public final class ActionExecutor: VoiceChordSynthesizing, @unchecked Sendable {
             }
 
         case .runCommand(let spec):
-            runCommandAsync(spec)
+            runCommandAsync(spec, emitFeedback: emitFeedback)
         }
     }
 
     // MARK: - 3. Ordered Multi-Step Macros (`MacroAction`)
 
-    private func performMacroAction(_ macro: MacroAction) {
+    private func performMacroAction(_ macro: MacroAction, emitFeedback: Bool) {
         guard !macro.steps.isEmpty else { return }
+        if emitFeedback, let label = Self.discreteFeedbackLabel(for: .macro(macro)) {
+            onActionFeedback?(label)
+        }
         macroQueue.async { [weak self] in
             guard let self else { return }
             let defaultDelayUs = useconds_t(max(0, macro.defaultDelayMs) * 1000)
@@ -250,7 +285,7 @@ public final class ActionExecutor: VoiceChordSynthesizing, @unchecked Sendable {
                     if previousWasExecutable && defaultDelayUs > 0 {
                         usleep(defaultDelayUs)
                     }
-                    self.performInputAction(inputAction)
+                    self.performInputAction(inputAction, emitFeedback: false)
                     self.synthesizer.flush()
                     previousWasExecutable = true
 
@@ -258,7 +293,7 @@ public final class ActionExecutor: VoiceChordSynthesizing, @unchecked Sendable {
                     if previousWasExecutable && defaultDelayUs > 0 {
                         usleep(defaultDelayUs)
                     }
-                    self.performOSAction(osAction)
+                    self.performOSAction(osAction, emitFeedback: false)
                     previousWasExecutable = true
                 }
             }
@@ -291,10 +326,13 @@ public final class ActionExecutor: VoiceChordSynthesizing, @unchecked Sendable {
         synthesizer.endHoldChord(chord)
     }
 
-    private func runCommandAsync(_ spec: CommandSpec) {
+    private func runCommandAsync(_ spec: CommandSpec, emitFeedback: Bool) {
         guard allowExternalCommands else {
             onExternalCommandBlocked?(spec)
             return
+        }
+        if emitFeedback, let label = Self.discreteFeedbackLabel(for: .os(.runCommand(spec))) {
+            onActionFeedback?(label)
         }
         if let override = commandRunnerOverride {
             commandQueue.async {

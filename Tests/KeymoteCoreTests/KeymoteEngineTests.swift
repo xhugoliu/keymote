@@ -313,6 +313,14 @@ struct KeymoteEngineTests {
         #expect(holdTick.effects == [
             .beginContinuous(.voicePushToTalk(DefaultKeymap.defaultVoicePushToTalkChord)),
         ])
+        // Pill fallback label stays clean ("语音", never raw left/right modifier chord), while holdChord stays side-neutral
+        #expect(holdTick.hud.activeContinuousLabel == "语音")
+        #expect(
+            ContinuousAction.voicePushToTalk(KeyChord(modifiers: [.rightControl, .rightShift, .rightCommand])).defaultHUDLabel == "语音"
+        )
+        #expect(
+            ContinuousAction.holdChord(KeyChord(modifiers: [.leftCommand, .leftShift])).defaultHUDLabel == "⌘⇧"
+        )
 
         let holdUp = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(2200))))
         #expect(holdUp.effects == [

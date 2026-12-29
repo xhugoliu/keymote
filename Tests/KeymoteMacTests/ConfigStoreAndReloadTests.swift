@@ -187,14 +187,18 @@ struct ConfigStoreAndReloadTests {
         #expect(cfg.preRollMaxMs == 2000)
     }
 
-    @Test("ActionExecutor 外部命令默认拦截并通知；启用开关后放行执行")
+    @Test("ActionExecutor 外部命令默认拦截并通知；启用开关后放行执行并触发胶囊反馈")
     func externalCommandSecurityGateAndAuthorization() async throws {
         let executor = ActionExecutor()
         let blockedSpecs = AtomicBox<[CommandSpec]>([])
         let executedSpecs = AtomicBox<[CommandSpec]>([])
+        let feedbackLabels = AtomicBox<[String]>([])
 
         executor.onExternalCommandBlocked = { spec in
             blockedSpecs.mutate { $0.append(spec) }
+        }
+        executor.onActionFeedback = { label in
+            feedbackLabels.mutate { $0.append(label) }
         }
         executor.commandRunnerOverride = { spec in
             executedSpecs.mutate { $0.append(spec) }
@@ -202,19 +206,62 @@ struct ConfigStoreAndReloadTests {
 
         let cmd = CommandSpec(executable: "/usr/local/bin/filmwmctl", arguments: ["focus", "left"], label: "左窗")
 
-        // Default: fail-closed (blocked)
+        // Default: fail-closed (blocked -> no success feedback)
         #expect(executor.allowExternalCommands == false)
         executor.performAction(.os(.runCommand(cmd)))
         #expect(blockedSpecs.value == [cmd])
         #expect(executedSpecs.value.isEmpty)
+        #expect(feedbackLabels.value.isEmpty)
 
-        // Enable authorization -> executes asynchronously
+        // Enable authorization -> executes asynchronously and emits action HUD feedback
         executor.allowExternalCommands = true
         executor.performAction(.os(.runCommand(cmd)))
         try await waitUntil(timeoutMs: 1000) {
             executedSpecs.value == [cmd]
         }
         #expect(blockedSpecs.value.count == 1)
+        #expect(feedbackLabels.value == ["左窗"])
+
+        // Macro wrapping runCommand emits ONE macro label (nested steps do not double-flash)
+        let macro = MacroAction(
+            steps: [.os(.runCommand(cmd)), .delay(ms: 1)],
+            defaultDelayMs: 0,
+            label: "切窗宏"
+        )
+        executor.performAction(.macro(macro))
+        try await waitUntil(timeoutMs: 1000) {
+            executedSpecs.value.count == 2
+        }
+        #expect(feedbackLabels.value == ["左窗", "切窗宏"])
+    }
+
+    @Test("离散动作胶囊白名单精准覆盖媒体播控、序列宏与外部命令，静默高频键鼠与系统自带 OSD 动作")
+    func discreteActionFeedbackSelection() {
+        // Plan A inclusions
+        #expect(ActionExecutor.discreteFeedbackLabel(for: .mediaKey(.playPause)) == "播放/暂停")
+        #expect(ActionExecutor.discreteFeedbackLabel(for: .mediaKey(.nextTrack)) == "下一曲")
+        #expect(ActionExecutor.discreteFeedbackLabel(for: .mediaKey(.previousTrack)) == "上一曲")
+        #expect(
+            ActionExecutor.discreteFeedbackLabel(
+                for: .macro(MacroAction(steps: [.keyChord(KeyChord(modifiers: [.leftCommand], key: .t))], label: "新建标签"))
+            ) == "新建标签"
+        )
+        #expect(
+            ActionExecutor.discreteFeedbackLabel(
+                for: .os(.runCommand(CommandSpec(executable: "/usr/local/bin/filmwmctl", label: "左窗")))
+            ) == "左窗"
+        )
+
+        // Plan A exclusions (high-frequency input & actions with native macOS OSD/animations)
+        #expect(ActionExecutor.discreteFeedbackLabel(for: .mediaKey(.volumeUp)) == nil)
+        #expect(ActionExecutor.discreteFeedbackLabel(for: .mediaKey(.volumeDown)) == nil)
+        #expect(ActionExecutor.discreteFeedbackLabel(for: .mediaKey(.mute)) == nil)
+        #expect(ActionExecutor.discreteFeedbackLabel(for: .mediaKey(.brightnessUp)) == nil)
+        #expect(ActionExecutor.discreteFeedbackLabel(for: .keyChord(KeyChord(modifiers: [.leftCommand], key: .w))) == nil)
+        #expect(ActionExecutor.discreteFeedbackLabel(for: .mouseClick(.left)) == nil)
+        #expect(ActionExecutor.discreteFeedbackLabel(for: .scrollStep(.down, pixels: 40)) == nil)
+        #expect(ActionExecutor.discreteFeedbackLabel(for: .os(.missionControl)) == nil)
+        #expect(ActionExecutor.discreteFeedbackLabel(for: .os(.activateApp(bundleID: "com.apple.Safari"))) == nil)
     }
 
     @Test("KeymoteRuntime 集成 ConfigStore：热重载自动关闭工具、刷新工具配置、保留运行态麦源并拦截未授权命令")
@@ -327,7 +374,7 @@ struct ConfigStoreAndReloadTests {
         }
         #expect(executedCmds.value.isEmpty)
 
-        // Enabling external commands allows execution immediately
+        // Enabling external commands allows execution immediately and publishes runtime actionNotice
         runtime.setAllowExternalCommands(true)
         store.flushForTesting()
         runtime.flushEngineQueueForTesting()
@@ -336,8 +383,19 @@ struct ConfigStoreAndReloadTests {
             PhysicalKeyEdge(key: .menu, kind: .down, timestampNs: MonotonicClock.nowNanoseconds() + 1_000_000),
         ])
         try await waitUntil(timeoutMs: 1000) {
-            executedCmds.value.count == 1
+            executedCmds.value.count == 1 && latestSnap.value?.actionNotice == "左窗"
         }
+        let seqBeforeTool = latestSnap.value?.actionNoticeSequence ?? 0
+
+        // Executing an action while an interactive tool owns the screen must NOT publish a stray pill notice
+        runtime.performAction(.openTool(.virtualKeyboard))
+        runtime.flushEngineQueueForTesting()
+        runtime.performAction(.os(.runCommand(CommandSpec(executable: "/usr/local/bin/filmwmctl", label: "工具内命令"))))
+        try await waitUntil(timeoutMs: 1000) {
+            executedCmds.value.count == 2
+        }
+        runtime.flushEngineQueueForTesting()
+        #expect(latestSnap.value?.actionNoticeSequence == seqBeforeTool)
     }
 
     private func waitUntil(timeoutMs: Int, condition: () -> Bool) async throws {

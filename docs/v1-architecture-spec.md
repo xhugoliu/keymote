@@ -13,7 +13,7 @@
 | `KeymoteCore` | 仅 `Foundation`（**禁止 `AppKit`/`IOKit`/`CoreGraphics`**） | 纯值类型配置模型（`Codable & Sendable`，`KeyID`/`LayerID`/`ToolID` 支持 `CodingKeyRepresentable`）、顶层 `KeymoteProfile` 与外部配置子系统（`JSONCPreprocessor` / `KeyChordDSL` / `ProfileCodec` / `ProfileValidator` / `ProfileJSONSchema`）、RC003 原始报文解析与边沿差分、ATVV v1.0 协议编解码与 IMA-ADPCM 纯解码器、语音麦源与路由策略模型、虚拟时钟驱动的纯状态机 `KeymoteEngine`、内置网格指针引擎 `GridPointerEngine`、内置正交虚拟键盘引擎 `VirtualKeyboardEngine`、内置原生 `⌘Tab` 交互应用切换引擎 `AppSwitcherEngine`、内置默认预设 `DefaultKeymap` |
 | `KeymoteMac` | `KeymoteCore` + `IOKit` + `CoreGraphics` + `AppKit` + `Carbon` + `CoreAudio` + `AVFoundation` + `CoreBluetooth` + `CryptoKit` | 权限检查（输入监控/辅助功能/蓝牙）、`NativeKeyShield`（`hidutil`）、`RC003HIDSource`（`device+manager` 双路回调去重）、前台应用监听（过滤自身菜单栏激活）、`ConfigStore` + `ConfigFileWatcher`（父目录原子保存监听/去抖/SHA256 去重/Last-Known-Good 回滚/Schema 同步）、`CGEvent` 键鼠与 `⌘Tab` 交互会话合成、120 Hz 平滑指针与带 `CGScrollPhase` 的平滑滚轮驱动、`NSWorkspace` LaunchServices 原生调用、Carbon 输入法状态读取与切换 `InputSourceManager`、`AudioInputDeviceManager`、`RC003BLEAudioSource`、`VirtualMicOutput`、`VoiceSessionCoordinator`（静动分离时序热更新）、`ActionExecutor`（外部命令安全门控 + 非阻塞并发子进程 + 独立串行 `macroQueue`）、`ToolRouter` 协议、运行时总控 `KeymoteRuntime` |
 | `KeymoteApp` | `KeymoteCore` + `KeymoteMac` + `SwiftUI` + `AppKit` | 菜单栏控制中心（连接/电量/权限/当前层及 3+ 层按需下拉切换/语音麦源与路由模式/外部配置状态、报错、外部命令授权开关与一键复制前台 App ID/复位/退出自动恢复屏蔽与输入源）、底部轻角标（切层/切麦源/配置重载、报错与拦截提示/遥控器麦状态与 60s 提示）+ Clickey 风格全屏 **总览 (`OverviewOverlayView`，主循环层｜按需层｜工具三段分组)**、多工具热配置路由 `ToolCoordinator`、内置全屏网格指针工具 `GridPointerController`、内置无焦点悬浮虚拟键盘 `VirtualKeyboardController`、内置原生 `⌘Tab` 交互应用切换工具 `AppSwitcherController` |
-| `KeymoteCoreTests` / `KeymoteMacTests` | `KeymoteCore` + `KeymoteMac` + `Testing`（Swift Testing） | 76 项确定性单测（12 个 Suite：Core 59 项 + Mac 17 项）：虚拟时钟状态机（含 3 层循环、无手动/自动模式心智负担的一次性应用进入自动切层与内置浏览器/影音默认 `appRules`）、统一 `Action` 四分类与总览全量接管、30 秒统一超时自动退出、网格指针 `3+2+1` 6 级裁剪与平滑滑行、虚拟键盘 5 页 10×5 正交布局与通用 `Action`/专有控制解耦、原生 `⌘Tab` 交互应用切换状态机与防卡 `⌘` 安全取消、外部声明式 JSONC 预处理/扁平 DSL 编解码（含 `voiceToggle:*2`、删内置层自动裁剪继承 `appRules`、`appRulesMode` 叠加、虚拟键盘 `pages`/`pageOrder` 与网格指针 `levels`）/预设模板合并/深校验/Schema 导出/父目录热重载与命令安全门控、ATVV 16 kHz / IMA-ADPCM 解码与电量解析、多麦源会话级切换/HTT/60s 守护、`NativeKeyShield` 断连自愈、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
+| `KeymoteCoreTests` / `KeymoteMacTests` | `KeymoteCore` + `KeymoteMac` + `Testing`（Swift Testing） | 77 项确定性单测（12 个 Suite：Core 59 项 + Mac 18 项）：虚拟时钟状态机（含 3 层循环、无手动/自动模式心智负担的一次性应用进入自动切层与内置浏览器/影音默认 `appRules`）、统一 `Action` 四分类与总览全量接管、30 秒统一超时自动退出、网格指针 `3+2+1` 6 级裁剪与平滑滑行、虚拟键盘 5 页 10×5 正交布局与通用 `Action`/专有控制解耦、原生 `⌘Tab` 交互应用切换状态机与防卡 `⌘` 安全取消、外部声明式 JSONC 预处理/扁平 DSL 编解码（含 `voiceToggle:*2`、删内置层自动裁剪继承 `appRules`、`appRulesMode` 叠加、虚拟键盘 `pages`/`pageOrder` 与网格指针 `levels`）/预设模板合并/深校验/Schema 导出/父目录热重载与命令安全门控、ATVV 16 kHz / IMA-ADPCM 解码与电量解析、多麦源会话级切换/HTT/60s 守护、`NativeKeyShield` 断连自愈、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
 
 ```mermaid
 flowchart LR
@@ -261,7 +261,7 @@ flowchart TD
 
 ## 8. 构建、签名与安装
 
-- **持久化签名与安装**：运行 `./scripts/setup-codesign.sh` 生成本机 10 年期自签证书 `Keymote Local Dev`，随后用 `./scripts/build-app.sh --install --launch` 自动跑 76 项单测、release 编译、固定 Designated Requirement 签名并覆盖安装到 `/Applications/Keymote.app`，跨版本重编不掉 TCC 权限；可选执行 `./scripts/install-mic-driver.sh` 安装 MIT 虚拟麦驱动 `KeymoteMic.driver`。
+- **持久化签名与安装**：运行 `./scripts/setup-codesign.sh` 生成本机 10 年期自签证书 `Keymote Local Dev`，随后用 `./scripts/build-app.sh --install --launch` 自动跑 77 项单测、release 编译、固定 Designated Requirement 签名并覆盖安装到 `/Applications/Keymote.app`，跨版本重编不掉 TCC 权限；可选执行 `./scripts/install-mic-driver.sh` 安装 MIT 虚拟麦驱动 `KeymoteMic.driver`。
 
 ---
 

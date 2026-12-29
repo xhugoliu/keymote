@@ -11,6 +11,8 @@ public struct RuntimeStateSnapshot: Equatable, Sendable {
     public let voice: VoiceSessionSnapshot
     public let config: ConfigStateSnapshot
     public let frontmostBundleID: String?
+    public let actionNotice: String?
+    public let actionNoticeSequence: UInt64
 
     public init(
         device: RC003DeviceInfo?,
@@ -20,7 +22,9 @@ public struct RuntimeStateSnapshot: Equatable, Sendable {
         hud: HUDSnapshot,
         voice: VoiceSessionSnapshot = VoiceSessionSnapshot(),
         config: ConfigStateSnapshot = ConfigStateSnapshot(),
-        frontmostBundleID: String? = nil
+        frontmostBundleID: String? = nil,
+        actionNotice: String? = nil,
+        actionNoticeSequence: UInt64 = 0
     ) {
         self.device = device
         self.permissions = permissions
@@ -30,6 +34,8 @@ public struct RuntimeStateSnapshot: Equatable, Sendable {
         self.voice = voice
         self.config = config
         self.frontmostBundleID = frontmostBundleID
+        self.actionNotice = actionNotice
+        self.actionNoticeSequence = actionNoticeSequence
     }
 }
 
@@ -57,6 +63,8 @@ public final class KeymoteRuntime: @unchecked Sendable {
     private var voiceSnapshot: VoiceSessionSnapshot
     private var configSnapshot: ConfigStateSnapshot
     private var lastExternalFrontmostBundleID: String?
+    private var lastActionNotice: String?
+    private var actionNoticeSequence: UInt64 = 0
     private var lastShieldVerifyNs: UInt64 = 0
     private var statusMessage: String = "正在初始化…"
     private var onStateChanged: (@Sendable (RuntimeStateSnapshot) -> Void)?
@@ -187,6 +195,17 @@ public final class KeymoteRuntime: @unchecked Sendable {
                 if !res.ok {
                     self.statusMessage = res.detail
                 }
+                self.emitSnapshotLocked()
+            }
+        }
+
+        executor.onActionFeedback = { [weak self] label in
+            guard let self, !label.isEmpty else { return }
+            self.engineQueue.async {
+                // Interactive tools render their own inline feedback; suppress stray pill banners while a tool owns the screen.
+                guard self.engine.activeToolID == nil else { return }
+                self.lastActionNotice = label
+                self.actionNoticeSequence &+= 1
                 self.emitSnapshotLocked()
             }
         }
@@ -643,7 +662,9 @@ public final class KeymoteRuntime: @unchecked Sendable {
             hud: hudOverride ?? engine.hudSnapshot,
             voice: voiceSnapshot,
             config: configSnapshot,
-            frontmostBundleID: lastExternalFrontmostBundleID
+            frontmostBundleID: lastExternalFrontmostBundleID,
+            actionNotice: lastActionNotice,
+            actionNoticeSequence: actionNoticeSequence
         )
         observer(snap)
     }

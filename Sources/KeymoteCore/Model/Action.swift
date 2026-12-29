@@ -544,8 +544,8 @@ public enum ContinuousAction: Codable, Equatable, Hashable, Sendable {
 
     public var defaultHUDLabel: String {
         switch self {
-        case .holdChord(let chord): return chord.displayLabel
-        case .voicePushToTalk(let chord): return chord.displayLabel
+        case .holdChord(let chord): return chord.overviewDisplayLabel
+        case .voicePushToTalk: return "语音"
         case .movePointer(let dir, _): return "指针\(dir.symbol)"
         case .smoothScroll(let dir, _): return dir.displayLabel
         case .peekOverview: return "总览"

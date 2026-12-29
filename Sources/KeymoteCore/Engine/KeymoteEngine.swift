@@ -745,7 +745,7 @@ public struct KeymoteEngine: Sendable {
             activeContinuousLabel = nil
         case .holdingRepeat(let key, let action, _, let hasRepeated):
             pressedKey = key
-            activeContinuousLabel = hasRepeated ? action.defaultHUDLabel : nil
+            activeContinuousLabel = hasRepeated ? action.overviewHUDLabel : nil
         case .holdingContinuous(let key, let continuous):
             pressedKey = key
             activeContinuousLabel = continuous.defaultHUDLabel

@@ -6,7 +6,7 @@
 
 把 **小米蓝牙遥控器 2 Pro (`RC003`)** 改造成面向 macOS 的单手无线输入设备（支持冬天揣口袋盲操）：围绕 **13 键 1KRO 独立层状态机**、**Clickey 风格全屏总览与内置网格指针工具**、**内置无焦点正交虚拟键盘**、**120 Hz 平滑光标与触控板级滚轮**、以及 **多麦源选择与 RC003 BLE ATVV 无线麦（MIT 虚拟声卡驱动）**。
 
-> 当前阶段：**v0.8 桌面控制（默认 3 层 `窗口 / 标签 / 影音` + 主流浏览器/影音应用一次性自动切层）、内置网格指针、内置虚拟键盘、内置原生 `⌘Tab` 交互应用切换、多麦源 / 遥控器无线麦（ATVV + MIT `KeymoteMic.driver`）与全量外部声明式 JSONC 配置热重载均已落地（SwiftPM 三模块 + 76 项 Swift Testing 单测，可安装至 `/Applications/Keymote.app` 直接日常使用；当前处于 1.0.0 前快速迭代期，允许破坏性变更，不保留历史配置兼容）**。
+> 当前阶段：**v0.8 桌面控制（默认 3 层 `窗口 / 标签 / 影音` + 主流浏览器/影音应用一次性自动切层）、内置网格指针、内置虚拟键盘、内置原生 `⌘Tab` 交互应用切换、多麦源 / 遥控器无线麦（ATVV + MIT `KeymoteMic.driver`）与全量外部声明式 JSONC 配置热重载均已落地（SwiftPM 三模块 + 77 项 Swift Testing 单测，可安装至 `/Applications/Keymote.app` 直接日常使用；当前处于 1.0.0 前快速迭代期，允许破坏性变更，不保留历史配置兼容）**。
 
 ## 已实现能力
 
@@ -40,7 +40,7 @@
 # 1. 首次运行：在登录钥匙串生成本地自签证书（"Keymote Local Dev"），避免重编掉权限
 ./scripts/setup-codesign.sh
 
-# 2. 运行 76 项单测、release 编译、签名并安装拉起 /Applications/Keymote.app
+# 2. 运行 77 项单测、release 编译、签名并安装拉起 /Applications/Keymote.app
 ./scripts/build-app.sh --install --launch
 
 # 3. （可选）编译并安装 MIT 虚拟麦驱动 KeymoteMic.driver，以启用 RC003 遥控器内置麦克风
@@ -98,7 +98,7 @@ open "dist/Keymote HID Probe.app"
 
 Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-handed wireless controller for macOS (designed for eyes-free pocket operation): built around a **13-key 1KRO independent-layer state machine**, **Clickey-style full-screen Overview & built-in Grid Pointer tool**, a **non-activating orthographic Virtual Keyboard**, **120 Hz smooth pointer & trackpad-phase scrolling**, and **multi-source voice input with optional RC003 BLE ATVV wireless mic (MIT HAL driver)**.
 
-> Current phase: **v0.8 desktop engine (default 3 layers `Window / Tab / Media` + zero-mode one-shot auto-switching for mainstream browsers & media apps), built-in Grid Pointer, built-in Virtual Keyboard, built-in native `⌘Tab` interactive App Switcher, multi-source voice / RC003 BLE ATVV wireless mic (clean-room MIT `KeymoteMic.driver`), and 100%-complete external declarative JSONC config hot-reload are live (3-target SwiftPM architecture + 76 Swift Testing unit tests, installable to `/Applications/Keymote.app` for daily use; pre-1.0.0 rapid iteration — breaking changes are allowed without legacy config compatibility)**.
+> Current phase: **v0.8 desktop engine (default 3 layers `Window / Tab / Media` + zero-mode one-shot auto-switching for mainstream browsers & media apps), built-in Grid Pointer, built-in Virtual Keyboard, built-in native `⌘Tab` interactive App Switcher, multi-source voice / RC003 BLE ATVV wireless mic (clean-room MIT `KeymoteMic.driver`), and 100%-complete external declarative JSONC config hot-reload are live (3-target SwiftPM architecture + 77 Swift Testing unit tests, installable to `/Applications/Keymote.app` for daily use; pre-1.0.0 rapid iteration — breaking changes are allowed without legacy config compatibility)**.
 
 ## What's Live
 
@@ -132,7 +132,7 @@ Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-hande
 # 1. One-time: create a local self-signed Code Signing cert ("Keymote Local Dev") to keep TCC permissions across rebuilds
 ./scripts/setup-codesign.sh
 
-# 2. Run 76 unit tests, build release, sign, install to /Applications/Keymote.app, and launch
+# 2. Run 77 unit tests, build release, sign, install to /Applications/Keymote.app, and launch
 ./scripts/build-app.sh --install --launch
 
 # 3. Optional: build & install the clean-room MIT virtual mic driver to use RC003's built-in mic

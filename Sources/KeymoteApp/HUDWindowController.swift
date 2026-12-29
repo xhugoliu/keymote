@@ -27,12 +27,14 @@ final class HUDWindowController {
     private var layerFlashWorkItem: DispatchWorkItem?
     private var lastVoiceNoticeSequence: UInt64
     private var lastConfigNoticeSequence: UInt64
+    private var lastActionNoticeSequence: UInt64
     private var bannerClearWorkItem: DispatchWorkItem?
     private var latestSnapshot: RuntimeStateSnapshot?
 
     init(viewModel: AppViewModel) {
         self.lastVoiceNoticeSequence = viewModel.snapshot.voice.noticeSequence
         self.lastConfigNoticeSequence = viewModel.snapshot.config.noticeSequence
+        self.lastActionNoticeSequence = viewModel.snapshot.actionNoticeSequence
         self.pillPanel = Self.makeNonActivatingPanel(
             rootView: LayerPillRootView(viewModel: viewModel, bannerModel: bannerModel),
             level: .statusBar
@@ -115,6 +117,15 @@ final class HUDWindowController {
             }
         }
 
+        let actionSeq = snapshot.actionNoticeSequence
+        if actionSeq != lastActionNoticeSequence {
+            lastActionNoticeSequence = actionSeq
+            if snapshot.hud.activeToolID == nil,
+               let notice = snapshot.actionNotice, !notice.isEmpty {
+                flashBanner(text: notice, isWarning: false, duration: 0.9)
+            }
+        }
+
         updatePanels(snapshot: snapshot)
     }
 
@@ -157,6 +168,7 @@ final class HUDWindowController {
 
         let isTransient: Bool = if case .transient = snapshot.hud.source { true } else { false }
         let hasVoiceActivity = snapshot.voice.isToggleSessionActive ||
+            snapshot.voice.isPushToTalkActive ||
             snapshot.voice.remoteStreamElapsedSec != nil
         let hasBanner = bannerModel.text != nil
         let showPill = layerFlashActive ||
@@ -201,9 +213,12 @@ private struct LayerPillRootView: View {
         let voice = viewModel.snapshot.voice
         let sourceBadge = hud.source.badgeText
         let pillActivity: (text: String, warning: Bool)? = {
-            if let elapsed = voice.remoteStreamElapsedSec, voice.isPushToTalkActive {
-                let remaining = max(0, ATVVProtocol.firmwareSessionCapSeconds - elapsed)
-                return ("遥控器麦 \(elapsed)s / 60s", remaining <= 10)
+            if voice.isPushToTalkActive {
+                if let elapsed = voice.remoteStreamElapsedSec {
+                    let remaining = max(0, ATVVProtocol.firmwareSessionCapSeconds - elapsed)
+                    return ("遥控器麦 \(elapsed)s / 60s", remaining <= 10)
+                }
+                return ("语音 · \(voice.config.selectedSource.shortLabel)", false)
             }
             if let activity = hud.activeContinuousLabel {
                 return (activity, false)
