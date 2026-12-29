@@ -56,10 +56,14 @@ public enum DefaultKeymap {
         hudLabel: "左键/回车"
     )
 
-    /// Shared TV-key entry into built-in Virtual Keyboard (0ms tap).
-    public static let virtualKeyboardEntryBehavior = KeyBehavior(
+    /// Shared TV-key global tool anchor across all layers:
+    /// tap (on release, zero double-tap delay) -> built-in Virtual Keyboard,
+    /// hold (≥ 220ms) -> built-in interactive native `⌘Tab` App Switcher.
+    public static let tvToolAnchorBehavior = KeyBehavior(
         tap: .openTool(.virtualKeyboard),
-        hudLabel: "虚拟键盘"
+        hold: .trigger(.openTool(.appSwitcher)),
+        timing: TimingOverride(holdMs: 220),
+        hudLabel: "键盘/切应用"
     )
 
     /// Shared D-pad arrow tap + smooth 120Hz pointer hold bindings (used by Window & Tab layers).
@@ -160,9 +164,9 @@ public enum DefaultKeymap {
         windowBindings[.menu] = KeyBehavior(
             tap: .keyChord(KeyChord(modifiers: [.leftCommand], key: .tab)),
             doubleTap: .keyChord(KeyChord(modifiers: [.leftCommand, .leftShift], key: .tab)),
-            hold: .trigger(.openTool(.appSwitcher)),
-            timing: TimingOverride(holdMs: 220),
-            hudLabel: "切应用"
+            hold: .trigger(.keyChord(KeyChord(modifiers: [.leftCommand], key: .space))),
+            timing: TimingOverride(holdMs: 260),
+            hudLabel: "切应用/聚焦"
         )
         windowBindings[.volUp] = KeyBehavior(
             tap: .keyChord(KeyChord(modifiers: [.leftControl], key: .leftArrow)),
@@ -179,7 +183,7 @@ public enum DefaultKeymap {
             hudLabel: "右空间/滚"
         )
         windowBindings[.voice] = voiceBehavior
-        windowBindings[.tv] = virtualKeyboardEntryBehavior
+        windowBindings[.tv] = tvToolAnchorBehavior
 
         let windowLayer = Layer(
             id: .window,
@@ -228,7 +232,7 @@ public enum DefaultKeymap {
             hudLabel: "下翻/滚"
         )
         tabBindings[.voice] = voiceBehavior
-        tabBindings[.tv] = virtualKeyboardEntryBehavior
+        tabBindings[.tv] = tvToolAnchorBehavior
 
         let tabLayer = Layer(
             id: .tab,
@@ -311,7 +315,7 @@ public enum DefaultKeymap {
 
                 // Voice & TV: consistent global anchors across layers
                 .voice: voiceBehavior,
-                .tv: virtualKeyboardEntryBehavior,
+                .tv: tvToolAnchorBehavior,
             ]
         )
 

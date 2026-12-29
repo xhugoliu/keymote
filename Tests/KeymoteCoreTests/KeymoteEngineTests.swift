@@ -119,7 +119,7 @@ struct KeymoteEngineTests {
         #expect(homeHold.effects == [.performAction(.os(.missionControl))])
         _ = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(2350))))
 
-        // Menu: tap -> Cmd+Tab (after doubleTap window), doubleTap -> Cmd+Shift+Tab, hold (220ms) -> openTool(.appSwitcher)
+        // Menu: tap -> Cmd+Tab (after doubleTap window), doubleTap -> Cmd+Shift+Tab, hold (260ms) -> Cmd+Space (Spotlight)
         _ = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(2380))))
         _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(2430))))
         let menuTap = engine.handle(.timerFired(.doubleTap, atNs: ms(2660)))
@@ -631,17 +631,18 @@ struct KeymoteEngineTests {
         #expect(closeOut.hud.activeToolID == nil)
     }
 
-    @Test("默认层 TV 键 0ms 单击打开虚拟键盘，吞掉松手，断连自动关闭工具")
-    func defaultTVTapOpensVirtualKeyboardAndDisconnectClosesTool() {
+    @Test("全层 TV 键松手单击打开虚拟键盘、长按 220ms 打开应用切换并吞掉松手，断连自动关闭工具")
+    func defaultTVTapOpensVirtualKeyboardAndHoldOpensAppSwitcher() {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
 
         let tvDown = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(100))))
-        #expect(tvDown.effects == [.openTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(30_100))])
-        #expect(tvDown.hud.activeToolID == .virtualKeyboard)
+        #expect(tvDown.effects == [.scheduleTimer(.hold, fireAtNs: ms(320))])
+        #expect(tvDown.hud.activeToolID == nil)
 
-        // Releasing entry TV key must not leak into the newly opened virtual keyboard
+        // Short release (< 220ms) opens Virtual Keyboard immediately (no doubleTap delay)
         let tvUp = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(150))))
-        #expect(tvUp.effects.isEmpty)
+        #expect(tvUp.effects == [.cancelTimer(.hold), .openTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(30_150))])
+        #expect(tvUp.hud.activeToolID == .virtualKeyboard)
 
         // Subsequent key edges forward directly to Virtual Keyboard & refresh 30s idle timer
         let arrowEdge = PhysicalKeyEdge(key: .right, kind: .down, timestampNs: ms(200))
@@ -652,6 +653,15 @@ struct KeymoteEngineTests {
         let disc = engine.handle(.deviceDisconnected(atNs: ms(500)))
         #expect(disc.effects == [.closeTool(.virtualKeyboard), .cancelTimer(.overlayIdle)])
         #expect(disc.hud.activeToolID == nil)
+
+        // Hold TV (>= 220ms) on Tab layer opens App Switcher & swallows release
+        _ = engine.handle(.selectLayer(.tab, atNs: ms(600)))
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(700))))
+        let tvHold = engine.handle(.timerFired(.hold, atNs: ms(920)))
+        #expect(tvHold.effects == [.openTool(.appSwitcher), .scheduleTimer(.overlayIdle, fireAtNs: ms(30_920))])
+        #expect(tvHold.hud.activeToolID == .appSwitcher)
+        let tvHoldUp = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(960))))
+        #expect(tvHoldUp.effects.isEmpty)
     }
 
     @Test("电源键在默认 3 层（窗口→标签→影音）下松手即切零双击延迟，支持 appRules 下停留同应用切到底座层及逆向循环")
@@ -811,9 +821,10 @@ struct KeymoteEngineTests {
         #expect(homeHold.effects == [.performAction(.mediaKey(.mute))])
         _ = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(2820))))
 
-        // Global anchors: TV still opens Virtual Keyboard at 0ms
-        let tvOpen = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(3000))))
-        #expect(tvOpen.effects == [.openTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(33_000))])
+        // Global anchors: TV tap opens Virtual Keyboard on release (and hold opens App Switcher)
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(3000))))
+        let tvOpen = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(3040))))
+        #expect(tvOpen.effects == [.cancelTimer(.hold), .openTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(33_040))])
     }
 
     @Test("总览全量接管：支持十字盘/音±浏览层与工具、↑↓跳组、OK 切层或启动工具、返回/电源关闭不漏键")
@@ -848,11 +859,13 @@ struct KeymoteEngineTests {
         #expect(holdOn.hud.keySummaries[.menu]?.tapLabel == "⌘⇥")
         #expect(holdOn.hud.keySummaries[.menu]?.doubleTapLabel == "⌘⇧⇥")
         #expect(holdOn.hud.keySummaries[.menu]?.doubleTapMs == 230)
-        #expect(holdOn.hud.keySummaries[.menu]?.holdMs == 220)
+        #expect(holdOn.hud.keySummaries[.menu]?.holdLabel == "⌘Space")
+        #expect(holdOn.hud.keySummaries[.menu]?.holdMs == 260)
         #expect(holdOn.hud.keySummaries[.voice]?.doubleTapMs == 200)
         #expect(holdOn.hud.keySummaries[.voice]?.holdMs == 220)
         #expect(holdOn.hud.keySummaries[.tv]?.tapLabel == "虚拟键盘")
-        #expect(holdOn.hud.keySummaries[.tv]?.holdMs == nil)
+        #expect(holdOn.hud.keySummaries[.tv]?.holdLabel == "应用切换")
+        #expect(holdOn.hud.keySummaries[.tv]?.holdMs == 220)
 
         // Release Power -> swallowed, Overview stays open
         let upOn = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(500))))
@@ -1070,9 +1083,9 @@ struct KeymoteEngineTests {
         #expect(gpIdle.hud.activeToolID == nil)
 
         // 3. Virtual Keyboard: opens via TV tap -> holding Voice PTT defers idle timeout -> releasing Voice refreshes 30s -> timeout closes OSK
-        let vkOpen = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(100_000))))
-        #expect(vkOpen.effects == [.openTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(130_000))])
-        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(100_040))))
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(100_000))))
+        let vkOpen = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(100_040))))
+        #expect(vkOpen.effects == [.cancelTimer(.hold), .openTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(130_040))])
 
         _ = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(110_000))))
         _ = engine.handle(.timerFired(.hold, atNs: ms(110_220)))

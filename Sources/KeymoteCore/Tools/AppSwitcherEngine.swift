@@ -58,7 +58,7 @@ public struct AppSwitcherConfig: Codable, Equatable, Hashable, Sendable {
             name: "应用切换",
             symbolName: "rectangle.stack",
             accentHex: nil,
-            subtitle: "原生 macOS ⌘Tab 交互切换 · 窗口层长按菜单键进入 · ←/→ 选应用 · OK 确认 · 返回取消",
+            subtitle: "原生 macOS ⌘Tab 交互切换 · 全层长按 TV 键进入 · ←/→ 选应用 · OK 确认 · 返回取消",
             keySummaries: summaries
         )
     }

@@ -186,7 +186,7 @@ flowchart TD
 - 三层通过 `Keymap.layerOrder = [.window, .tab, .media]` 排序（`baseLayerID = .window`），保持跨层一致的全局锚点键：
   - **电源 (`Power`)**：单击松手即顺向切换下一层（无双击等待窗口，实现 0ms 松手切层）/ 长按（≥ 260ms）`Action.toggleOverview` 打开全屏 **总览 (`Overview`)**（工具内按电源自动退出工具并切层或直达对应工具总览页签）
   - **语音 (`Voice`)**：短按触发 **双击 `fn`**（`voiceToggle(fn, tapCount: 2)`，匹配 macOS 原生听写与微信输入法/主流语音工具免提开关，避开单按 `fn` 弹表情/切语言冲突，200ms 双击消歧窗）/ 双击循环切换麦源（`cycleVoiceMicSource`）/ 长按 **按住 `fn`**（`voicePushToTalk(fn)`，匹配微信输入法/Wispr Flow/Typeless 等默认按住说话，0 额外延迟）；工具内使用语音不退出当前工具
-  - **OK 长按 / TV 单击**：全层一致进入 **网格指针** 与 **虚拟键盘**，避免切层后工具入口漂移；`Menu` 按层专精（`窗口` 层切应用、`标签` 层刷新/新建标签/地址栏、`影音` 层全局后台媒体控制）
+  - **OK 长按 / TV 单击与长按**：全层一致进入 **网格指针**（`OK` 长按）、**虚拟键盘**（`TV` 单击）与 **应用切换**（`TV` 长按 220ms），避免切层后工具入口漂移；`Menu` 按层专精（`窗口` 层切应用/聚焦搜索、`标签` 层刷新/新建标签/地址栏、`影音` 层全局后台媒体控制）
   - **内置一次性应用自动切层（`DefaultKeymap.defaultAppRules`）**：切入主流浏览器（Safari / Chrome / Arc / Dia / Edge / Firefox / Brave / Vivaldi / Opera / Orion / Zen / Comet）自动切入 `标签` 层；切入主流影音应用（Apple Music / Apple TV / Podcasts / QuickTime Player / Spotify / IINA / VLC / Infuse / mpv / 网易云音乐 / QQ 音乐 / 哔哩哔哩）自动切入 `影音` 层；切入未命中规则的应用时**维持原选中层**。同应用内可随时按 `Power` 自由切层，下次切走再进入该应用会重新触发（可在个人配置用 `appRulesMode: "prepend"` 增量追加，或 `"appRules": []` 关闭）。
 
 ### 5.1 `窗口` 层（`.window`：底座层 · 通用桌面光标与原生窗口/空间调度）
@@ -198,11 +198,11 @@ flowchart TD
 | `OK` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：鼠标左键；双击：回车（`Return`）；长按（≥ 240ms）：打开内置 **网格指针工具 (`ToolID.gridPointer`)** |
 | `Back` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Cmd+\``（同应用多窗口循环）；双击：应用启动台（`os:launchpad`）；长按（≥ 420ms）：`Cmd+Q`（退出应用） |
 | `Home` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Esc`（退出调度/弹窗）；双击：`Cmd+H`（隐藏当前应用）；长按（≥ 280ms）：调度中心（`Mission Control`） |
-| `Menu` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Cmd+Tab`（最近双 App 往返）；双击：`Cmd+Shift+Tab`（逆向/轮切应用）；长按（≥ 220ms）：打开内置 **应用切换工具 (`ToolID.appSwitcher`)**，保持 macOS 原生 `⌘Tab` 图标条开启，支持 `←/→/↑/↓/音±/菜单` 选应用（按住连发）、`OK` 确认切入、`返回` 取消、`主页` 隐藏选中应用（`⌘H`） |
+| `Menu` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Cmd+Tab`（最近双 App 往返）；双击：`Cmd+Shift+Tab`（逆向/轮切应用）；长按（≥ 260ms）：`Cmd+Space`（聚焦搜索 / Spotlight） |
 | `Vol+` | `tap` / `doubleTap` / `hold (.continuous)` | 单击：`Ctrl+←`（左侧桌面空间/全屏窗）；双击：显示桌面（`os:showDesktop`）；按住（≥ 200ms）：120 Hz 平滑上滚（带 `CGScrollPhase` 避免 Mos 劫持） |
 | `Vol-` | `tap` / `doubleTap` / `hold (.continuous)` | 单击：`Ctrl+→`（右侧桌面空间/全屏窗）；双击：应用窗口（`os:appExpose`）；按住（≥ 200ms）：120 Hz 平滑下滚 |
 | `Voice` | `tap` / `doubleTap` / `hold (.continuous)` | 短按：双击 `fn`（免提语音开关）；双击：循环切换麦源；长按：按住 `fn`（按住说话，松手结束） |
-| `TV` | `tap` | 单击（0ms）：打开内置 **虚拟键盘工具 (`ToolID.virtualKeyboard`)**（工具内短按 `TV` 退出、长按 `TV` 下→上→左→右循环移位） |
+| `TV` | `tap` / `hold (.trigger)` | 单击（松手即开）：打开内置 **虚拟键盘工具 (`ToolID.virtualKeyboard`)**（工具内短按 `TV` 退出、长按 `TV` 下→上→左→右循环移位）；长按（≥ 220ms）：打开内置 **应用切换工具 (`ToolID.appSwitcher`)**（保持 macOS 原生 `⌘Tab` 图标条开启，`←/→/↑/↓/音±/菜单` 选应用、`OK` 确认、`返回` 取消、`主页` 隐藏选中应用） |
 
 ### 5.2 `标签` 层（`.tab`：浏览器 / 终端 / IDE / 访达多标签与文档浏览）
 
@@ -216,7 +216,7 @@ flowchart TD
 | `Menu` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Cmd+R`（刷新）；双击：`Cmd+T`（新建标签）；长按（≥ 260ms）：`Cmd+L`（聚焦地址栏） |
 | `Vol+` | `tap` / `doubleTap` / `hold (.continuous)` | 单击：`Page Up`；双击：`Home`（回顶部）；按住（≥ 200ms）：120 Hz 平滑上滚 |
 | `Vol-` | `tap` / `doubleTap` / `hold (.continuous)` | 单击：`Page Down`；双击：`End`（到底部）；按住（≥ 200ms）：120 Hz 平滑下滚 |
-| `Voice` / `TV` | 同全局锚点 | 短按双击 `fn` / 双击切麦源 / 长按 `fn` 说话；`TV` 0ms 打开虚拟键盘 |
+| `Voice` / `TV` | 同全局锚点 | 短按双击 `fn` / 双击切麦源 / 长按 `fn` 说话；`TV` 单击打开虚拟键盘 / 长按（≥ 220ms）打开应用切换 |
 
 ### 5.3 `影音` 层（`.media`：视频、音乐与演示通用控制）
 
@@ -231,7 +231,7 @@ flowchart TD
 | `Menu` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：下一曲；双击：上一曲；长按（≥ 260ms）：全局播放/暂停（后台音乐不受焦点影响） |
 | `Vol+ / Vol-` | `hold (.repeat, fireOnDown: true)` | 0ms 即触系统音量 `+ / -`（支持快速连按不误触静音），按住（≥ 240ms）80ms 连发调节 |
 | `Voice` | `tap` / `doubleTap` / `hold (.continuous)` | 同全局锚点（短按双击 `fn` / 双击切换麦源 / 长按 `fn` 说话） |
-| `TV` | `tap` | 同全局锚点（0ms 打开内置 **虚拟键盘工具**） |
+| `TV` | `tap` / `hold (.trigger)` | 同全局锚点（单击打开 **虚拟键盘工具** / 长按 ≥ 220ms 打开 **应用切换工具**） |
 
 ---
 
@@ -247,7 +247,7 @@ flowchart TD
 
 ## 7. 内置虚拟键盘工具 (`ToolID.virtualKeyboard`)
 
-- **进出与窗口层级**：默认层 **`TV` 单击 0ms 打开**；工具内 **`TV` 短按退出、`TV` 长按（≥ 240ms）按「下 → 上 → 左 → 右」循环移位并持久化记忆停靠位置（默认底部）**；采用非激活紧凑悬浮 `NSPanel`（`.statusBar` 层级），绝不抢夺当前输入框焦点，同时不遮挡微信/系统中文输入法候选词浮窗。
+- **进出与窗口层级**：全层 **`TV` 单击（松手即开）打开**；工具内 **`TV` 短按退出、`TV` 长按（≥ 240ms）按「下 → 上 → 左 → 右」循环移位并持久化记忆停靠位置（默认底部）**；采用非激活紧凑悬浮 `NSPanel`（`.statusBar` 层级），绝不抢夺当前输入框焦点，同时不遮挡微信/系统中文输入法候选词浮窗。
 - **5 页 10×5 统一正交矩阵（`VirtualKeyboardPageSpec`，支持留白格自动跳过与中英文条件标点渲染，`Vol±` 短按循环切页，按 `输入 → 导航 → 符号 → 数字 → 系统` 排布）**：
   1. **`输入`**：顶排主键盘标准数字 **`1–0`**（`digit1–digit0`，直接支撑双拼重码选字与 `⌘1–9` 切标签）+ 完整 QWERTY（`R2C9` 为微软双拼 `;`）；随当前 macOS 输入法实时条件渲染中文标点（如 `；：，。《》？` 与数字排 Shift 标点 `！¥……（）`）。
   2. **`导航`**：紧邻 `输入` 页右侧——左 5×4 定制编辑导航（`Esc / PgUp / Del`、`` ` `` / `Home / PgDn / End / ⌫`、`Tab / ↑ / ↩`、`Space / ← ↓ → / Space`，支持 `⌘\`` 同应用切窗）+ 空列分隔 + 右侧高频编辑快捷键（`全选 / 复制 / 粘贴 / 剪切`、`撤销 / 重做 / 搜索 / 保存`、`聚焦 / 剪贴 / 中英`）。

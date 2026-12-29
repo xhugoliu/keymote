@@ -134,11 +134,11 @@ enum KeymoteSelfTest {
             return 1
         }
 
-        // Verify unified 30s idle auto-dismiss for overlays (Virtual Keyboard)
-        let vkOpen = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: 1_000_000_000)))
-        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: 1_040_000_000)))
-        let vkIdle = engine.handle(.timerFired(.overlayIdle, atNs: 31_000_000_000))
-        guard vkOpen.effects.contains(.scheduleTimer(.overlayIdle, fireAtNs: 31_000_000_000)),
+        // Verify unified 30s idle auto-dismiss for overlays (Virtual Keyboard via TV release)
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: 1_000_000_000)))
+        let vkOpen = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: 1_040_000_000)))
+        let vkIdle = engine.handle(.timerFired(.overlayIdle, atNs: 31_040_000_000))
+        guard vkOpen.effects.contains(.scheduleTimer(.overlayIdle, fireAtNs: 31_040_000_000)),
               vkIdle.effects == [.closeTool(.virtualKeyboard)],
               vkIdle.hud.activeToolID == nil else {
             fputs("Self-test failed: 30s overlay idle auto-dismiss mismatch\n", stderr)

@@ -244,6 +244,7 @@ struct ProfileConfigTests {
 
         // Reloading profile closes any open tool and updates toolReferences
         _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: 200_000_000)))
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: 240_000_000)))
         #expect(engine.activeToolID == .virtualKeyboard)
         let reloadOut = engine.handle(.reloadProfile(KeymoteProfile.builtinDefault(), atNs: 300_000_000))
         #expect(reloadOut.effects.contains(.closeTool(.virtualKeyboard)))

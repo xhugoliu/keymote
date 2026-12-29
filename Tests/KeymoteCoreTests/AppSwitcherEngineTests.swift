@@ -62,13 +62,13 @@ struct AppSwitcherEngineTests {
         #expect(sw2.cancelExternal().isEmpty)
     }
 
-    @Test("引擎集成：窗口层菜单短按 Cmd+Tab、双击 Cmd+Shift+Tab、长按打开应用切换；仅电源键回退、语音键隔离防破坏 ⌘")
-    func engineIntegrationWithWindowMenuAndPowerOnlyFallback() {
+    @Test("引擎集成：全层长按 TV 键打开应用切换（跨窗口/标签/影音层一致），窗口层菜单长按触发聚焦搜索；仅电源键回退、语音键隔离防破坏 ⌘")
+    func engineIntegrationWithGlobalTVHoldAndPowerOnlyFallback() {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
 
-        // Short tap Menu on Window -> fires Cmd+Tab after doubleTap window
+        // Window Menu: tap -> Cmd+Tab, doubleTap -> Cmd+Shift+Tab, hold (260ms) -> Cmd+Space (Spotlight)
         let tapDown = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(100))))
-        #expect(tapDown.effects == [.scheduleTimer(.hold, fireAtNs: ms(320))])
+        #expect(tapDown.effects == [.scheduleTimer(.hold, fireAtNs: ms(360))])
         let tapUp = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(180))))
         #expect(tapUp.effects == [
             .cancelTimer(.hold),
@@ -79,7 +79,6 @@ struct AppSwitcherEngineTests {
             .performAction(.keyChord(KeyChord(modifiers: [.leftCommand], key: .tab))),
         ])
 
-        // Double tap Menu on Window -> fires Cmd+Shift+Tab immediately on 2nd down
         _ = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(450))))
         _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(490))))
         let doubleDown = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(560))))
@@ -89,30 +88,38 @@ struct AppSwitcherEngineTests {
         ])
         _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(600))))
 
-        // Hold Menu (>= 220ms) -> opens ToolID.appSwitcher & schedules 30s idle guard
-        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(700))))
-        let holdOpen = engine.handle(.timerFired(.hold, atNs: ms(920)))
-        #expect(holdOpen.effects == [.openTool(.appSwitcher), .scheduleTimer(.overlayIdle, fireAtNs: ms(30_920))])
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(620))))
+        let spotlightHold = engine.handle(.timerFired(.hold, atNs: ms(880)))
+        #expect(spotlightHold.effects == [
+            .performAction(.keyChord(KeyChord(modifiers: [.leftCommand], key: .space))),
+        ])
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(900))))
+
+        // Switch to Media layer and verify TV hold (>= 220ms) opens ToolID.appSwitcher globally
+        _ = engine.handle(.selectLayer(.media, atNs: ms(910)))
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(920))))
+        let holdOpen = engine.handle(.timerFired(.hold, atNs: ms(1140)))
+        #expect(holdOpen.effects == [.openTool(.appSwitcher), .scheduleTimer(.overlayIdle, fireAtNs: ms(31_140))])
         #expect(holdOpen.hud.activeToolID == .appSwitcher)
-        // Releasing entry Menu key is swallowed
-        let holdUp = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(980))))
+        // Releasing entry TV key is swallowed
+        let holdUp = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(1180))))
         #expect(holdUp.effects.isEmpty)
 
         // Voice key inside appSwitcher does NOT fall back to base voice shortcut (forwarded & swallowed safely)
-        let voiceEdge = PhysicalKeyEdge(key: .voice, kind: .down, timestampNs: ms(1050))
+        let voiceEdge = PhysicalKeyEdge(key: .voice, kind: .down, timestampNs: ms(1250))
         let voiceInTool = engine.handle(.keyEdge(voiceEdge))
         #expect(voiceInTool.effects == [
             .forwardToTool(toolID: .appSwitcher, edge: voiceEdge),
-            .scheduleTimer(.overlayIdle, fireAtNs: ms(31_050)),
+            .scheduleTimer(.overlayIdle, fireAtNs: ms(31_250)),
         ])
-        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(1090))))
+        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(1290))))
 
         // Power hold inside appSwitcher closes tool and opens Overview right on the App Switcher tab
-        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1150))))
-        let powerHold = engine.handle(.timerFired(.hold, atNs: ms(1410)))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1350))))
+        let powerHold = engine.handle(.timerFired(.hold, atNs: ms(1610)))
         #expect(powerHold.effects == [
             .closeTool(.appSwitcher),
-            .scheduleTimer(.overlayIdle, fireAtNs: ms(31_410)),
+            .scheduleTimer(.overlayIdle, fireAtNs: ms(31_610)),
         ])
         #expect(powerHold.hud.activeToolID == nil)
         #expect(powerHold.hud.showOverview)
