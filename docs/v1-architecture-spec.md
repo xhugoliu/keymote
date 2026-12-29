@@ -212,7 +212,7 @@ flowchart TD
 | `↑ / ↓ / ← / →` | `tap` / `hold (.continuous)` | 同 `窗口` 层（单击方向键 / 按住 120 Hz 平滑光标） |
 | `OK` | `tap` / `doubleTap` / `hold (.trigger)` | 同 `窗口` 层（左键 / 回车 / 长按网格指针） |
 | `Back` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Cmd+Shift+[`（上一标签）；双击：`Cmd+Shift+]`（下一标签）；长按（≥ 320ms）：`Cmd+W`（关闭当前标签） |
-| `Home` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Cmd+[`（页面后退）；双击：`Cmd+]`（页面前进）；长按（≥ 280ms）：宏 `Cmd+T → Cmd+L`（新建标签并聚焦地址栏） |
+| `Home` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Cmd+[`（页面后退）；双击：`Cmd+]`（页面前进）；长按（≥ 280ms）：`Cmd+F`（页内查找） |
 | `Menu` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Cmd+R`（刷新）；双击：`Cmd+T`（新建标签）；长按（≥ 260ms）：`Cmd+L`（聚焦地址栏） |
 | `Vol+` | `tap` / `doubleTap` / `hold (.continuous)` | 单击：`Page Up`；双击：`Home`（回顶部）；按住（≥ 200ms）：120 Hz 平滑上滚 |
 | `Vol-` | `tap` / `doubleTap` / `hold (.continuous)` | 单击：`Page Down`；双击：`End`（到底部）；按住（≥ 200ms）：120 Hz 平滑下滚 |

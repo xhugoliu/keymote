@@ -159,7 +159,7 @@ struct KeymoteEngineTests {
         #expect(volDownUp.effects == [.endContinuous(.smoothScroll(.down))])
     }
 
-    @Test("标签层（.tab）：切标签/关页、后退/前进/新建标签宏、刷新/恢复/地址栏与翻页/顶底/平滑滚屏")
+    @Test("标签层（.tab）：切标签/关页、后退/前进/页内查找、刷新/新建标签/地址栏与翻页/顶底/平滑滚屏")
     func defaultTabLayerBindings() {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
         _ = engine.handle(.selectLayer(.tab, atNs: ms(10)))
@@ -182,7 +182,7 @@ struct KeymoteEngineTests {
         #expect(backHold.effects == [.performAction(.keyChord(KeyChord(modifiers: [.leftCommand], key: .w)))])
         _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(980))))
 
-        // Home: tap -> Cmd+[, doubleTap -> Cmd+], hold -> New Tab + Focus Address Bar macro
+        // Home: tap -> Cmd+[, doubleTap -> Cmd+], hold -> Cmd+F (find)
         _ = engine.handle(.keyEdge(.init(key: .home, kind: .down, timestampNs: ms(1020))))
         _ = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(1060))))
         let homeTap = engine.handle(.timerFired(.doubleTap, atNs: ms(1290)))
@@ -196,12 +196,7 @@ struct KeymoteEngineTests {
 
         _ = engine.handle(.keyEdge(.init(key: .home, kind: .down, timestampNs: ms(1540))))
         let homeHold = engine.handle(.timerFired(.hold, atNs: ms(1820)))
-        if case .performAction(.macro(let macro)) = homeHold.effects.first {
-            #expect(macro.steps.count == 2)
-            #expect(macro.label == "新建标签")
-        } else {
-            Issue.record("Expected tab Home hold to emit new-tab macro")
-        }
+        #expect(homeHold.effects == [.performAction(.keyChord(KeyChord(modifiers: [.leftCommand], key: .f)))])
         _ = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(1860))))
 
         // Menu: tap -> Cmd+R, doubleTap -> Cmd+T, hold -> Cmd+L

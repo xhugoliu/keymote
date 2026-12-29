@@ -188,7 +188,7 @@ public enum DefaultKeymap {
             bindings: windowBindings
         )
 
-        // 2. 标签层：浏览器 / 终端 / IDE / 访达多标签与文档浏览（切标签/关标签、后退/前进/新建标签、刷新/恢复/地址栏、翻页/顶底/平滑滚）
+        // 2. 标签层：浏览器 / 终端 / IDE / 访达多标签与文档浏览（切标签/关标签、后退/前进/页内查找、刷新/新建标签/地址栏、翻页/顶底/平滑滚）
         var tabBindings = dpadArrowPointerBindings
         tabBindings[.power] = powerCycleBehavior
         tabBindings[.ok] = okPointerBehavior
@@ -202,20 +202,9 @@ public enum DefaultKeymap {
         tabBindings[.home] = KeyBehavior(
             tap: .keyChord(KeyChord(modifiers: [.leftCommand], key: .leftBracket)),
             doubleTap: .keyChord(KeyChord(modifiers: [.leftCommand], key: .rightBracket)),
-            hold: .trigger(
-                .macro(
-                    MacroAction(
-                        steps: [
-                            .keyChord(KeyChord(modifiers: [.leftCommand], key: .t)),
-                            .keyChord(KeyChord(modifiers: [.leftCommand], key: .l)),
-                        ],
-                        defaultDelayMs: 20,
-                        label: "新建标签"
-                    )
-                )
-            ),
+            hold: .trigger(.keyChord(KeyChord(modifiers: [.leftCommand], key: .f))),
             timing: TimingOverride(holdMs: 280),
-            hudLabel: "后退/新建"
+            hudLabel: "后退/查找"
         )
         tabBindings[.menu] = KeyBehavior(
             tap: .keyChord(KeyChord(modifiers: [.leftCommand], key: .r)),

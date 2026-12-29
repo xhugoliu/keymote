@@ -528,4 +528,4 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
    - `KeymoteRuntime` 原子重载闭环（关工具/防卡键/更新引擎与工具配置/保留 `UserDefaults` 麦源/Last-Known-Good 回滚/忽略自身菜单栏激活）；
    - `ActionExecutor` 外部命令默认关闭总开关拦截 + 非阻塞并发子进程回收；
    - `StatusBarController`、`OverviewOverlayView`、`HUDWindowController`（移除模式角标并在未连接遥控器时静默跟层）、`VirtualKeyboardController`（支持自定义行列数动态面板尺寸）与 `--validate-config [path] [--json]` / `--print-schema` CLI；
-   - `KeymoteMacTests` 共 18 项 macOS 单测全绿（合计 77 项），已升级至 `v0.8.1 (build 13)` 并通过 `./scripts/build-app.sh --install --launch` 验收。
+   - `KeymoteMacTests` 共 18 项 macOS 单测全绿（合计 77 项），已升级至 `v0.8.2 (build 14)` 并通过 `./scripts/build-app.sh --install --launch` 验收。
