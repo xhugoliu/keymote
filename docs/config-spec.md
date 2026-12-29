@@ -1,6 +1,6 @@
 # Keymote 外部声明式配置与热重载规范
 
-> 状态：**活跃设计规范（2026-12-29 同步，`v0.8.0` 3 层默认预设 + 内置浏览器/影音一次性自动切层 + 全量可配置）**，作为 Keymote 外部声明式 JSONC 配置文件、增量预设合并、JSON Schema 校验、父目录级热重载、CLI 校验与外部命令安全边界的唯一技术规范。  
+> 状态：**活跃设计规范（2026-12-29 同步，`v0.9.0` 3 层默认预设 + 内置浏览器/影音一次性自动切层 + 5 方位 HUD 胶囊 + 全量可配置）**，作为 Keymote 外部声明式 JSONC 配置文件、增量预设合并、JSON Schema 校验、父目录级热重载、CLI 校验与外部命令安全边界的唯一技术规范。  
 > **1.0.0 前快速迭代策略**：当前处于 `0.x.y` 快速演进期，**允许对配置 Schema / DSL 做破坏性变更，不保留历史配置兼容别名或迁移提示**，始终以最新 `keymote.schema.json` 与本文档为准。  
 > 配套架构基线见 [v1-architecture-spec.md](v1-architecture-spec.md) 与 [voice-mic-spec.md](voice-mic-spec.md)；硬件边界严格遵循 [hardware-dossier.md](hardware-dossier.md)（严格 `1KRO`、`RC003` 13 键、ATVV HTT-only）。
 
@@ -13,7 +13,7 @@
 3. **预设 + 增量覆盖（Preset + Override）**：默认 `extends: "builtin:default"`，用户只需写差异项即可定制，官方升级默认键位与工具时零冲突自动继承；需要从零自建时可显式写 `extends: "none"`。支持声明式公共键模板 `templates`，加载期静态展开，保持引擎运行时“单层独立、无隐式穿透”语义。
 4. **声明式配置与运行态偏好静动分离**：
    - **配置文件** 负责静态声明：层与 13 键绑定、共享模板、`appRules`、`timing`、指针/滚轮速度曲线、`toolFallbackKeys`、语音热键与会话高级时序参数、工具基础参数；
-   - **`UserDefaults`** 负责运行态高频切换：当前语音麦源（`selectedSource`）、路由模式（`routingMode`）、遥控器增益（`remoteMicGainPercent`）及外部命令授权开关。**热重载绝不覆盖用户刚在菜单栏或遥控器上切换好的当前麦源。**
+   - **`UserDefaults`** 负责运行态高频切换：当前语音麦源（`selectedSource`）、路由模式（`routingMode`）、遥控器增益（`remoteMicGainPercent`）、虚拟键盘停靠位置记忆（默认 `bottom`）及外部命令授权开关。**热重载绝不覆盖用户刚在菜单栏或遥控器上切换好的当前麦源与虚拟键盘位置（除非配置显式修改 `initialDockPosition`）。**
 5. **全量可配置（面向 AI Agent + 未来 GUI 双消费者）**：整份 `KeymoteProfile`（含主层/自定义层、`appRules`、时序、速度曲线、语音热键与时序、`tools.gridPointer.levels` 自定义拓扑、`tools.virtualKeyboard.pages` / `pageOrder` 单格增量补丁与整页矩阵）已 100% 开放并支持无损导出回读；同时提供 `--validate-config [path] [--json]` 与 `--print-schema` 无头 CLI 便于 AI Agent 闭环校验。
 6. **命令安全边界**：外部配置中的 `runCommand` 默认受菜单栏「允许执行外部命令」总开关保护（默认关闭），开启前拦截执行并给出清晰引导，同时不阻断配置文件内其他正常键位。
 7. **多层与按需层体验**：仅 `layerOrder` 显式列出的层参与 `Power` 单击循环；App 专属层与 `&osl` 前缀层归为按需层不污染主循环；菜单栏超过 3 层自动切为紧凑下拉选择器；临时前缀层犹豫提示暂沿用全屏总览。
@@ -114,6 +114,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
 | `layerOrder` | `string[]` | `["window", "tab", "media"]` | `Power` 单击循环与菜单栏主序；未列入此数组的层为按需层（App / 前缀） |
 | `timing` | `object` | 见 4.6 | 全局手势与 30 秒无操作退出阈值（局部覆盖） |
 | `motion` | `object` | 见 4.6 | 全局指针与平滑滚轮默认速度曲线（局部覆盖，未单配曲线的按键自动继承） |
+| `hud` | `object` | `{ "pillPosition": "center" }` | 悬浮状态胶囊位置（`top` / `bottom` / `left` / `right` / `center`，默认居中） |
 | `templates` | `{ [name]: { [KeyID]: KeyBehavior \| null } }` | `{}` | 声明式跨层共享键模板（加载期静态展开） |
 | `layers` | `{ [LayerID]: LayerPatch \| null }` | `{}` | 层的增量覆盖、新增或删除（设为 `null` 删除内置层） |
 | `appRulesMode` | `"replace" \| "prepend" \| "append"` | `"replace"` | `appRules` 与内置浏览器/影音规则的合并方式（传 `"appRules": []` 可关闭默认自动切层） |
@@ -517,15 +518,15 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
 
 ---
 
-## 8. 落地与验收状态（`v0.8.0` 全量完成）
+## 8. 落地与验收状态（`v0.9.0` 全量完成）
 
 1. **阶段 1（`KeymoteCore` 全量配置内核 + 单测 · ✅ 已落地）**：
-   - `CodingKeyRepresentable`、`Keymap.cycleLayerIDs` / `allOrderedLayerIDs`、`KeymoteProfile`、`KeymoteEngine.reloadProfile` 及零“手动/自动”模式心智负担的单一 `currentLayerID` 一次性应用进入自动切层（内置主流浏览器 → `tab`、主流影音应用含 Apple Music → `media`，未命中维持原选中层）；
-   - `JSONCPreprocessor`（带行列映射的零依赖注释/尾逗号剥离）、`KeyChordDSL`、`ProfileCodec`（全量覆盖 3 层默认预设 `window/tab/media`、`voiceToggle:*N`、`resetLayer`、`appRules` 及删除内置层时自动裁剪继承规则、`timing`、`motion`、`voice`、`tools.gridPointer.levels`、`tools.virtualKeyboard.pages`/`pageOrder` 与 100% 无损导出，不保留历史兼容包袱）、`ProfileValidator`（含网格分级与虚拟键盘逐格动作深校验）、`ProfileJSONSchema`；
-   - `KeymoteCoreTests` 共 59 项核心单测全绿。
+   - `CodingKeyRepresentable`、`Keymap.cycleLayerIDs` / `allOrderedLayerIDs`、`KeymoteProfile`（含 `HUDConfig.pillPosition` 5 方位）、`KeymoteEngine.reloadProfile` 及零“手动/自动”模式心智负担的单一 `currentLayerID` 一次性应用进入自动切层（内置主流浏览器 → `tab`、主流影音应用含 Apple Music → `media`，未命中维持原选中层）；
+   - `JSONCPreprocessor`（带行列映射的零依赖注释/尾逗号剥离）、`KeyChordDSL`、`ProfileCodec`（全量覆盖 3 层默认预设 `window/tab/media`、`hud.pillPosition`、`voiceToggle:*N`、`resetLayer`、`appRules` 及删除内置层时自动裁剪继承规则、`timing`、`motion`、`voice`、`tools.gridPointer.levels`、`tools.virtualKeyboard.pages`/`pageOrder` 与 100% 无损导出，不保留历史兼容包袱）、`ProfileValidator`（含网格分级与虚拟键盘逐格动作深校验）、`ProfileJSONSchema`；
+   - `KeymoteCoreTests` 共 60 项核心单测全绿。
 2. **阶段 2（`KeymoteMac` 热重载与安全护栏 + `KeymoteApp` UI & CLI 闭环 · ✅ 已落地）**：
    - `ConfigStore` + `ConfigFileWatcher`（父目录监听 + 200ms 防抖 + SHA256 去重 + 首次模板与 Schema 生成）；
    - `KeymoteRuntime` 原子重载闭环（关工具/防卡键/更新引擎与工具配置/保留 `UserDefaults` 麦源/Last-Known-Good 回滚/忽略自身菜单栏激活）；
-   - `ActionExecutor` 外部命令默认关闭总开关拦截 + 非阻塞并发子进程回收；
-   - `StatusBarController`、`OverviewOverlayView`、`HUDWindowController`（移除模式角标并在未连接遥控器时静默跟层）、`VirtualKeyboardController`（支持自定义行列数动态面板尺寸）与 `--validate-config [path] [--json]` / `--print-schema` CLI；
-   - `KeymoteMacTests` 共 18 项 macOS 单测全绿（合计 77 项），已升级至 `v0.8.2 (build 14)` 并通过 `./scripts/build-app.sh --install --launch` 验收。
+   - `ActionExecutor` 外部命令默认关闭总开关拦截 + 非阻塞并发子进程回收 + 离散动作胶囊反馈白名单；
+   - `StatusBarController`、`OverviewOverlayView`、`HUDWindowController`（移除模式角标、未连接遥控器时静默跟层、支持上下左右中 5 方位胶囊停靠默认居中）、`VirtualKeyboardController`（支持自定义行列数动态面板尺寸与 `UserDefaults` 停靠位置记忆默认底部）与 `--validate-config [path] [--json]` / `--print-schema` CLI；
+   - `KeymoteMacTests` 共 18 项 macOS 单测全绿（合计 78 项），已升级至 `v0.9.0 (build 15)` 并通过 `./scripts/build-app.sh --install --launch` 验收。

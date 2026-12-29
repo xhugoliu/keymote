@@ -8,6 +8,7 @@ public struct RuntimeStateSnapshot: Equatable, Sendable {
     public let shieldActive: Bool
     public let statusMessage: String
     public let hud: HUDSnapshot
+    public let hudConfig: HUDConfig
     public let voice: VoiceSessionSnapshot
     public let config: ConfigStateSnapshot
     public let frontmostBundleID: String?
@@ -20,6 +21,7 @@ public struct RuntimeStateSnapshot: Equatable, Sendable {
         shieldActive: Bool,
         statusMessage: String,
         hud: HUDSnapshot,
+        hudConfig: HUDConfig = .default,
         voice: VoiceSessionSnapshot = VoiceSessionSnapshot(),
         config: ConfigStateSnapshot = ConfigStateSnapshot(),
         frontmostBundleID: String? = nil,
@@ -31,6 +33,7 @@ public struct RuntimeStateSnapshot: Equatable, Sendable {
         self.shieldActive = shieldActive
         self.statusMessage = statusMessage
         self.hud = hud
+        self.hudConfig = hudConfig
         self.voice = voice
         self.config = config
         self.frontmostBundleID = frontmostBundleID
@@ -660,6 +663,7 @@ public final class KeymoteRuntime: @unchecked Sendable {
             shieldActive: shield.isActive,
             statusMessage: statusMessage,
             hud: hudOverride ?? engine.hudSnapshot,
+            hudConfig: activeProfile.hud,
             voice: voiceSnapshot,
             config: configSnapshot,
             frontmostBundleID: lastExternalFrontmostBundleID,

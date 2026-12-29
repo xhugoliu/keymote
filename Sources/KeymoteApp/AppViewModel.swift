@@ -25,6 +25,7 @@ final class AppViewModel: ObservableObject {
             shieldActive: false,
             statusMessage: "正在初始化…",
             hud: KeymoteEngine(profile: initialProfile).hudSnapshot,
+            hudConfig: initialProfile.hud,
             voice: VoiceSessionSnapshot(),
             config: initialConfig,
             frontmostBundleID: nil

@@ -184,14 +184,44 @@ final class HUDWindowController {
 
         if let visibleFrame = screen?.visibleFrame {
             let shadowPad = KM.Layout.shadowCanvasPad
+            let edge = KM.Layout.screenEdge
+            let contentWidth = min(640, max(240, visibleFrame.width - edge * 2))
             let pillHeightBudget: CGFloat = 36
             let size = NSSize(
-                width: 640 + shadowPad * 2,
+                width: contentWidth + shadowPad * 2,
                 height: pillHeightBudget + shadowPad * 2
             )
-            let x = visibleFrame.midX - size.width / 2
-            let y = visibleFrame.minY + KM.Layout.screenEdge - shadowPad
-            pillPanel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
+            let origin: CGPoint = switch snapshot.hudConfig.pillPosition {
+            case .center:
+                CGPoint(
+                    x: visibleFrame.midX - size.width / 2,
+                    y: visibleFrame.midY - size.height / 2
+                )
+            case .top:
+                CGPoint(
+                    x: visibleFrame.midX - size.width / 2,
+                    y: visibleFrame.maxY - size.height - edge + shadowPad
+                )
+            case .bottom:
+                CGPoint(
+                    x: visibleFrame.midX - size.width / 2,
+                    y: visibleFrame.minY + edge - shadowPad
+                )
+            case .left:
+                CGPoint(
+                    x: visibleFrame.minX + edge - shadowPad,
+                    y: visibleFrame.midY - size.height / 2
+                )
+            case .right:
+                CGPoint(
+                    x: visibleFrame.maxX - size.width - edge + shadowPad,
+                    y: visibleFrame.midY - size.height / 2
+                )
+            }
+            pillPanel.setFrame(
+                NSRect(x: origin.x.rounded(), y: origin.y.rounded(), width: size.width, height: size.height),
+                display: true
+            )
         }
         pillPanel.orderFrontRegardless()
     }
@@ -207,6 +237,16 @@ final class HUDWindowController {
 private struct LayerPillRootView: View {
     @ObservedObject var viewModel: AppViewModel
     @ObservedObject var bannerModel: HUDPillBannerModel
+
+    private var pillAlignment: Alignment {
+        switch viewModel.snapshot.hudConfig.pillPosition {
+        case .center: return .center
+        case .top: return .top
+        case .bottom: return .bottom
+        case .left: return .leading
+        case .right: return .trailing
+        }
+    }
 
     var body: some View {
         let hud = viewModel.snapshot.hud
@@ -290,6 +330,6 @@ private struct LayerPillRootView: View {
                 )
         )
         .padding(KM.Layout.shadowCanvasPad)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: pillAlignment)
     }
 }

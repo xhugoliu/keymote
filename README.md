@@ -6,13 +6,13 @@
 
 把 **小米蓝牙遥控器 2 Pro (`RC003`)** 改造成面向 macOS 的单手无线输入设备（支持冬天揣口袋盲操）：围绕 **13 键 1KRO 独立层状态机**、**Clickey 风格全屏总览与内置网格指针工具**、**内置无焦点正交虚拟键盘**、**120 Hz 平滑光标与触控板级滚轮**、以及 **多麦源选择与 RC003 BLE ATVV 无线麦（MIT 虚拟声卡驱动）**。
 
-> 当前阶段：**v0.8 桌面控制（默认 3 层 `窗口 / 标签 / 影音` + 主流浏览器/影音应用一次性自动切层）、内置网格指针、内置虚拟键盘、内置原生 `⌘Tab` 交互应用切换、多麦源 / 遥控器无线麦（ATVV + MIT `KeymoteMic.driver`）与全量外部声明式 JSONC 配置热重载均已落地（SwiftPM 三模块 + 77 项 Swift Testing 单测，可安装至 `/Applications/Keymote.app` 直接日常使用；当前处于 1.0.0 前快速迭代期，允许破坏性变更，不保留历史配置兼容）**。
+> 当前阶段：**v0.9 桌面控制（默认 3 层 `窗口 / 标签 / 影音` + 主流浏览器/影音应用一次性自动切层 + 可配置 5 方位 HUD 胶囊）、内置网格指针、内置虚拟键盘（记忆停靠位置）、内置原生 `⌘Tab` 交互应用切换、多麦源 / 遥控器无线麦（ATVV + MIT `KeymoteMic.driver`）与全量外部声明式 JSONC 配置热重载均已落地（SwiftPM 三模块 + 78 项 Swift Testing 单测，可安装至 `/Applications/Keymote.app` 直接日常使用；当前处于 1.0.0 前快速迭代期，允许破坏性变更，不保留历史配置兼容）**。
 
 ## 已实现能力
 
 - **全量外部声明式配置与热重载（`~/.config/keymote/config.jsonc`）**：
   - 零三方依赖 **JSONC**（支持注释与尾逗号）+ 自动导出伴生 **`keymote.schema.json`**（VS Code / Cursor / Zed 与 AI Agent 开箱补全与校验），支持 `KEYMOTE_CONFIG` 环境变量覆盖及 `--validate-config [path] [--json]` / `--print-schema` 无头 CLI；
-  - 默认 `extends: "builtin:default"` 增量覆盖与声明式 `templates` 共享模板（也支持 `extends: "none"` 从零接管），100% 覆盖自定义层、按需 App 自动层（`appRules`）、全局 `timing` / 光标与滚轮速度曲线、语音热键与时序、**网格指针 `levels` 拓扑**及**虚拟键盘 `pages` / `pageOrder` 单格补丁与整页矩阵**（动态适配面板尺寸）；
+  - 默认 `extends: "builtin:default"` 增量覆盖与声明式 `templates` 共享模板（也支持 `extends: "none"` 从零接管），100% 覆盖自定义层、按需 App 自动层（`appRules`）、状态胶囊停靠位置（`hud.pillPosition`：`top/bottom/left/right/center`，默认居中）、全局 `timing` / 光标与滚轮速度曲线、语音热键与时序、**网格指针 `levels` 拓扑**及**虚拟键盘 `pages` / `pageOrder` 单格补丁与整页矩阵**（动态适配面板尺寸）；
   - 父目录级监听 + 200ms 防抖 + SHA256 去重（免疫编辑器原子保存换 inode），解析/语义报错自动保持上一有效版本（Last-Known-Good）并在菜单栏与 HUD 提示；热重载绝不覆盖 `UserDefaults` 运行态麦源选择；`runCommand` 外部命令默认受菜单栏总开关拦截保护并采用非阻塞并发执行；菜单栏超过 3 层自动切为紧凑下拉选择器并支持一键复制当前前台 App Bundle ID。
 
 - **零拆机原厂直连 + 原生键屏蔽**：基于 macOS `IOHIDDevice + IOHIDManager` 双路去重读取 13 颗原始按键，启动时通过 `hidutil` 仅对 `RC003` 屏蔽原生系统键，退出自动恢复。
@@ -27,7 +27,7 @@
   - **全屏总览 (`Overview`)**：长按 `电源键` 打开并全量接管 13 键，一屏统一查阅全部 **层**（默认内置 `窗口 / 标签 / 影音` 三层）与 **工具**（`网格指针 / 虚拟键盘 / 应用切换`）的 SayAll 展开三手势图（中置 `RC003` + 贝塞尔引线）；支持 `←/→`（或 `音±`）切换、`↑/↓` 在层与工具间快跳、`OK` 直接切层或启动工具、`返回/电源` 关闭不漏键；
   - **内置原生 `⌘Tab` 交互应用切换 (`ToolID.appSwitcher`)**：`窗口` 层 `菜单` 键短按 `Cmd+Tab` 秒切最近应用、长按（≥ 220ms）唤出并保持 macOS 原生 `⌘Tab` 图标栏（配底部极简提示条），支持 `←/→/↑/↓/音±/菜单` 连续选应用、`OK` 确认切入、`返回` 取消、`主页` 隐藏选中应用（`⌘H`），断连/超时/电源切层自动发 `Esc` 并释放 `⌘` 绝不卡键；
   - **内置网格指针工具 (`ToolID.gridPointer`)**：`OK` 长按对称进/退，采用 **6 级 `2×2` 四叉树（`1/4096` 精度）+ `3+2+1` 矢量方向箭头组合预览**（`8×8` 三箭头 → `4×4` 两箭头 → `2×2` 单箭头），内置 5 态点击动作（左/右/双击/仅移动/两段式平滑拖拽）与多屏切换；
-  - **内置无焦点虚拟键盘 (`ToolID.virtualKeyboard`)**：默认层 `TV` 单击 0ms 打开，工具内短按 `TV` 退出、长按 `TV` 下→上→左→右循环移位，`.statusBar` 紧凑悬浮面板（不抢焦点、不遮挡中文输入法候选窗）；提供 **5 页 10×5 正交布局**（支持留白格自动跳过与中英文条件标点渲染：`输入`含顶排数字 `1–0` 与微软双拼 `;`、`导航`含定制编辑导航与全选/复制/粘贴/剪切/撤销/搜索、`符号`含单符与 7 颗成对自动置中宏并随输入法动态切换 `[]↔【】` 等中文标点、`数字`含纯正 macOS `Keypad` 18 键、`系统`左 5×4 `F1–F20` + 右 5×4 原生调用调度中心/显示桌面/应用窗口/锁屏/强退/截屏及音量媒体）、`p31n` 对称左右可叠加三态修饰键栏（且 4 颗左修饰键直接映射至 `返回/主页/音+/音-` 长按）、十字盘长按半行跳/纵跳顶底，以及物理键短按退格/空格/回车与 `菜单` 长按切中英。
+  - **内置无焦点虚拟键盘 (`ToolID.virtualKeyboard`)**：默认层 `TV` 单击 0ms 打开，工具内短按 `TV` 退出、长按 `TV` 下→上→左→右循环移位并持久化记忆停靠位置（默认底部），`.statusBar` 紧凑悬浮面板（不抢焦点、不遮挡中文输入法候选窗）；提供 **5 页 10×5 正交布局**（支持留白格自动跳过与中英文条件标点渲染：`输入`含顶排数字 `1–0` 与微软双拼 `;`、`导航`含定制编辑导航与全选/复制/粘贴/剪切/撤销/搜索、`符号`含单符与 7 颗成对自动置中宏并随输入法动态切换 `[]↔【】` 等中文标点、`数字`含纯正 macOS `Keypad` 18 键、`系统`左 5×4 `F1–F20` + 右 5×4 原生调用调度中心/显示桌面/应用窗口/锁屏/强退/截屏及音量媒体）、`p31n` 对称左右可叠加三态修饰键栏（且 4 颗左修饰键直接映射至 `返回/主页/音+/音-` 长按）、十字盘长按半行跳/纵跳顶底，以及物理键短按退格/空格/回车与 `菜单` 长按切中英。
 - **开箱 3 层预设（`窗口 → 标签 → 影音`）**：
   - **`窗口` 层（底座）**：120 Hz 平滑光标、`Menu` `Cmd+Tab` / `Cmd+Shift+Tab` / 长按原生 `⌘Tab` 交互应用切换条、`Back` 同应用切窗（`Cmd+\``）/ 启动台 / 长按 `Cmd+Q`（420ms 防误退）、`Home` `Esc` / `Cmd+H` / 调度中心、`Vol±` 空间切换（`Ctrl+←/→`）/ 显示桌面 / 应用窗口 / 平滑滚屏；
   - **`标签` 层**：`Back` `Cmd+Shift+[` / `Cmd+Shift+]` 切标签 / 长按 `Cmd+W` 关标签、`Home` `Cmd+[` / `Cmd+]` 后退前进 / 长按 `Cmd+F` 页内查找、`Menu` `Cmd+R` 刷新 / `Cmd+T` 新建标签 / 长按 `Cmd+L` 地址栏、`Vol±` `PgUp/PgDn` / `Home/End` 与平滑滚屏；
@@ -40,7 +40,7 @@
 # 1. 首次运行：在登录钥匙串生成本地自签证书（"Keymote Local Dev"），避免重编掉权限
 ./scripts/setup-codesign.sh
 
-# 2. 运行 77 项单测、release 编译、签名并安装拉起 /Applications/Keymote.app
+# 2. 运行 78 项单测、release 编译、签名并安装拉起 /Applications/Keymote.app
 ./scripts/build-app.sh --install --launch
 
 # 3. （可选）编译并安装 MIT 虚拟麦驱动 KeymoteMic.driver，以启用 RC003 遥控器内置麦克风
@@ -98,13 +98,13 @@ open "dist/Keymote HID Probe.app"
 
 Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-handed wireless controller for macOS (designed for eyes-free pocket operation): built around a **13-key 1KRO independent-layer state machine**, **Clickey-style full-screen Overview & built-in Grid Pointer tool**, a **non-activating orthographic Virtual Keyboard**, **120 Hz smooth pointer & trackpad-phase scrolling**, and **multi-source voice input with optional RC003 BLE ATVV wireless mic (MIT HAL driver)**.
 
-> Current phase: **v0.8 desktop engine (default 3 layers `Window / Tab / Media` + zero-mode one-shot auto-switching for mainstream browsers & media apps), built-in Grid Pointer, built-in Virtual Keyboard, built-in native `⌘Tab` interactive App Switcher, multi-source voice / RC003 BLE ATVV wireless mic (clean-room MIT `KeymoteMic.driver`), and 100%-complete external declarative JSONC config hot-reload are live (3-target SwiftPM architecture + 77 Swift Testing unit tests, installable to `/Applications/Keymote.app` for daily use; pre-1.0.0 rapid iteration — breaking changes are allowed without legacy config compatibility)**.
+> Current phase: **v0.9 desktop engine (default 3 layers `Window / Tab / Media` + zero-mode one-shot auto-switching for mainstream browsers & media apps + 5-position configurable HUD pill), built-in Grid Pointer, built-in Virtual Keyboard (remembers dock position), built-in native `⌘Tab` interactive App Switcher, multi-source voice / RC003 BLE ATVV wireless mic (clean-room MIT `KeymoteMic.driver`), and 100%-complete external declarative JSONC config hot-reload are live (3-target SwiftPM architecture + 78 Swift Testing unit tests, installable to `/Applications/Keymote.app` for daily use; pre-1.0.0 rapid iteration — breaking changes are allowed without legacy config compatibility)**.
 
 ## What's Live
 
 - **Full external declarative JSONC config, hot-reload & CLI validation (`~/.config/keymote/config.jsonc`)**:
   - Zero-dependency **JSONC** (comments + trailing commas) with auto-exported companion **`keymote.schema.json`** for editor & AI Agent autocomplete/validation (`KEYMOTE_CONFIG` override + `--validate-config [path] [--json]` & `--print-schema` headless CLI);
-  - Defaults to `extends: "builtin:default"` incremental patching + shared `templates` (or `extends: "none"` for full takeover), covering custom layers, on-demand App-Aware layers (`appRules`), `timing`, pointer/scroll speed curves, voice hotkeys/timing, **Grid Pointer `levels`**, and **Virtual Keyboard `pages` / `pageOrder`** (per-cell coordinate patches or full 2D grids with dynamic panel sizing);
+  - Defaults to `extends: "builtin:default"` incremental patching + shared `templates` (or `extends: "none"` for full takeover), covering custom layers, on-demand App-Aware layers (`appRules`), HUD status pill placement (`hud.pillPosition`: `top/bottom/left/right/center`, default `center`), `timing`, pointer/scroll speed curves, voice hotkeys/timing, **Grid Pointer `levels`**, and **Virtual Keyboard `pages` / `pageOrder`** (per-cell coordinate patches or full 2D grids with dynamic panel sizing);
   - Parent-directory watcher with 200ms debounce & SHA256 deduplication (atomic-save safe), Last-Known-Good rollback with field-path diagnostics, strict separation from runtime `UserDefaults` mic source preferences, fail-closed `runCommand` authorization toggle + non-blocking execution, 3+ layer menu dropdown, and one-click frontmost App Bundle ID copy.
 
 - **Zero-disassembly HID capture + native key shield**: Reads all 13 raw `RC003` keys via deduplicated `IOHIDDevice + IOHIDManager` callbacks while temporarily neutralizing macOS native actions via scoped `hidutil UserKeyMapping` (automatically restored on exit).
@@ -119,7 +119,7 @@ Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-hande
   - **Full-screen Overview (`Overview`)**: Hold `Power` to open a full-takeover SayAll-inspired 13-key reference covering both **Layers** (`Window / Tab / Media`) and **Tools** (`Grid Pointer / Virtual Keyboard / App Switcher`); browse with `←/→` (or `Vol±`), jump between layers & tools with `↑/↓`, press `OK` to switch layers or launch tools directly, and `Back`/`Power` to dismiss cleanly;
   - **Built-in native `⌘Tab` interactive App Switcher (`ToolID.appSwitcher`)**: On the `Window` layer, tap `Menu` for instant `Cmd+Tab` ping-pong or hold `Menu` (≥ 220ms) to keep macOS's native `⌘Tab` bar open with `←/→/↑/↓/Vol±/Menu` repeat navigation, `OK` to commit, `Back` to cancel, `Home` to hide (`⌘H`), and guaranteed `Esc + release ⌘` cleanup on disconnect/timeout/layer switch;
   - **Built-in Grid Pointer tool (`ToolID.gridPointer`)**: Symmetric `OK` long-press enter/exit, **6-level `2×2` quadtree (`1/4096` precision) with `3+2+1` vector-arrow combo previews** (`8×8` → `4×4` → `2×2` | `4×4` → `2×2` | `2×2`), 5-mode click cycle (left / right / double-click / move-only / smooth 2-stage drag), and multi-monitor switching;
-  - **Built-in non-activating Virtual Keyboard (`ToolID.virtualKeyboard`)**: 0ms `TV` tap to open, `TV` short-tap to dismiss / `TV` long-press to cycle screen-edge position (`Bottom → Top → Left → Right`), compact `.statusBar` floating panel (never steals focus or obscures IME candidate popups); **5 uniform 10×5 orthographic pages** with smart-skip spacers and live Chinese/English conditional punctuation rendering (`Input` with top-row `digit1–0` & Shuangpin `;`, `Nav` with custom navigation/backtick/Return/dual-Space + Copy/Paste/Cut/Select All/Undo/Find, `Symbols` with single symbols + 7 auto-centering pair macros adapting `[]↔【】` etc. to the active IME, `Numpad` with all 18 native macOS `kVK_ANSI_Keypad*` keys, and `System` pairing Left 5×4 `F1–F20` with Right 5×4 native macOS Mission Control / Show Desktop / App Exposé / Lock / Force Quit / Screenshot & volume/media), `p31n`-mirrored stackable left/right 3-state modifiers (with `Back`/`Home`/`Vol+`/`Vol-` long-press toggling Left `⌥`/`⌘`/`⇧`/`⌃`), D-pad hold half-row/edge jumps, physical shortcuts for Backspace/Space/Return, and `Menu` long-press to toggle Chinese/English IME.
+  - **Built-in non-activating Virtual Keyboard (`ToolID.virtualKeyboard`)**: 0ms `TV` tap to open, `TV` short-tap to dismiss / `TV` long-press to cycle screen-edge position (`Bottom → Top → Left → Right`, persistently remembered across sessions & restarts, default `Bottom`), compact `.statusBar` floating panel (never steals focus or obscures IME candidate popups); **5 uniform 10×5 orthographic pages** with smart-skip spacers and live Chinese/English conditional punctuation rendering (`Input` with top-row `digit1–0` & Shuangpin `;`, `Nav` with custom navigation/backtick/Return/dual-Space + Copy/Paste/Cut/Select All/Undo/Find, `Symbols` with single symbols + 7 auto-centering pair macros adapting `[]↔【】` etc. to the active IME, `Numpad` with all 18 native macOS `kVK_ANSI_Keypad*` keys, and `System` pairing Left 5×4 `F1–F20` with Right 5×4 native macOS Mission Control / Show Desktop / App Exposé / Lock / Force Quit / Screenshot & volume/media), `p31n`-mirrored stackable left/right 3-state modifiers (with `Back`/`Home`/`Vol+`/`Vol-` long-press toggling Left `⌥`/`⌘`/`⇧`/`⌃`), D-pad hold half-row/edge jumps, physical shortcuts for Backspace/Space/Return, and `Menu` long-press to toggle Chinese/English IME.
 - **Out-of-the-box 3-layer preset (`Window → Tab → Media`)**:
   - **`Window` (base)**: 120 Hz smooth pointer gliding, `Menu` `Cmd+Tab` / `Cmd+Shift+Tab` / hold native interactive `⌘Tab` App Switcher, `Back` same-app window cycling (`Cmd+\``) / Launchpad / hold `Cmd+Q` (420ms), `Home` `Esc` / `Cmd+H` / Mission Control, `Vol±` Spaces (`Ctrl+←/→`) / Show Desktop / App Exposé / smooth scrolling;
   - **`Tab`**: `Back` `Cmd+Shift+[` / `Cmd+Shift+]` tab cycling / hold `Cmd+W` close tab, `Home` `Cmd+[` / `Cmd+]` back/forward / hold `Cmd+F` find, `Menu` `Cmd+R` reload / `Cmd+T` new tab / hold `Cmd+L` address bar, `Vol±` `PgUp/PgDn` / `Home/End` & smooth scrolling;
@@ -132,7 +132,7 @@ Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-hande
 # 1. One-time: create a local self-signed Code Signing cert ("Keymote Local Dev") to keep TCC permissions across rebuilds
 ./scripts/setup-codesign.sh
 
-# 2. Run 77 unit tests, build release, sign, install to /Applications/Keymote.app, and launch
+# 2. Run 78 unit tests, build release, sign, install to /Applications/Keymote.app, and launch
 ./scripts/build-app.sh --install --launch
 
 # 3. Optional: build & install the clean-room MIT virtual mic driver to use RC003's built-in mic

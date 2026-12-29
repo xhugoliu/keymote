@@ -58,8 +58,12 @@ private enum VKMetrics {
 /// Manages the built-in non-activating D-Pad Virtual Keyboard interactive tool (`ToolID.virtualKeyboard`).
 /// Uses `.statusBar` panel level so it stays above full-screen apps without obscuring IME candidate popups.
 final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
+    private static let dockPositionDefaultsKey = "keymote.virtualKeyboard.dockPosition.v1"
+
     private let runtime: KeymoteRuntime
+    private let defaults: UserDefaults
     @MainActor private var config: VirtualKeyboardConfig
+    @MainActor private var rememberedDockPosition: VirtualKeyboardDockPosition?
 
     @MainActor private let viewModel: VirtualKeyboardViewModel
     @MainActor private var panel: NSPanel?
@@ -74,10 +78,23 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
     }
 
     @MainActor
-    init(runtime: KeymoteRuntime, config: VirtualKeyboardConfig = .rc003Default()) {
+    init(
+        runtime: KeymoteRuntime,
+        config: VirtualKeyboardConfig = .rc003Default(),
+        defaults: UserDefaults = .standard
+    ) {
         self.runtime = runtime
+        self.defaults = defaults
         self.config = config
-        let previewEngine = VirtualKeyboardEngine(config: config)
+        let savedDock = defaults.string(forKey: Self.dockPositionDefaultsKey)
+            .flatMap(VirtualKeyboardDockPosition.init(rawValue:))
+        self.rememberedDockPosition = savedDock
+
+        var initialConfig = config
+        if let savedDock {
+            initialConfig.initialDockPosition = savedDock
+        }
+        let previewEngine = VirtualKeyboardEngine(config: initialConfig)
         let holdKeys: [ModifierKey: KeyID] = [
             config.backHoldModifier: config.backspaceKey,
             config.homeHoldModifier: config.spaceKey,
@@ -116,7 +133,12 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
     func updateToolConfigs(gridPointer: GridPointerConfig, virtualKeyboard: VirtualKeyboardConfig) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
+            let previousInitialDock = self.config.initialDockPosition
             self.config = virtualKeyboard
+            if virtualKeyboard.initialDockPosition != previousInitialDock {
+                self.rememberedDockPosition = virtualKeyboard.initialDockPosition
+                self.defaults.set(virtualKeyboard.initialDockPosition.rawValue, forKey: Self.dockPositionDefaultsKey)
+            }
             self.viewModel.modifierHoldKeys = [
                 virtualKeyboard.backHoldModifier: virtualKeyboard.backspaceKey,
                 virtualKeyboard.homeHoldModifier: virtualKeyboard.spaceKey,
@@ -124,7 +146,9 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
                 virtualKeyboard.nextPageHoldModifier: virtualKeyboard.nextPageKey,
             ]
             if self.engine == nil {
-                self.viewModel.snapshot = VirtualKeyboardEngine(config: virtualKeyboard).snapshot
+                var effective = virtualKeyboard
+                effective.initialDockPosition = self.rememberedDockPosition ?? virtualKeyboard.initialDockPosition
+                self.viewModel.snapshot = VirtualKeyboardEngine(config: effective).snapshot
             }
         }
     }
@@ -147,8 +171,10 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
         let mouseLoc = NSEvent.mouseLocation
         let activeIdx = allScreens.firstIndex { NSMouseInRect(mouseLoc, $0.frame, false) } ?? 0
 
+        var effectiveConfig = config
+        effectiveConfig.initialDockPosition = rememberedDockPosition ?? config.initialDockPosition
         let eng = VirtualKeyboardEngine(
-            config: config,
+            config: effectiveConfig,
             monitorIndex: activeIdx,
             monitorCount: allScreens.count
         )
@@ -228,6 +254,11 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
             closeOnMain()
             runtime.closeActiveTool()
             return
+        }
+
+        if eng.dockPosition != prevDock {
+            rememberedDockPosition = eng.dockPosition
+            defaults.set(eng.dockPosition.rawValue, forKey: Self.dockPositionDefaultsKey)
         }
 
         if eng.dockPosition != prevDock || eng.snapshot.rows != prevRows || eng.snapshot.cols != prevCols {

@@ -504,6 +504,39 @@ struct ProfileConfigTests {
         #expect(disableRes.profile?.keymap.appRules.isEmpty == true)
     }
 
+    @Test("hud.pillPosition 默认居中，支持上下左右中 5 方位无损往返并校验非法值")
+    func hudPillPositionDefaultsRoundTripAndValidation() throws {
+        #expect(KeymoteProfile.builtinDefault().hud.pillPosition == .center)
+
+        for pos in HUDPillPosition.allCases {
+            let jsonc = """
+            {
+              "extends": "builtin:default",
+              "hud": { "pillPosition": "\(pos.rawValue)" }
+            }
+            """
+            let res = ProfileCodec.load(jsonc: jsonc)
+            #expect(res.errors.isEmpty)
+            let profile = try #require(res.profile)
+            #expect(profile.hud.pillPosition == pos)
+
+            let exported = try ProfileCodec.exportJSON(profile: profile)
+            let reloaded = ProfileCodec.load(jsonc: exported)
+            #expect(reloaded.errors.isEmpty)
+            #expect(reloaded.profile == profile)
+        }
+
+        let badRes = ProfileCodec.load(jsonc: """
+        {
+          "extends": "builtin:default",
+          "hud": { "pillPosition": "bottomLeft", "unknownOpt": true }
+        }
+        """)
+        #expect(badRes.profile == nil)
+        #expect(badRes.errors.contains { $0.path == "hud.pillPosition" })
+        #expect(badRes.warnings.contains { $0.path == "hud.unknownOpt" })
+    }
+
     @Test("ProfileJSONSchema 生成合法且包含全量核心与工具定义的 JSON Schema 文档")
     func jsonSchemaIsValidJSON() throws {
         let schemaText = ProfileJSONSchema.generateJSON()
@@ -513,8 +546,10 @@ struct ProfileConfigTests {
         let props = parsed?["properties"] as? [String: Any]
         #expect(props?["extends"] != nil)
         #expect(props?["layers"] != nil)
+        #expect(props?["hud"] != nil)
         #expect(props?["tools"] != nil)
         let defs = parsed?["$defs"] as? [String: Any]
+        #expect(defs?["HUDConfig"] != nil)
         #expect(defs?["Action"] != nil)
         #expect(defs?["KeyBehavior"] != nil)
         #expect(defs?["GridLevelSpec"] != nil)

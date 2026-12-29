@@ -38,6 +38,36 @@ public struct VoiceTimingConfig: Codable, Equatable, Hashable, Sendable {
     public static let `default` = VoiceTimingConfig()
 }
 
+/// Screen alignment for the non-activating floating HUD status pill.
+public enum HUDPillPosition: String, Codable, CaseIterable, Equatable, Hashable, Sendable {
+    case top
+    case bottom
+    case left
+    case right
+    case center
+
+    public var displayLabel: String {
+        switch self {
+        case .top: return "顶部"
+        case .bottom: return "底部"
+        case .left: return "左侧"
+        case .right: return "右侧"
+        case .center: return "居中"
+        }
+    }
+}
+
+/// Static declarative HUD appearance & placement settings.
+public struct HUDConfig: Codable, Equatable, Hashable, Sendable {
+    public var pillPosition: HUDPillPosition
+
+    public init(pillPosition: HUDPillPosition = .center) {
+        self.pillPosition = pillPosition
+    }
+
+    public static let `default` = HUDConfig()
+}
+
 /// Unified top-level declarative configuration payload consumed by `KeymoteEngine`, tools, and `KeymoteRuntime`.
 public struct KeymoteProfile: Codable, Equatable, Sendable {
     public static let currentSchemaVersion = 1
@@ -45,6 +75,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
     public var schemaVersion: Int
     public var keymap: Keymap
     public var motion: MotionConfig
+    public var hud: HUDConfig
     public var toolFallbackKeys: [ToolID: Set<KeyID>]
     public var gridPointer: GridPointerConfig
     public var virtualKeyboard: VirtualKeyboardConfig
@@ -54,6 +85,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
         schemaVersion: Int = KeymoteProfile.currentSchemaVersion,
         keymap: Keymap,
         motion: MotionConfig = .default,
+        hud: HUDConfig = .default,
         toolFallbackKeys: [ToolID: Set<KeyID>] = DefaultKeymap.defaultToolFallbackKeys,
         gridPointer: GridPointerConfig = .rc003Default(),
         virtualKeyboard: VirtualKeyboardConfig = .rc003Default(),
@@ -62,6 +94,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
         self.schemaVersion = schemaVersion
         self.keymap = keymap
         self.motion = motion
+        self.hud = hud
         self.toolFallbackKeys = toolFallbackKeys
         self.gridPointer = gridPointer
         self.virtualKeyboard = virtualKeyboard
@@ -73,6 +106,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
             schemaVersion: currentSchemaVersion,
             keymap: DefaultKeymap.make(),
             motion: .default,
+            hud: .default,
             toolFallbackKeys: DefaultKeymap.defaultToolFallbackKeys,
             gridPointer: .rc003Default(),
             virtualKeyboard: .rc003Default(),

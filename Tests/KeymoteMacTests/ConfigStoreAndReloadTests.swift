@@ -333,6 +333,7 @@ struct ConfigStoreAndReloadTests {
           "schemaVersion": 1,
           "extends": "builtin:default",
           "appRules": [],
+          "hud": { "pillPosition": "top" },
           "layers": {
             "window": {
               "bindings": {
@@ -354,7 +355,8 @@ struct ConfigStoreAndReloadTests {
         try await waitUntil(timeoutMs: 1500) {
             router.latestVK.value?.initialDockPosition == .right &&
                 router.latestGrid.value?.showDiagonals == false &&
-                router.closed.value.contains(.virtualKeyboard)
+                router.closed.value.contains(.virtualKeyboard) &&
+                latestSnap.value?.hudConfig.pillPosition == .top
         }
 
         // Runtime voice mic preferences strictly preserved while voiceTiming updated

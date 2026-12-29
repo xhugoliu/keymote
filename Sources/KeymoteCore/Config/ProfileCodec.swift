@@ -15,7 +15,10 @@ public enum ProfileCodec {
       // 如需从零完全自定义，改为 "none"。
       "extends": "builtin:default",
 
-      // 示例 1：微调全局鼠标光标或滚轮速度（取消注释即可生效）
+      // 示例 1：微调全局鼠标光标、滚轮速度或状态胶囊位置（top / bottom / left / right / center，默认 center）
+      // "hud": {
+      //   "pillPosition": "center"
+      // },
       // "motion": {
       //   "pointer": { "maxSpeedPtPerSec": 1400 },
       //   "scroll": { "invertDirection": false }
@@ -121,6 +124,9 @@ public enum ProfileCodec {
                 "pointer": encodePointerProfile(profile.motion.pointer),
                 "scroll": encodeScrollProfile(profile.motion.scroll),
             ],
+            "hud": [
+                "pillPosition": profile.hud.pillPosition.rawValue,
+            ],
             "voice": [
                 "fallbackToSystemWhenUnavailable": profile.voiceTiming.fallbackToSystemWhenUnavailable,
                 "commitGraceMs": profile.voiceTiming.commitGraceMs,
@@ -198,7 +204,7 @@ public enum ProfileCodec {
 
     private static let allowedRootKeys: Set<String> = [
         "$schema", "schemaVersion", "extends", "baseLayer", "layerOrder",
-        "timing", "motion", "templates", "layers", "appRulesMode", "appRules",
+        "timing", "motion", "hud", "templates", "layers", "appRulesMode", "appRules",
         "toolFallbackKeys", "voice", "tools",
     ]
 
@@ -516,7 +522,16 @@ public enum ProfileCodec {
             }
         }
 
-        // 11. voice (static session timing only)
+        // 11. hud (floating status pill placement)
+        if let rawHUD = root["hud"] {
+            if let dict = rawHUD as? [String: Any] {
+                applyHUDOverlay(dict, into: &profile.hud, ctx: &ctx)
+            } else {
+                ctx.error("hud", "必须是对象")
+            }
+        }
+
+        // 12. voice (static session timing only)
         if let rawVoice = root["voice"] {
             if let dict = rawVoice as? [String: Any] {
                 applyVoiceTimingOverlay(dict, into: &profile.voiceTiming, ctx: &ctx)
@@ -525,7 +540,7 @@ public enum ProfileCodec {
             }
         }
 
-        // 12. tools (gridPointer / virtualKeyboard basic parameters)
+        // 13. tools (gridPointer / virtualKeyboard basic parameters)
         if let rawTools = root["tools"] {
             if let dict = rawTools as? [String: Any] {
                 for toolKey in dict.keys.sorted() {
@@ -555,6 +570,19 @@ public enum ProfileCodec {
     }
 
     // MARK: - Section Overlays
+
+    private static func applyHUDOverlay(_ dict: [String: Any], into hud: inout HUDConfig, ctx: inout ParseContext) {
+        for k in dict.keys.sorted() where k != "pillPosition" {
+            ctx.warning("hud.\(k)", "未知字段 \"\(k)\"，已忽略")
+        }
+        if let rawPos = dict["pillPosition"] {
+            if let str = rawPos as? String, let pos = HUDPillPosition(rawValue: str) {
+                hud.pillPosition = pos
+            } else {
+                ctx.error("hud.pillPosition", "无效胶囊位置（可选：top / bottom / left / right / center）")
+            }
+        }
+    }
 
     private static func applyTimingOverlay(_ dict: [String: Any], into timing: inout TimingConfig, ctx: inout ParseContext) {
         let allowed: Set<String> = [

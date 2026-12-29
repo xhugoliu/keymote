@@ -56,6 +56,7 @@ public enum ProfileJSONSchema {
                 ],
                 "timing": ["$ref": "#/$defs/TimingConfig"],
                 "motion": ["$ref": "#/$defs/MotionConfig"],
+                "hud": ["$ref": "#/$defs/HUDConfig"],
                 "templates": [
                     "type": "object",
                     "description": "声明式跨层共享键模板（由各层通过 useTemplates 静态展开）。",
@@ -124,6 +125,19 @@ public enum ProfileJSONSchema {
                         ["type": "string"],
                     ],
                     "description": "物理按键 ID（RC003 标准 13 键：power/voice/up/down/left/right/ok/back/home/menu/volUp/volDown/tv）",
+                ],
+                "HUDConfig": [
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "悬浮状态胶囊位置与显示配置",
+                    "properties": [
+                        "pillPosition": [
+                            "type": "string",
+                            "enum": ["top", "bottom", "left", "right", "center"],
+                            "default": "center",
+                            "description": "状态胶囊停靠位置：top（上）/ bottom（下）/ left（左）/ right（右）/ center（中，默认）",
+                        ],
+                    ],
                 ],
                 "TimingConfig": [
                     "type": "object",
