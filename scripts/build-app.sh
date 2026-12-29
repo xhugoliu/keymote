@@ -52,6 +52,9 @@ if [[ -d "$REPO_ROOT/Sources/KeymoteApp/Resources/Icons" ]]; then
     cp -R "$REPO_ROOT/Sources/KeymoteApp/Resources/Icons" "$APP_DIR/Contents/Resources/Icons"
 fi
 
+echo "==> Generating AppIcon.icns..."
+"$SCRIPT_DIR/build-icon.sh" "$APP_DIR/Contents/Resources/AppIcon.icns"
+
 python3 - "$APP_DIR/Contents/Info.plist" <<'PY'
 import plistlib, sys
 
@@ -61,9 +64,10 @@ with open(sys.argv[1], "wb") as f:
         "CFBundleName": "Keymote",
         "CFBundleDisplayName": "Keymote",
         "CFBundleExecutable": "Keymote",
+        "CFBundleIconFile": "AppIcon",
         "CFBundlePackageType": "APPL",
-        "CFBundleVersion": "17",
-        "CFBundleShortVersionString": "0.9.2",
+        "CFBundleVersion": "18",
+        "CFBundleShortVersionString": "0.9.3",
         "LSMinimumSystemVersion": "14.0",
         "LSUIElement": True,
         "NSHighResolutionCapable": True,

@@ -1,6 +1,10 @@
 <a id="zh"></a>
 
-# Keymote
+<p align="center">
+  <img src="Sources/KeymoteApp/Resources/Icons/keymote-app-icon.svg" width="96" height="96" alt="Keymote" />
+</p>
+
+<h1 align="center">Keymote</h1>
 
 <p align="center"><a href="#en">English</a></p>
 

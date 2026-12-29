@@ -21,7 +21,7 @@ final class StatusBarController {
         popover.contentViewController = hosting
 
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "av.remote", accessibilityDescription: "Keymote")
+            button.image = Self.statusBarImage()
             button.imagePosition = .imageLeading
             button.action = #selector(togglePopover(_:))
             button.target = self
@@ -34,12 +34,20 @@ final class StatusBarController {
             }
     }
 
+    private static func statusBarImage() -> NSImage? {
+        if let mark = KeymoteBrandIcons.templateMark(size: 18) {
+            return mark
+        }
+        return NSImage(systemSymbolName: "av.remote", accessibilityDescription: "Keymote")
+    }
+
     private func updateStatusButton(snapshot: RuntimeStateSnapshot) {
         guard let button = statusItem.button else { return }
         let connected = snapshot.device != nil
-        let symbolName = connected ? "av.remote.fill" : "av.remote"
-        button.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: "Keymote")
-        button.alphaValue = connected ? 1.0 : 0.6
+        if button.image == nil {
+            button.image = Self.statusBarImage()
+        }
+        button.alphaValue = connected ? 1.0 : 0.55
         button.toolTip = "Keymote · \(snapshot.hud.activeLayerName) · \(snapshot.statusMessage)"
     }
 
@@ -74,8 +82,7 @@ private struct MenuBarPopoverView: View {
         VStack(alignment: .leading, spacing: KM.Space.md) {
             // 1. Identity & Connection Header
             HStack(alignment: .center, spacing: KM.Space.sm) {
-                Image(systemName: connected ? "av.remote.fill" : "av.remote")
-                    .font(.system(size: 15, weight: .medium))
+                KeymoteMarkIcon(size: 15)
                     .foregroundStyle(connected ? palette.inkPrimary : palette.inkMuted)
                     .frame(width: 24, height: 24)
                     .background(

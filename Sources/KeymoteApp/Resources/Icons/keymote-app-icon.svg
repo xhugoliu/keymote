@@ -1,0 +1,191 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Continuous macOS squircle clip -->
+    <clipPath id="km-app-squircle-clip">
+      <path d="M179 24 H333 C398 24 434 24 461 51 C488 78 488 114 488 179 V333 C488 398 488 434 461 461 C434 488 398 488 333 488 H179 C114 488 78 488 51 461 C24 434 24 398 24 333 V179 C24 114 24 78 51 51 C78 24 114 24 179 24 Z"/>
+    </clipPath>
+
+    <!-- CrAnE matte dark graphite background -->
+    <linearGradient id="km-app-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#252527"/>
+      <stop offset="55%" stop-color="#171719"/>
+      <stop offset="100%" stop-color="#0E0E10"/>
+    </linearGradient>
+
+    <radialGradient id="km-app-studio" cx="50%" cy="18%" r="68%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="km-app-squircle-rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="30%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.10"/>
+    </linearGradient>
+
+    <!-- Satin ivory pointer gradient -->
+    <linearGradient id="km-app-ptr-fill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F9F9F7"/>
+      <stop offset="55%" stop-color="#E6E6E3"/>
+      <stop offset="100%" stop-color="#CACAC6"/>
+    </linearGradient>
+
+    <!-- Authentic RC003 brushed satin-silver aluminum horizontal sheen -->
+    <linearGradient id="km-app-remote-shell" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#76777B"/>
+      <stop offset="5%" stop-color="#B8B9BD"/>
+      <stop offset="14%" stop-color="#D7D8DB"/>
+      <stop offset="32%" stop-color="#C4C5C9"/>
+      <stop offset="60%" stop-color="#AFB1B5"/>
+      <stop offset="86%" stop-color="#8A8C90"/>
+      <stop offset="95%" stop-color="#A6A8AC"/>
+      <stop offset="100%" stop-color="#6B6D71"/>
+    </linearGradient>
+
+    <linearGradient id="km-app-remote-glaze" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.24"/>
+      <stop offset="38%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="76%" stop-color="#000000" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.18"/>
+    </linearGradient>
+
+    <linearGradient id="km-app-remote-rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.74"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.45"/>
+    </linearGradient>
+
+    <linearGradient id="km-app-silver-cap" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E4E5E8"/>
+      <stop offset="55%" stop-color="#BCBDC1"/>
+      <stop offset="100%" stop-color="#9A9CA0"/>
+    </linearGradient>
+
+    <linearGradient id="km-app-dark-cap" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#222326"/>
+      <stop offset="100%" stop-color="#35363B"/>
+    </linearGradient>
+
+    <linearGradient id="km-app-dark-rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.07"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+    </linearGradient>
+
+    <filter id="km-app-ptr-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity="0.52"/>
+    </filter>
+    <filter id="km-app-remote-shadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#000000" flood-opacity="0.70"/>
+    </filter>
+  </defs>
+
+  <!-- 1. Squircle Base -->
+  <path d="M179 24 H333 C398 24 434 24 461 51 C488 78 488 114 488 179 V333 C488 398 488 434 461 461 C434 488 398 488 333 488 H179 C114 488 78 488 51 461 C24 434 24 398 24 333 V179 C24 114 24 78 51 51 C78 24 114 24 179 24 Z" fill="url(#km-app-bg)"/>
+  <g clip-path="url(#km-app-squircle-clip)">
+    <rect x="24" y="24" width="464" height="464" fill="url(#km-app-studio)"/>
+
+    <!-- 2. UNDERNEATH: 捺 45° Precision Cursor (top-left tip -> bottom-right tail) -->
+    <g filter="url(#km-app-ptr-shadow)">
+      <g transform="translate(256, 256) rotate(-45)">
+        <path d="M 0,-212
+                 L 82,-64
+                 Q 85,-59 78,-61
+                 L 21,-74
+                 L 21,168
+                 Q 21,176 13,176
+                 L -13,176
+                 Q -21,176 -21,168
+                 L -21,-74
+                 L -78,-61
+                 Q -85,-59 -82,-64
+                 Z"
+              fill="url(#km-app-ptr-fill)"
+              stroke="#FFFFFF"
+              stroke-opacity="0.78"
+              stroke-width="2"
+              stroke-linejoin="round"/>
+      </g>
+    </g>
+
+    <!-- 3. ON TOP: 撇 45° RC003 Remote (top-right head -> bottom-left grip) -->
+    <g filter="url(#km-app-remote-shadow)">
+      <g transform="translate(256, 256) rotate(45)">
+        <!-- Machined brushed-aluminum RC003 body -->
+        <rect x="-53" y="-196" width="106" height="392" rx="14" ry="14" fill="url(#km-app-remote-shell)"/>
+        <rect x="-53" y="-196" width="106" height="392" rx="14" ry="14" fill="url(#km-app-remote-glaze)"/>
+        <rect x="-52.2" y="-195.2" width="104.4" height="390.4" rx="13.2" ry="13.2" fill="none" stroke="url(#km-app-remote-rim)" stroke-width="1.6"/>
+
+        <!-- Top metallic Power & Voice buttons (exact canonical rc003-power.svg / rc003-voice.svg) -->
+        <circle cx="-26" cy="-167" r="12.4" fill="#1C1D20"/>
+        <circle cx="-26" cy="-167" r="10.8" fill="url(#km-app-silver-cap)" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="1"/>
+        <g transform="translate(-26, -167) scale(0.56) translate(-12, -12)" fill="none" stroke="#242529" stroke-width="2.1" stroke-linecap="round">
+          <path d="M7.94 7.80 A6.6 6.6 0 1 0 16.06 7.80 M12 3.8 V11.8"/>
+        </g>
+
+        <circle cx="26" cy="-167" r="12.4" fill="#1C1D20"/>
+        <circle cx="26" cy="-167" r="10.8" fill="url(#km-app-silver-cap)" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="1"/>
+        <g transform="translate(26, -167) scale(0.56) translate(-12, -12)" fill="none" stroke="#242529" stroke-width="2.1" stroke-linecap="round">
+          <rect x="8.8" y="4.8" width="6.4" height="11.2" rx="3.2"/>
+          <path d="M5.8 11.6 V12.8 A6.2 6.2 0 0 0 18.2 12.8 V11.6"/>
+        </g>
+
+        <!-- 5-way seamless charcoal D-pad ring + recessed OK center -->
+        <circle cx="0" cy="-102" r="45.2" fill="#0C0C0E"/>
+        <circle cx="0" cy="-102" r="43" fill="url(#km-app-dark-cap)" stroke="url(#km-app-dark-rim)" stroke-width="1.2"/>
+        <circle cx="0" cy="-136" r="2.2" fill="#E8E8EA" fill-opacity="0.64"/>
+        <circle cx="0" cy="-68" r="2.2" fill="#E8E8EA" fill-opacity="0.64"/>
+        <circle cx="-34" cy="-102" r="2.2" fill="#E8E8EA" fill-opacity="0.64"/>
+        <circle cx="34" cy="-102" r="2.2" fill="#E8E8EA" fill-opacity="0.64"/>
+        <circle cx="0" cy="-102" r="23.5" fill="#0B0B0D"/>
+        <circle cx="0" cy="-102" r="21.5" fill="#292B30" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1"/>
+
+        <!-- Lower 3x2 matte-black cluster (exact canonical rc003-{back,home,menu,vol-up,vol-down,tv}.svg) -->
+        <!-- Back -->
+        <circle cx="-21.5" cy="-35" r="17.8" fill="#0D0D0F"/>
+        <circle cx="-21.5" cy="-35" r="16" fill="url(#km-app-dark-cap)" stroke="url(#km-app-dark-rim)" stroke-width="1"/>
+        <g transform="translate(-21.5, -35) scale(0.62) translate(-12, -12)" fill="none" stroke="#EAEAEF" stroke-opacity="0.78" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15.2 5.4 L8.6 12 L15.2 18.6"/>
+        </g>
+
+        <!-- Home -->
+        <circle cx="-21.5" cy="4" r="17.8" fill="#0D0D0F"/>
+        <circle cx="-21.5" cy="4" r="16" fill="url(#km-app-dark-cap)" stroke="url(#km-app-dark-rim)" stroke-width="1"/>
+        <g transform="translate(-21.5, 4) scale(0.62) translate(-12, -12)" fill="none" stroke="#EAEAEF" stroke-opacity="0.78" stroke-width="2.1" stroke-linejoin="round">
+          <path d="M12 4.4 L18.3 10.4 V19.2 H5.7 V10.4 Z"/>
+        </g>
+
+        <!-- Menu -->
+        <circle cx="-21.5" cy="43" r="17.8" fill="#0D0D0F"/>
+        <circle cx="-21.5" cy="43" r="16" fill="url(#km-app-dark-cap)" stroke="url(#km-app-dark-rim)" stroke-width="1"/>
+        <g transform="translate(-21.5, 43) scale(0.62) translate(-12, -12)" fill="none" stroke="#EAEAEF" stroke-opacity="0.78" stroke-width="2.1" stroke-linecap="round">
+          <path d="M5 7 H19 M5 12 H19 M5 17 H19"/>
+        </g>
+
+        <!-- Seamless Volume Pill (Vol+ / Vol-) -->
+        <rect x="3.7" y="-52.8" width="35.6" height="74.6" rx="17.8" fill="#0D0D0F"/>
+        <rect x="5.5" y="-51" width="32" height="71" rx="16" fill="url(#km-app-dark-cap)" stroke="url(#km-app-dark-rim)" stroke-width="1"/>
+        <g transform="translate(21.5, -35) scale(0.58) translate(-12, -12)" fill="none" stroke="#EAEAEF" stroke-opacity="0.80" stroke-width="2.2" stroke-linecap="round">
+          <path d="M12 5.2 V18.8 M5.2 12 H18.8"/>
+        </g>
+        <g transform="translate(21.5, 4) scale(0.58) translate(-12, -12)" fill="none" stroke="#EAEAEF" stroke-opacity="0.80" stroke-width="2.2" stroke-linecap="round">
+          <path d="M5.2 12 H18.8"/>
+        </g>
+
+        <!-- TV -->
+        <circle cx="21.5" cy="43" r="17.8" fill="#0D0D0F"/>
+        <circle cx="21.5" cy="43" r="16" fill="url(#km-app-dark-cap)" stroke="url(#km-app-dark-rim)" stroke-width="1"/>
+        <g transform="translate(21.5, 43) scale(0.72) translate(-12, -12)" fill="none" stroke="#EAEAEF" stroke-opacity="0.78" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="5.4" width="18" height="13.2" rx="3.8" stroke-width="1.9"/>
+          <path d="M6.4 9.1 H11.4 M8.9 9.1 V15.1 M13.0 9.1 L15.1 15.1 L17.2 9.1" stroke-width="1.75"/>
+        </g>
+
+        <!-- Subtle etched lower palm grip mark -->
+        <rect x="-12" y="130" width="24" height="3.2" rx="1.6" fill="#2A2B2F" fill-opacity="0.34"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- Crisp inner squircle rim -->
+  <path d="M179 25 H333 C397 25 433 25 460 52 C487 79 487 115 487 179 V333 C487 397 487 433 460 460 C433 487 397 487 333 487 H179 C115 487 79 487 52 460 C25 433 25 397 25 333 V179 C25 115 25 79 52 52 C79 25 115 25 179 25 Z" fill="none" stroke="url(#km-app-squircle-rim)" stroke-width="2"/>
+</svg>

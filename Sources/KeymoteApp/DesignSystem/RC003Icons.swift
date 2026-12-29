@@ -122,6 +122,96 @@ enum RC003IconLibrary {
 
         return nil
     }
+
+    /// Loads any named canonical `.svg` asset from `Resources/Icons/<name>.svg`.
+    fileprivate static func loadNamedSVGData(name: String) -> Data? {
+        guard let url = resolveURL(name: name) else { return nil }
+        return try? Data(contentsOf: url)
+    }
+
+    /// Returns whether a named `.svg` asset exists in the active bundle/resource search path.
+    fileprivate static func namedSVGExists(name: String) -> Bool {
+        resolveURL(name: name) != nil
+    }
+}
+
+// MARK: - Keymote Brand Mark & App Icon Assets
+
+/// Loader for Keymote's own vector brand icons:
+/// - `keymote-mark.svg`: pure monochrome single-path template mark (menu bar `18pt`, popover badge, small icons)
+/// - `keymote-app-icon.svg`: full CrAnE brushed-aluminum app & documentation icon (source for `AppIcon.icns`)
+enum KeymoteBrandIcons {
+    static let markResourceName = "keymote-mark"
+    static let appIconResourceName = "keymote-app-icon"
+
+    private static let lock = NSLock()
+    private nonisolated(unsafe) static var markDataCache: Data?
+    private nonisolated(unsafe) static var markImageCache: [Int: NSImage] = [:]
+
+    /// Vector-sized monochrome template `NSImage` for the macOS menu bar and small UI badges.
+    static func templateMark(size: CGFloat) -> NSImage? {
+        let clamped = max(10, size)
+        let cacheKey = Int((clamped * 10).rounded())
+
+        lock.lock()
+        if let cached = markImageCache[cacheKey] {
+            lock.unlock()
+            return cached
+        }
+        let cachedData = markDataCache
+        lock.unlock()
+
+        let data: Data
+        if let cachedData {
+            data = cachedData
+        } else if let loaded = RC003IconLibrary.loadNamedSVGData(name: markResourceName) {
+            lock.lock()
+            markDataCache = loaded
+            lock.unlock()
+            data = loaded
+        } else {
+            return nil
+        }
+
+        guard let image = NSImage(data: data) else { return nil }
+        image.size = NSSize(width: clamped, height: clamped)
+        image.isTemplate = true
+        image.accessibilityDescription = "Keymote"
+
+        lock.lock()
+        markImageCache[cacheKey] = image
+        lock.unlock()
+        return image
+    }
+
+    /// Verifies both canonical Keymote brand SVG assets are packaged and loadable (`--self-test`).
+    static func missingBrandAssets() -> [String] {
+        var missing: [String] = []
+        if templateMark(size: 18) == nil {
+            missing.append("\(markResourceName).svg")
+        }
+        if !RC003IconLibrary.namedSVGExists(name: appIconResourceName) {
+            missing.append("\(appIconResourceName).svg")
+        }
+        return missing
+    }
+}
+
+/// Renders Keymote's pure monochrome template mark tinted by `.foregroundStyle(...)`.
+struct KeymoteMarkIcon: View {
+    var size: CGFloat = 15
+
+    var body: some View {
+        if let image = KeymoteBrandIcons.templateMark(size: size) {
+            Image(nsImage: image)
+                .renderingMode(.template)
+                .frame(width: size, height: size)
+        } else {
+            Image(systemName: "av.remote")
+                .font(.system(size: size, weight: .medium))
+                .frame(width: size, height: size)
+        }
+    }
 }
 
 // MARK: - SwiftUI Icon & Legend Primitives
