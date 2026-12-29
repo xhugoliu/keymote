@@ -138,35 +138,44 @@ enum RC003IconLibrary {
 // MARK: - Keymote Brand Mark & App Icon Assets
 
 /// Loader for Keymote's own vector brand icons:
-/// - `keymote-mark.svg`: pure monochrome single-path template mark (menu bar `18pt`, popover badge, small icons)
+/// - `keymote-mark.svg`: pure monochrome single-path template mark with D-pad & keys (connected / active)
+/// - `keymote-mark-idle.svg`: identical outer silhouette without inner D-pad/key cutouts (disconnected / asleep)
 /// - `keymote-app-icon.svg`: full CrAnE brushed-aluminum app & documentation icon (source for `AppIcon.icns`)
 enum KeymoteBrandIcons {
     static let markResourceName = "keymote-mark"
+    static let idleMarkResourceName = "keymote-mark-idle"
     static let appIconResourceName = "keymote-app-icon"
 
+    private struct MarkCacheKey: Hashable {
+        let connected: Bool
+        let sizeTenths: Int
+    }
+
     private static let lock = NSLock()
-    private nonisolated(unsafe) static var markDataCache: Data?
-    private nonisolated(unsafe) static var markImageCache: [Int: NSImage] = [:]
+    private nonisolated(unsafe) static var markDataCache: [Bool: Data] = [:]
+    private nonisolated(unsafe) static var markImageCache: [MarkCacheKey: NSImage] = [:]
 
     /// Vector-sized monochrome template `NSImage` for the macOS menu bar and small UI badges.
-    static func templateMark(size: CGFloat) -> NSImage? {
+    /// - Parameter connected: When `true`, renders D-pad & key cutouts; when `false`, renders the solid asleep silhouette.
+    static func templateMark(size: CGFloat, connected: Bool = true) -> NSImage? {
         let clamped = max(10, size)
-        let cacheKey = Int((clamped * 10).rounded())
+        let cacheKey = MarkCacheKey(connected: connected, sizeTenths: Int((clamped * 10).rounded()))
 
         lock.lock()
         if let cached = markImageCache[cacheKey] {
             lock.unlock()
             return cached
         }
-        let cachedData = markDataCache
+        let cachedData = markDataCache[connected]
         lock.unlock()
 
+        let resourceName = connected ? markResourceName : idleMarkResourceName
         let data: Data
         if let cachedData {
             data = cachedData
-        } else if let loaded = RC003IconLibrary.loadNamedSVGData(name: markResourceName) {
+        } else if let loaded = RC003IconLibrary.loadNamedSVGData(name: resourceName) {
             lock.lock()
-            markDataCache = loaded
+            markDataCache[connected] = loaded
             lock.unlock()
             data = loaded
         } else {
@@ -184,11 +193,14 @@ enum KeymoteBrandIcons {
         return image
     }
 
-    /// Verifies both canonical Keymote brand SVG assets are packaged and loadable (`--self-test`).
+    /// Verifies all canonical Keymote brand SVG assets are packaged and loadable (`--self-test`).
     static func missingBrandAssets() -> [String] {
         var missing: [String] = []
-        if templateMark(size: 18) == nil {
+        if templateMark(size: 18, connected: true) == nil {
             missing.append("\(markResourceName).svg")
+        }
+        if templateMark(size: 18, connected: false) == nil {
+            missing.append("\(idleMarkResourceName).svg")
         }
         if !RC003IconLibrary.namedSVGExists(name: appIconResourceName) {
             missing.append("\(appIconResourceName).svg")
@@ -200,14 +212,15 @@ enum KeymoteBrandIcons {
 /// Renders Keymote's pure monochrome template mark tinted by `.foregroundStyle(...)`.
 struct KeymoteMarkIcon: View {
     var size: CGFloat = 15
+    var connected: Bool = true
 
     var body: some View {
-        if let image = KeymoteBrandIcons.templateMark(size: size) {
+        if let image = KeymoteBrandIcons.templateMark(size: size, connected: connected) {
             Image(nsImage: image)
                 .renderingMode(.template)
                 .frame(width: size, height: size)
         } else {
-            Image(systemName: "av.remote")
+            Image(systemName: connected ? "av.remote.fill" : "av.remote")
                 .font(.system(size: size, weight: .medium))
                 .frame(width: size, height: size)
         }

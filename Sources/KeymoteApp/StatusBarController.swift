@@ -10,6 +10,7 @@ final class StatusBarController {
     private let popover: NSPopover
     private let viewModel: AppViewModel
     private var cancellable: AnyCancellable?
+    private var lastDisplayedConnected: Bool?
 
     init(viewModel: AppViewModel) {
         self.viewModel = viewModel
@@ -21,10 +22,13 @@ final class StatusBarController {
         popover.contentViewController = hosting
 
         if let button = statusItem.button {
-            button.image = Self.statusBarImage()
+            let initialConnected = viewModel.snapshot.device != nil
+            button.image = Self.statusBarImage(connected: initialConnected)
+            button.alphaValue = 1.0
             button.imagePosition = .imageLeading
             button.action = #selector(togglePopover(_:))
             button.target = self
+            self.lastDisplayedConnected = initialConnected
         }
 
         cancellable = viewModel.$snapshot
@@ -34,20 +38,22 @@ final class StatusBarController {
             }
     }
 
-    private static func statusBarImage() -> NSImage? {
-        if let mark = KeymoteBrandIcons.templateMark(size: 18) {
+    private static func statusBarImage(connected: Bool) -> NSImage? {
+        if let mark = KeymoteBrandIcons.templateMark(size: 18, connected: connected) {
             return mark
         }
-        return NSImage(systemSymbolName: "av.remote", accessibilityDescription: "Keymote")
+        let symbolName = connected ? "av.remote.fill" : "av.remote"
+        return NSImage(systemSymbolName: symbolName, accessibilityDescription: "Keymote")
     }
 
     private func updateStatusButton(snapshot: RuntimeStateSnapshot) {
         guard let button = statusItem.button else { return }
         let connected = snapshot.device != nil
-        if button.image == nil {
-            button.image = Self.statusBarImage()
+        if lastDisplayedConnected != connected || button.image == nil {
+            button.image = Self.statusBarImage(connected: connected)
+            lastDisplayedConnected = connected
         }
-        button.alphaValue = connected ? 1.0 : 0.55
+        button.alphaValue = 1.0
         button.toolTip = "Keymote · \(snapshot.hud.activeLayerName) · \(snapshot.statusMessage)"
     }
 
@@ -82,7 +88,7 @@ private struct MenuBarPopoverView: View {
         VStack(alignment: .leading, spacing: KM.Space.md) {
             // 1. Identity & Connection Header
             HStack(alignment: .center, spacing: KM.Space.sm) {
-                KeymoteMarkIcon(size: 15)
+                KeymoteMarkIcon(size: 15, connected: connected)
                     .foregroundStyle(connected ? palette.inkPrimary : palette.inkMuted)
                     .frame(width: 24, height: 24)
                     .background(

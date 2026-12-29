@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Pure single-color Keymote idle/asleep mark (no D-pad/key cutouts; identical outer silhouette & 18pt optical fill) -->
+
+  <!-- 1. UNDERNEATH: 捺 45° Cursor split cleanly along remote's perpendicular knockout band [-88, +88] -->
+  <g transform="translate(256, 256) scale(1.22) rotate(-45)" fill="currentColor">
+    <path d="M 0,-238
+             L 106,-94
+             Q 110,-88 102,-88
+             L -102,-88
+             Q -110,-88 -106,-94
+             Z"/>
+    <path d="M -32,88
+             H 32
+             V 194
+             Q 32,214 12,214
+             H -12
+             Q -32,214 -32,194
+             Z"/>
+  </g>
+
+  <!-- 2. ON TOP: 撇 45° Solid Remote Silhouette (asleep / disconnected, without inner D-pad & key cutouts) -->
+  <g transform="translate(256, 256) scale(1.22) rotate(45)" fill="currentColor">
+    <path d="M -30,-212 H 30 A 30,30 0 0 1 60,-182 V 182 A 30,30 0 0 1 30,212 H -30 A 30,30 0 0 1 -60,182 V -182 A 30,30 0 0 1 -30,-212 Z"/>
+  </g>
+</svg>
