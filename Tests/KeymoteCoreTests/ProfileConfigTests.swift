@@ -36,14 +36,18 @@ struct ProfileConfigTests {
 
     @Test("KeyChordDSL 双向解析与格式化：左右纯修饰键、primary 别名、标点与 Keypad")
     func keyChordDSLRoundTripsAndResolvesAliases() throws {
-        // Pure left/right modifier-only chords (WeType)
-        let leftWeType = try KeyChordDSL.parseChord("lctrl+lshift+lcmd").get()
-        #expect(leftWeType == DefaultKeymap.weTypeToggleVoiceChord)
-        #expect(KeyChordDSL.formatChord(leftWeType) == "lctrl+lshift+lcmd")
+        // Pure left/right modifier-only chords & fn
+        let leftTriMod = try KeyChordDSL.parseChord("lctrl+lshift+lcmd").get()
+        #expect(leftTriMod == KeyChord(modifiers: [.leftControl, .leftShift, .leftCommand], key: nil))
+        #expect(KeyChordDSL.formatChord(leftTriMod) == "lctrl+lshift+lcmd")
 
-        let rightWeType = try KeyChordDSL.parseChord("rctrl+rshift+rcmd").get()
-        #expect(rightWeType == DefaultKeymap.weTypePushToTalkChord)
-        #expect(KeyChordDSL.formatChord(rightWeType) == "rctrl+rshift+rcmd")
+        let rightTriMod = try KeyChordDSL.parseChord("rctrl+rshift+rcmd").get()
+        #expect(rightTriMod == KeyChord(modifiers: [.rightControl, .rightShift, .rightCommand], key: nil))
+        #expect(KeyChordDSL.formatChord(rightTriMod) == "rctrl+rshift+rcmd")
+
+        let fnChord = try KeyChordDSL.parseChord("fn").get()
+        #expect(fnChord == DefaultKeymap.defaultVoiceToggleChord)
+        #expect(KeyChordDSL.formatChord(fnChord) == "fn")
 
         // Cross-platform primary alias & punctuation
         let primaryBack = try KeyChordDSL.parseChord("primary+[").get()
@@ -107,19 +111,19 @@ struct ProfileConfigTests {
             }
           },
           "layers": {
-            "base": {
+            "window": {
               "bindings": {
                 "menu": null,
                 "voice": {
-                  "tap": "voiceToggle:lopt+space",
+                  "tap": "voiceToggle:lopt+space*2",
                   "doubleTap": "os:cycleVoiceMicSource",
                   "hold": "voicePTT:ropt+space",
                   "holdMs": 210
                 }
               }
             },
-            "safari": {
-              "name": "浏览器",
+            "notes": {
+              "name": "笔记",
               "useTemplates": ["anchors"],
               "bindings": {
                 "left": { "tap": "key:primary+[" },
@@ -136,7 +140,7 @@ struct ProfileConfigTests {
             }
           },
           "appRules": [
-            { "bundleIDs": ["com.apple.Safari"], "layer": "safari" }
+            { "bundleIDs": ["com.apple.Notes"], "layer": "notes" }
           ],
           "voice": {
             "commitGraceMs": 300,
@@ -159,29 +163,29 @@ struct ProfileConfigTests {
         #expect(res.errors.isEmpty)
         let profile = try #require(res.profile)
 
-        // Base layer kept inherited keys, disabled `menu`, updated `voice`, and propagated global `motion`
-        let base = try #require(profile.keymap.layers[.base])
-        #expect(base.bindings[.menu] == nil)
-        #expect(base.bindings[.ok]?.tap == .mouseClick(.left))
-        #expect(base.bindings[.voice]?.tap == .voiceToggle(KeyChord(modifiers: [.leftOption], key: .space)))
-        if case .continuous(.movePointer(.up, let p)) = base.bindings[.up]?.hold {
+        // Window (base) layer kept inherited keys, disabled `menu`, updated `voice` (with tapCount=2), and propagated global `motion`
+        let window = try #require(profile.keymap.layers[.window])
+        #expect(window.bindings[.menu] == nil)
+        #expect(window.bindings[.ok]?.tap == .mouseClick(.left))
+        #expect(window.bindings[.voice]?.tap == .voiceToggle(KeyChord(modifiers: [.leftOption], key: .space), tapCount: 2))
+        if case .continuous(.movePointer(.up, let p)) = window.bindings[.up]?.hold {
             #expect(p.maxSpeedPtPerSec == 1500)
         } else {
             Issue.record("Expected inherited D-pad up pointer move to pick up global motion.pointer")
         }
-        if case .continuous(.smoothScroll(.up, let s)) = base.bindings[.volUp]?.hold {
+        if case .continuous(.smoothScroll(.up, let s)) = window.bindings[.volUp]?.hold {
             #expect(s.invertDirection == true)
         } else {
             Issue.record("Expected inherited Vol+ smooth scroll to pick up global motion.scroll")
         }
 
-        // `safari` is an on-demand App layer (excluded from Power cycleLayerIDs, included in allOrderedLayerIDs)
-        let safariID = LayerID("safari")
-        #expect(profile.keymap.cycleLayerIDs == [.base, .media])
-        #expect(profile.keymap.allOrderedLayerIDs == [.base, .media, safariID])
-        #expect(!profile.keymap.isCycleLayer(safariID))
-        #expect(profile.keymap.onDemandRoleBadge(for: safariID) == "应用")
-        #expect(profile.keymap.layers[safariID]?.bindings[.tv]?.tap == .openTool(.virtualKeyboard))
+        // `notes` is an on-demand App layer (excluded from Power cycleLayerIDs, included in allOrderedLayerIDs)
+        let notesID = LayerID("notes")
+        #expect(profile.keymap.cycleLayerIDs == [.window, .tab, .media])
+        #expect(profile.keymap.allOrderedLayerIDs == [.window, .tab, .media, notesID])
+        #expect(!profile.keymap.isCycleLayer(notesID))
+        #expect(profile.keymap.onDemandRoleBadge(for: notesID) == "应用")
+        #expect(profile.keymap.layers[notesID]?.bindings[.tv]?.tap == .openTool(.virtualKeyboard))
 
         // Tools & voice timing overrides applied
         #expect(profile.voiceTiming.commitGraceMs == 300)
@@ -220,17 +224,21 @@ struct ProfileConfigTests {
         let profile = try #require(ProfileCodec.load(jsonc: jsonc).profile)
         var engine = KeymoteEngine(profile: profile)
 
-        // Power cycle stays strictly between Base <-> Media (never cycles into on-demand Safari)
+        // Power cycle stays strictly across Window -> Tab -> Media -> Window (never cycles into on-demand Safari)
         _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: 10_000_000)))
-        let toMedia = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: 40_000_000)))
+        let toTab = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: 40_000_000)))
+        #expect(toTab.hud.activeLayerID == .tab)
+
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: 60_000_000)))
+        let toMedia = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: 90_000_000)))
         #expect(toMedia.hud.activeLayerID == .media)
 
         _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: 100_000_000)))
-        let backBase = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: 130_000_000)))
-        #expect(backBase.hud.activeLayerID == .base)
+        let backWindow = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: 130_000_000)))
+        #expect(backWindow.hud.activeLayerID == .window)
 
         // HUD snapshot exposes cycle vs on-demand metadata cleanly
-        let safariItem = try #require(backBase.hud.availableLayers.first { $0.id == LayerID("safari") })
+        let safariItem = try #require(backWindow.hud.availableLayers.first { $0.id == LayerID("safari") })
         #expect(!safariItem.isCycleLayer)
         #expect(safariItem.roleBadge == "应用")
 
@@ -240,24 +248,40 @@ struct ProfileConfigTests {
         let reloadOut = engine.handle(.reloadProfile(KeymoteProfile.builtinDefault(), atNs: 300_000_000))
         #expect(reloadOut.effects.contains(.closeTool(.virtualKeyboard)))
         #expect(reloadOut.hud.activeToolID == nil)
-        #expect(reloadOut.hud.availableLayers.map(\.id) == [.base, .media])
+        #expect(reloadOut.hud.availableLayers.map(\.id) == [.window, .tab, .media])
     }
 
     @Test("语义校验捕获非法引用、删除 baseLayer、非法速度曲线，并对外部命令与预留字段产出警告")
     func validatorReportsStructuredErrorsAndWarnings() {
-        // 1. Blocking errors: deleted baseLayer, dangling appRule layer, invalid motion, unknown template
+        // 1a. Parse-stage error: unknown template reference
+        let missingTemplateJSONC = """
+        {
+          "extends": "builtin:default",
+          "layers": {
+            "broken": {
+              "name": "坏层",
+              "useTemplates": ["missingTemplate"]
+            }
+          }
+        }
+        """
+        let missingTemplateRes = ProfileCodec.load(jsonc: missingTemplateJSONC)
+        #expect(missingTemplateRes.profile == nil)
+        #expect(missingTemplateRes.errors.contains { $0.path.contains("useTemplates") })
+
+        // 1b. Semantic validation errors: deleted baseLayer ("window"), dangling appRule layer, invalid motion, bad voiceToggle tapCount
         let brokenJSONC = """
         {
           "extends": "builtin:default",
           "motion": { "pointer": { "startSpeedPtPerSec": 1500, "maxSpeedPtPerSec": 500 } },
           "layers": {
-            "base": null,
+            "window": null,
             "broken": {
               "name": "坏层",
-              "useTemplates": ["missingTemplate"],
               "bindings": {
                 "ok": { "tap": "layer:ghostLayer" },
-                "tv": { "tap": "tool:nonexistentTool" }
+                "tv": { "tap": "tool:nonexistentTool" },
+                "voice": { "tap": "voiceToggle:fn*5" }
               }
             }
           },
@@ -268,16 +292,23 @@ struct ProfileConfigTests {
         """
         let brokenRes = ProfileCodec.load(jsonc: brokenJSONC)
         #expect(brokenRes.profile == nil)
-        #expect(!brokenRes.errors.isEmpty)
-        #expect(brokenRes.errors.contains { $0.path.contains("missingTemplate") || $0.path.contains("useTemplates") })
+        #expect(brokenRes.errors.contains { $0.path == "baseLayer" })
+        #expect(brokenRes.errors.contains { $0.path.contains("voice.tap.tapCount") })
+        #expect(brokenRes.errors.contains { $0.path.contains("motion.pointer") })
+        #expect(brokenRes.errors.contains { $0.path.contains("appRules[0]") })
 
-        // 2. Non-blocking warnings: runCommand while disabled, unknown top-level field
+        // 2. Non-blocking warnings: runCommand while disabled, unknown top-level field, legacy `layers.base` rename hint
         let warningJSONC = """
         {
           "extends": "builtin:default",
           "futureHint": true,
           "layers": {
             "base": {
+              "bindings": {
+                "ok": { "tap": "mouse:left" }
+              }
+            },
+            "window": {
               "bindings": {
                 "home": {
                   "tap": { "type": "runCommand", "executable": "/usr/local/bin/filmwmctl", "arguments": ["focus", "left"], "label": "左窗" }
@@ -291,6 +322,7 @@ struct ProfileConfigTests {
         #expect(warnRes.isValid)
         #expect(warnRes.profile?.externalCommands().count == 1)
         #expect(warnRes.warnings.contains { $0.path == "futureHint" })
+        #expect(warnRes.warnings.contains { $0.path == "layers.base" && $0.message.contains("window") })
         #expect(warnRes.warnings.contains { $0.message.contains("外部命令") })
     }
 

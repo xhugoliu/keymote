@@ -3,9 +3,15 @@ import KeymoteCore
 
 /// Key-synthesis hooks injected into `VoiceSessionCoordinator` (backed by `CGEventKeySynthesizer` in production).
 public protocol VoiceChordSynthesizing: AnyObject, Sendable {
-    func tapVoiceChord(_ chord: KeyChord)
+    func tapVoiceChord(_ chord: KeyChord, tapCount: Int)
     func beginVoiceHoldChord(_ chord: KeyChord)
     func endVoiceHoldChord(_ chord: KeyChord)
+}
+
+public extension VoiceChordSynthesizing {
+    func tapVoiceChord(_ chord: KeyChord) {
+        tapVoiceChord(chord, tapCount: 1)
+    }
 }
 
 /// Coordinates voice microphone source selection, scoped macOS default input switching + guaranteed restore,
@@ -219,9 +225,10 @@ public final class VoiceSessionCoordinator: VoiceActionHandling, @unchecked Send
 
     // MARK: - VoiceActionHandling
 
-    public func handleVoiceToggle(chord: KeyChord) {
+    public func handleVoiceToggle(chord: KeyChord, tapCount: Int = 1) {
+        let count = max(1, tapCount)
         queue.async { [weak self] in
-            self?.handleVoiceToggleLocked(chord: chord)
+            self?.handleVoiceToggleLocked(chord: chord, tapCount: count)
         }
     }
 
@@ -290,13 +297,13 @@ public final class VoiceSessionCoordinator: VoiceActionHandling, @unchecked Send
         emitSnapshotLocked()
     }
 
-    private func handleVoiceToggleLocked(chord: KeyChord) {
+    private func handleVoiceToggleLocked(chord: KeyChord, tapCount: Int) {
         refreshAudioDevicesLocked(emit: false)
 
         // If a toggle session is already active, closing it always fires the toggle chord & restores mic.
         if isToggleSessionActive {
             isToggleSessionActive = false
-            chordSynthesizer?.tapVoiceChord(chord)
+            chordSynthesizer?.tapVoiceChord(chord, tapCount: tapCount)
             scheduleRestoreDefaultInputLocked(afterMs: config.commitGraceMs)
             emitSnapshotLocked()
             return
@@ -326,7 +333,7 @@ public final class VoiceSessionCoordinator: VoiceActionHandling, @unchecked Send
             if let fallbackReason {
                 postNoticeLocked(fallbackReason)
             }
-            chordSynthesizer?.tapVoiceChord(chord)
+            chordSynthesizer?.tapVoiceChord(chord, tapCount: tapCount)
             emitSnapshotLocked()
 
         case .physicalDevice(let device):
@@ -335,7 +342,7 @@ public final class VoiceSessionCoordinator: VoiceActionHandling, @unchecked Send
                 switchDefaultInputTemporarilyLocked(to: device.uid)
             }
             isToggleSessionActive = true
-            chordSynthesizer?.tapVoiceChord(chord)
+            chordSynthesizer?.tapVoiceChord(chord, tapCount: tapCount)
             emitSnapshotLocked()
         }
     }

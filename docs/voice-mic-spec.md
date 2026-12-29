@@ -112,11 +112,11 @@ public enum VoiceMicRoutingMode: String, Codable, CaseIterable, Hashable, Sendab
 
 ### 3.2 语义化语音动作
 
-为将语音输入与普通快捷键彻底解耦，并支持未来任意自定义语音快捷键：
-- `OSAction.voiceToggle(KeyChord)`：点按开关语音（默认 `左⌃左⇧左⌘`）；
+为将语音输入与普通快捷键彻底解耦，并支持用户任意自定义语音快捷键（含连按触发与左右区分的纯修饰键热键）：
+- `OSAction.voiceToggle(KeyChord, tapCount: Int = 1)`：点按开关语音（内置默认 `双击 fn` / `voiceToggle:fn*2`，适配 macOS 原生听写与微信输入法等默认免提快捷键；个人自定义热键如 `左⌃左⇧左⌘` 可在 `config.jsonc` 覆写）；
 - `OSAction.cycleVoiceMicSource`：在可用麦源间循环切换（可绑定至物理键或虚拟键盘，切换后弹 HUD 角标）；
 - `OSAction.setVoiceMicSource(VoiceMicSource)`：直切至指定麦源；
-- `ContinuousAction.voicePushToTalk(KeyChord)`：按住说话持续态（默认 `右⌃右⇧右⌘`）。
+- `ContinuousAction.voicePushToTalk(KeyChord)`：按住说话持续态（内置默认 `按住 fn` / `voicePTT:fn`，适配微信输入法 / Wispr Flow / Typeless 等主流默认按住说话）。
 
 ---
 

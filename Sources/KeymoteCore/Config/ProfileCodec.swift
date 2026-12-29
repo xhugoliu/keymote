@@ -11,7 +11,7 @@ public enum ProfileCodec {
     {
       "$schema": "./\(schemaFilename)",
       "schemaVersion": \(KeymoteProfile.currentSchemaVersion),
-      // 默认继承内置预设（默认 / 影音 2 层 + 网格指针 + 虚拟键盘），仅需填写差异项；
+      // 默认继承内置 3 层预设（窗口 window / 标签 tab / 影音 media + 网格指针 + 虚拟键盘），仅需填写差异项；
       // 如需从零完全自定义，改为 "none"。
       "extends": "builtin:default",
 
@@ -21,21 +21,32 @@ public enum ProfileCodec {
       //   "scroll": { "invertDirection": false }
       // },
 
-      // 示例 2：仅覆盖默认层的个别按键（例如更换第三方语音输入法快捷键）
-      // "layers": {
-      //   "base": {
-      //     "bindings": {
-      //       "voice": {
-      //         "tap": "voiceToggle:lopt+space",
-      //         "doubleTap": "os:cycleVoiceMicSource",
-      //         "hold": "voicePTT:ropt+space",
-      //         "holdMs": 220,
-      //         "doubleTapWindowMs": 200,
-      //         "label": "语音"
-      //       }
+      // 示例 2：通过共享模板统一自定义语音输入法快捷键（支持单次组合键或 *2 连按，如 fn*2）
+      // "templates": {
+      //   "myVoice": {
+      //     "voice": {
+      //       "tap": "voiceToggle:lopt+space",
+      //       "doubleTap": "os:cycleVoiceMicSource",
+      //       "hold": "voicePTT:ropt+space",
+      //       "holdMs": 220,
+      //       "doubleTapWindowMs": 200,
+      //       "label": "语音"
       //     }
       //   }
-      // }
+      // },
+      // "layers": {
+      //   "window": { "useTemplates": ["myVoice"] },
+      //   "tab": { "useTemplates": ["myVoice"] },
+      //   "media": { "useTemplates": ["myVoice"] }
+      // },
+
+      // 示例 3：前台切到主流浏览器时自动切入内置标签层
+      // "appRules": [
+      //   {
+      //     "bundleIDs": ["com.apple.Safari", "com.google.Chrome", "company.thebrowser.Browser"],
+      //     "layer": "tab"
+      //   }
+      // ]
     }
     """
 
@@ -314,6 +325,13 @@ public enum ProfileCodec {
                         profile.keymap.layers.removeValue(forKey: layerID)
                         deletedLayers.insert(layerID)
                         continue
+                    }
+
+                    if extendsBuiltin && layerID == .base && profile.keymap.baseLayerID == .window {
+                        ctx.warning(
+                            layerPath,
+                            "内置默认预设的底座层已从 \"base\" 更名为 \"window\"（当前 \"base\" 仅作为独立按需层存在；若需覆盖默认窗口层请改写 layers.window）"
+                        )
                     }
 
                     guard let layerObj = rawVal as? [String: Any] else {
@@ -1255,8 +1273,17 @@ public enum ProfileCodec {
                 ctx.error("\(path).chord", "voiceToggle 必须提供 chord 字符串")
                 return nil
             }
+            var tapCount = 1
+            if let rawTapCount = obj["tapCount"] {
+                if let n = asInt(rawTapCount) {
+                    tapCount = n
+                } else {
+                    ctx.error("\(path).tapCount", "tapCount 必须是整数")
+                    return nil
+                }
+            }
             switch KeyChordDSL.parseChord(chordStr) {
-            case .success(let chord): return .os(.voiceToggle(chord))
+            case .success(let chord): return .os(.voiceToggle(chord, tapCount: tapCount))
             case .failure(let err):
                 ctx.error("\(path).chord", err.message)
                 return nil
@@ -1448,8 +1475,22 @@ public enum ProfileCodec {
             }
             return .os(osAct)
         case "voiceToggle":
-            switch KeyChordDSL.parseChord(value) {
-            case .success(let chord): return .os(.voiceToggle(chord))
+            let chordPart: String
+            let tapCount: Int
+            if let starIdx = value.lastIndex(of: "*") {
+                chordPart = String(value[..<starIdx])
+                let countPart = String(value[value.index(after: starIdx)...]).trimmingCharacters(in: .whitespacesAndNewlines)
+                guard let parsedCount = Int(countPart) else {
+                    ctx.error(path, "voiceToggle 重复次数必须是整数（格式如 \"voiceToggle:fn*2\"）")
+                    return nil
+                }
+                tapCount = parsedCount
+            } else {
+                chordPart = value
+                tapCount = 1
+            }
+            switch KeyChordDSL.parseChord(chordPart) {
+            case .success(let chord): return .os(.voiceToggle(chord, tapCount: tapCount))
             case .failure(let err):
                 ctx.error(path, err.message)
                 return nil
@@ -1614,8 +1655,9 @@ public enum ProfileCodec {
             case .screenshotToolbar: return "os:screenshotToolbar"
             case .switchInputSource: return "os:switchInputSource"
             case .cycleVoiceMicSource: return "os:cycleVoiceMicSource"
-            case .voiceToggle(let chord):
-                return "voiceToggle:\(KeyChordDSL.formatChord(chord))"
+            case .voiceToggle(let chord, let tapCount):
+                let formatted = KeyChordDSL.formatChord(chord)
+                return tapCount > 1 ? "voiceToggle:\(formatted)*\(tapCount)" : "voiceToggle:\(formatted)"
             case .setVoiceMicSource(let src):
                 switch src {
                 case .systemDefault: return "setVoiceMic:systemDefault"

@@ -71,6 +71,14 @@ public enum HoldAction: Codable, Equatable, Hashable, Sendable {
         case .continuous(let continuous): return continuous.defaultHUDLabel
         }
     }
+
+    public var overviewHUDLabel: String {
+        switch self {
+        case .trigger(let action): return action.overviewHUDLabel
+        case .repeat(let action, _, _, _): return action.overviewHUDLabel
+        case .continuous(let continuous): return continuous.overviewHUDLabel
+        }
+    }
 }
 
 /// Self-contained gesture binding for one key on one layer.

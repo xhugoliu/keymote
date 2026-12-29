@@ -26,6 +26,18 @@ public enum ModifierKey: String, Codable, CaseIterable, Hashable, Sendable {
         case .fn: return "fn"
         }
     }
+
+    /// Compact symbol omitting Left/Right side prefix for clean Overview display
+    /// (underlying `ModifierKey` values still distinguish left vs right hardware keys).
+    public var compactSymbol: String {
+        switch self {
+        case .leftControl, .rightControl: return "⌃"
+        case .leftShift, .rightShift: return "⇧"
+        case .leftOption, .rightOption: return "⌥"
+        case .leftCommand, .rightCommand: return "⌘"
+        case .fn: return "fn"
+        }
+    }
 }
 
 /// Platform-independent logical keyboard keys (mapped to macOS CGKeyCode in `KeymoteMac`).
@@ -106,6 +118,15 @@ public struct KeyChord: Codable, Equatable, Hashable, Sendable {
 
     public var displayLabel: String {
         let mods = modifiers.map(\.shortSymbol).joined()
+        if let key {
+            return mods + key.displayLabel
+        }
+        return mods.isEmpty ? "空键" : mods
+    }
+
+    /// Side-neutral label for Overview cards (e.g. `⌘W`, `⌃⇧⇥`, `⌃⇧⌘`).
+    public var overviewDisplayLabel: String {
+        let mods = modifiers.map(\.compactSymbol).joined()
         if let key {
             return mods + key.displayLabel
         }
@@ -248,6 +269,13 @@ public enum InputAction: Codable, Equatable, Hashable, Sendable {
         case .mediaKey(let media): return media.displayLabel
         }
     }
+
+    public var overviewHUDLabel: String {
+        switch self {
+        case .keyChord(let chord): return chord.overviewDisplayLabel
+        default: return defaultHUDLabel
+        }
+    }
 }
 
 /// Direct native macOS system / Workspace / Carbon TIS / CLI process API actions.
@@ -259,7 +287,7 @@ public enum OSAction: Codable, Equatable, Hashable, Sendable {
     case launchpad
     case screenshotToolbar
     case switchInputSource
-    case voiceToggle(KeyChord)
+    case voiceToggle(KeyChord, tapCount: Int = 1)
     case cycleVoiceMicSource
     case setVoiceMicSource(VoiceMicSource)
     case activateApp(bundleID: String)
@@ -273,11 +301,25 @@ public enum OSAction: Codable, Equatable, Hashable, Sendable {
         case .launchpad: return "应用启动台"
         case .screenshotToolbar: return "截屏工具"
         case .switchInputSource: return "切换输入法"
-        case .voiceToggle(let chord): return chord.displayLabel
+        case .voiceToggle(let chord, let tapCount):
+            if tapCount == 2 { return "双击\(chord.displayLabel)" }
+            if tapCount > 2 { return "\(chord.displayLabel)×\(tapCount)" }
+            return chord.displayLabel
         case .cycleVoiceMicSource: return "切换麦源"
         case .setVoiceMicSource(let source): return "麦源:\(source.shortLabel)"
         case .activateApp(let bundleID): return bundleID.split(separator: ".").last.map(String.init) ?? bundleID
         case .runCommand(let spec): return spec.label ?? URL(fileURLWithPath: spec.executable).lastPathComponent
+        }
+    }
+
+    public var overviewHUDLabel: String {
+        switch self {
+        case .voiceToggle(let chord, let tapCount):
+            if tapCount == 2 { return "双击\(chord.overviewDisplayLabel)" }
+            if tapCount > 2 { return "\(chord.overviewDisplayLabel)×\(tapCount)" }
+            return chord.overviewDisplayLabel
+        default:
+            return defaultHUDLabel
         }
     }
 }
@@ -453,6 +495,15 @@ public enum Action: Codable, Equatable, Hashable, Sendable {
         }
     }
 
+    public var overviewHUDLabel: String {
+        switch self {
+        case .engine(let action): return action.defaultHUDLabel
+        case .input(let action): return action.overviewHUDLabel
+        case .os(let action): return action.overviewHUDLabel
+        case .macro(let action): return action.defaultHUDLabel
+        }
+    }
+
     // MARK: - Ergonomic Static Constructors (Swift DSL)
 
     public static func setLayer(_ id: LayerID) -> Action { .engine(.setLayer(id)) }
@@ -472,7 +523,9 @@ public enum Action: Codable, Equatable, Hashable, Sendable {
 
     public static func activateApp(bundleID: String) -> Action { .os(.activateApp(bundleID: bundleID)) }
     public static func runCommand(_ spec: CommandSpec) -> Action { .os(.runCommand(spec)) }
-    public static func voiceToggle(_ chord: KeyChord) -> Action { .os(.voiceToggle(chord)) }
+    public static func voiceToggle(_ chord: KeyChord, tapCount: Int = 1) -> Action {
+        .os(.voiceToggle(chord, tapCount: max(1, tapCount)))
+    }
     public static var cycleVoiceMicSource: Action { .os(.cycleVoiceMicSource) }
     public static func setVoiceMicSource(_ source: VoiceMicSource) -> Action { .os(.setVoiceMicSource(source)) }
 
@@ -496,6 +549,14 @@ public enum ContinuousAction: Codable, Equatable, Hashable, Sendable {
         case .movePointer(let dir, _): return "指针\(dir.symbol)"
         case .smoothScroll(let dir, _): return dir.displayLabel
         case .peekOverview: return "总览"
+        }
+    }
+
+    public var overviewHUDLabel: String {
+        switch self {
+        case .holdChord(let chord): return chord.overviewDisplayLabel
+        case .voicePushToTalk(let chord): return chord.overviewDisplayLabel
+        default: return defaultHUDLabel
         }
     }
 }

@@ -128,7 +128,7 @@ struct ConfigStoreAndReloadTests {
         {
           "schemaVersion": 1,
           "extends": "builtin:default",
-          "layers": { "base": null }
+          "layers": { "window": null }
         }
         """
         let brokenTemp = configURL.deletingLastPathComponent().appendingPathComponent("broken.tmp")
@@ -285,7 +285,7 @@ struct ConfigStoreAndReloadTests {
           "schemaVersion": 1,
           "extends": "builtin:default",
           "layers": {
-            "base": {
+            "window": {
               "bindings": {
                 "menu": {
                   "tap": { "type": "runCommand", "executable": "/usr/local/bin/filmwmctl", "arguments": ["focus", "left"], "label": "左窗" }

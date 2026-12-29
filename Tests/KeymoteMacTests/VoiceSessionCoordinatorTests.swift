@@ -134,9 +134,10 @@ private final class MockVoiceSynthesizer: VoiceChordSynthesizing, @unchecked Sen
     private let lock = NSLock()
     var events: [String] = []
 
-    func tapVoiceChord(_ chord: KeyChord) {
+    func tapVoiceChord(_ chord: KeyChord, tapCount: Int) {
         lock.lock()
-        events.append("tap:\(chord.displayLabel)")
+        let suffix = tapCount > 1 ? "*\(tapCount)" : ""
+        events.append("tap:\(chord.displayLabel)\(suffix)")
         lock.unlock()
     }
 
@@ -216,29 +217,35 @@ struct VoiceSessionCoordinatorTests {
         )
         let (coord, router, _, _, synth) = makeFixture(config: cfg)
 
-        // Odd toggle tap -> switches default input to usb-uid & taps toggle chord
-        coord.handleVoiceToggle(chord: DefaultKeymap.weTypeToggleVoiceChord)
+        // Odd toggle tap -> switches default input to usb-uid & taps toggle chord (with tapCount=2)
+        coord.handleVoiceToggle(
+            chord: DefaultKeymap.defaultVoiceToggleChord,
+            tapCount: DefaultKeymap.defaultVoiceToggleTapCount
+        )
         coord.flushForTesting()
         #expect(router.currentDefaultUID == "usb-uid")
         #expect(coord.currentSnapshot.isToggleSessionActive == true)
-        #expect(synth.events == ["tap:\(DefaultKeymap.weTypeToggleVoiceChord.displayLabel)"])
+        #expect(synth.events == ["tap:\(DefaultKeymap.defaultVoiceToggleChord.displayLabel)*2"])
 
         // Even toggle tap -> taps toggle chord & restores glasses-uid
-        coord.handleVoiceToggle(chord: DefaultKeymap.weTypeToggleVoiceChord)
+        coord.handleVoiceToggle(
+            chord: DefaultKeymap.defaultVoiceToggleChord,
+            tapCount: DefaultKeymap.defaultVoiceToggleTapCount
+        )
         coord.flushForTesting()
         #expect(router.currentDefaultUID == "glasses-uid")
         #expect(coord.currentSnapshot.isToggleSessionActive == false)
 
         // PTT hold -> switches to usb-uid, releases & restores glasses-uid
-        coord.beginVoicePushToTalk(chord: DefaultKeymap.weTypePushToTalkChord)
+        coord.beginVoicePushToTalk(chord: DefaultKeymap.defaultVoicePushToTalkChord)
         coord.flushForTesting()
         #expect(router.currentDefaultUID == "usb-uid")
-        #expect(synth.events.last == "beginHold:\(DefaultKeymap.weTypePushToTalkChord.displayLabel)")
+        #expect(synth.events.last == "beginHold:\(DefaultKeymap.defaultVoicePushToTalkChord.displayLabel)")
 
-        coord.endVoicePushToTalk(chord: DefaultKeymap.weTypePushToTalkChord)
+        coord.endVoicePushToTalk(chord: DefaultKeymap.defaultVoicePushToTalkChord)
         coord.flushForTesting()
         #expect(router.currentDefaultUID == "glasses-uid")
-        #expect(synth.events.last == "endHold:\(DefaultKeymap.weTypePushToTalkChord.displayLabel)")
+        #expect(synth.events.last == "endHold:\(DefaultKeymap.defaultVoicePushToTalkChord.displayLabel)")
     }
 
     @Test("遥控器麦强制 HTT 约束：短按不发开关热键并弹提示，长按冲刷 pre-roll、drain 排空并恢复原麦")
@@ -256,7 +263,10 @@ struct VoiceSessionCoordinatorTests {
         coord.flushForTesting()
 
         // 1. Short tap in remoteMic mode must NOT emit toggle chord (RC003 is HTT-only)
-        coord.handleVoiceToggle(chord: DefaultKeymap.weTypeToggleVoiceChord)
+        coord.handleVoiceToggle(
+            chord: DefaultKeymap.defaultVoiceToggleChord,
+            tapCount: DefaultKeymap.defaultVoiceToggleTapCount
+        )
         coord.flushForTesting()
         #expect(synth.events.isEmpty)
         #expect(coord.currentSnapshot.lastNotice == "遥控器麦请按住说话")
@@ -269,12 +279,12 @@ struct VoiceSessionCoordinatorTests {
         #expect(vmic.enqueuedSamples.isEmpty) // Held in pre-roll until PTT begins
 
         // Hold threshold reached -> prepares KeymoteMic, switches default input, starts PTT chord, flushes pre-roll
-        coord.beginVoicePushToTalk(chord: DefaultKeymap.weTypePushToTalkChord)
+        coord.beginVoicePushToTalk(chord: DefaultKeymap.defaultVoicePushToTalkChord)
         coord.flushForTesting()
         #expect(router.currentDefaultUID == VirtualMicDriverSpec.deviceUID)
         #expect(vmic.boundDeviceUID == VirtualMicDriverSpec.deviceUID)
         #expect(vmic.enqueuedSamples == [[0.1, 0.2, 0.3]])
-        #expect(synth.events == ["beginHold:\(DefaultKeymap.weTypePushToTalkChord.displayLabel)"])
+        #expect(synth.events == ["beginHold:\(DefaultKeymap.defaultVoicePushToTalkChord.displayLabel)"])
 
         // Live audio frame passes straight through
         ble.onAudioFrame?([0.4, 0.5])
@@ -283,12 +293,12 @@ struct VoiceSessionCoordinatorTests {
         #expect(vmic.enqueuedSamples[1] == [0.4, 0.5])
 
         // Release Voice -> drains audio, releases PTT chord, restores glasses-uid
-        coord.endVoicePushToTalk(chord: DefaultKeymap.weTypePushToTalkChord)
+        coord.endVoicePushToTalk(chord: DefaultKeymap.defaultVoicePushToTalkChord)
         coord.flushForTesting()
         #expect(vmic.drainCount == 1)
         #expect(synth.events == [
-            "beginHold:\(DefaultKeymap.weTypePushToTalkChord.displayLabel)",
-            "endHold:\(DefaultKeymap.weTypePushToTalkChord.displayLabel)",
+            "beginHold:\(DefaultKeymap.defaultVoicePushToTalkChord.displayLabel)",
+            "endHold:\(DefaultKeymap.defaultVoicePushToTalkChord.displayLabel)",
         ])
         #expect(router.currentDefaultUID == "glasses-uid")
     }
@@ -305,7 +315,7 @@ struct VoiceSessionCoordinatorTests {
         bleOnly.onStateChanged?(.ready(sampleRate: 16_000, frameSize: 120))
         coordOnly.flushForTesting()
 
-        coordOnly.beginVoicePushToTalk(chord: DefaultKeymap.weTypePushToTalkChord)
+        coordOnly.beginVoicePushToTalk(chord: DefaultKeymap.defaultVoicePushToTalkChord)
         coordOnly.flushForTesting()
         #expect(routerOnly.setCalls.isEmpty)
         #expect(vmicOnly.boundDeviceUID == VirtualMicDriverSpec.deviceUID)
@@ -314,7 +324,7 @@ struct VoiceSessionCoordinatorTests {
         bleOnly.onStreamStopped?(0x02)
         coordOnly.flushForTesting()
         #expect(coordOnly.currentSnapshot.isPushToTalkActive == false)
-        #expect(synthOnly.events.last == "endHold:\(DefaultKeymap.weTypePushToTalkChord.displayLabel)")
+        #expect(synthOnly.events.last == "endHold:\(DefaultKeymap.defaultVoicePushToTalkChord.displayLabel)")
 
         // B. Emergency cleanup during scoped remote mic hold restores original system default immediately
         let cfgScoped = VoiceMicConfig(
@@ -326,13 +336,13 @@ struct VoiceSessionCoordinatorTests {
         bleScoped.onStateChanged?(.ready(sampleRate: 16_000, frameSize: 120))
         coordScoped.flushForTesting()
 
-        coordScoped.beginVoicePushToTalk(chord: DefaultKeymap.weTypePushToTalkChord)
+        coordScoped.beginVoicePushToTalk(chord: DefaultKeymap.defaultVoicePushToTalkChord)
         coordScoped.flushForTesting()
         #expect(routerScoped.currentDefaultUID == VirtualMicDriverSpec.deviceUID)
 
         coordScoped.emergencyCleanup()
         #expect(routerScoped.currentDefaultUID == "glasses-uid")
         #expect(vmicScoped.flushCount >= 1)
-        #expect(synthScoped.events.last == "endHold:\(DefaultKeymap.weTypePushToTalkChord.displayLabel)")
+        #expect(synthScoped.events.last == "endHold:\(DefaultKeymap.defaultVoicePushToTalkChord.displayLabel)")
     }
 }

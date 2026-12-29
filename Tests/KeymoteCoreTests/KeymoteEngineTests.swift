@@ -54,9 +54,10 @@ struct KeymoteEngineTests {
         #expect(holdUp.effects.isEmpty)
     }
 
-    @Test("默认层 菜单键 单击下一首、双击上一首、长按播放/暂停")
-    func defaultMenuMediaControls() {
+    @Test("影音层 菜单键 单击下一首、双击上一首、长按播放/暂停")
+    func mediaLayerMenuPlaybackControls() {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+        _ = engine.handle(.selectLockedLayer(.media, atNs: ms(10)))
 
         // Single tap -> nextTrack after doubleTap window
         _ = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(100))))
@@ -79,52 +80,163 @@ struct KeymoteEngineTests {
         #expect(pauseUp.effects.isEmpty)
     }
 
-    @Test("默认层 返回/主页 浏览快捷键与调度中心长按")
-    func defaultBackAndHomeBrowserBindings() {
+    @Test("窗口层（底座层）：同应用切窗/应用窗口/调度中心、菜单切应用与空间切换")
+    func defaultWindowLayerBindings() {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+        #expect(engine.hudSnapshot.activeLayerID == .window)
 
-        // Back doubleTap -> Ctrl+Shift+Tab
+        // Back: tap -> Cmd+`, doubleTap -> Launchpad, hold (420ms) -> Cmd+Q
         _ = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(100))))
         _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(150))))
-        let backDouble = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(260))))
-        #expect(backDouble.effects.contains(.performAction(.keyChord(KeyChord(modifiers: [.leftControl, .leftShift], key: .tab)))))
-        _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(300))))
+        let backTap = engine.handle(.timerFired(.doubleTap, atNs: ms(380)))
+        #expect(backTap.effects == [.performAction(.keyChord(KeyChord(modifiers: [.leftCommand], key: .grave)))])
 
-        // Back hold -> Cmd+W
         _ = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(500))))
-        let backHold = engine.handle(.timerFired(.hold, atNs: ms(820)))
-        #expect(backHold.effects == [.performAction(.keyChord(KeyChord(modifiers: [.leftCommand], key: .w)))])
-        _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(900))))
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(540))))
+        let backDouble = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(640))))
+        #expect(backDouble.effects.contains(.performAction(.os(.launchpad))))
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(680))))
 
-        // Home hold -> Mission Control
-        _ = engine.handle(.keyEdge(.init(key: .home, kind: .down, timestampNs: ms(1000))))
-        let homeHold = engine.handle(.timerFired(.hold, atNs: ms(1280)))
-        #expect(homeHold.effects == [.performAction(.os(.missionControl))])
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(800))))
+        let backHold = engine.handle(.timerFired(.hold, atNs: ms(1220)))
+        #expect(backHold.effects == [.performAction(.keyChord(KeyChord(modifiers: [.leftCommand], key: .q)))])
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(1260))))
+
+        // Home: tap -> Esc, doubleTap -> Cmd+H, hold -> Mission Control
+        _ = engine.handle(.keyEdge(.init(key: .home, kind: .down, timestampNs: ms(1300))))
         _ = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(1350))))
+        let homeTap = engine.handle(.timerFired(.doubleTap, atNs: ms(1580)))
+        #expect(homeTap.effects == [.performAction(.keyChord(KeyChord(key: .escape)))])
 
-        // Home tap -> Ctrl+Option+N (fires after doubleTap window)
-        _ = engine.handle(.keyEdge(.init(key: .home, kind: .down, timestampNs: ms(1500))))
-        _ = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(1550))))
-        let homeTap = engine.handle(.timerFired(.doubleTap, atNs: ms(1780)))
-        #expect(homeTap.effects == [.performAction(.keyChord(KeyChord(modifiers: [.leftControl, .leftOption], key: .n)))])
+        _ = engine.handle(.keyEdge(.init(key: .home, kind: .down, timestampNs: ms(1700))))
+        _ = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(1740))))
+        let homeDouble = engine.handle(.keyEdge(.init(key: .home, kind: .down, timestampNs: ms(1840))))
+        #expect(homeDouble.effects.contains(.performAction(.keyChord(KeyChord(modifiers: [.leftCommand], key: .h)))))
+        _ = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(1880))))
 
-        // Vol+ tap -> PageUp, doubleTap -> Home, hold -> smoothScroll(.up)
-        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .down, timestampNs: ms(2000))))
-        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .up, timestampNs: ms(2050))))
-        let volUpTap = engine.handle(.timerFired(.doubleTap, atNs: ms(2280)))
+        _ = engine.handle(.keyEdge(.init(key: .home, kind: .down, timestampNs: ms(2000))))
+        let homeHold = engine.handle(.timerFired(.hold, atNs: ms(2280)))
+        #expect(homeHold.effects == [.performAction(.os(.missionControl))])
+        _ = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(2350))))
+
+        // Menu: tap -> Cmd+Tab (after doubleTap window), doubleTap -> Cmd+Shift+Tab, hold (220ms) -> openTool(.appSwitcher)
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(2380))))
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(2430))))
+        let menuTap = engine.handle(.timerFired(.doubleTap, atNs: ms(2660)))
+        #expect(menuTap.effects == [.performAction(.keyChord(KeyChord(modifiers: [.leftCommand], key: .tab)))])
+
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(2700))))
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(2740))))
+        let menuDouble = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(2820))))
+        #expect(menuDouble.effects == [
+            .cancelTimer(.doubleTap),
+            .performAction(.keyChord(KeyChord(modifiers: [.leftCommand, .leftShift], key: .tab))),
+        ])
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(2850))))
+
+        // Vol+ / Vol-: tap -> Ctrl+Left/Right (Spaces), doubleTap -> Show Desktop / App Expose, hold -> smooth scroll
+        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .down, timestampNs: ms(3000))))
+        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .up, timestampNs: ms(3050))))
+        let volUpTap = engine.handle(.timerFired(.doubleTap, atNs: ms(3280)))
+        #expect(volUpTap.effects == [.performAction(.keyChord(KeyChord(modifiers: [.leftControl], key: .leftArrow)))])
+
+        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .down, timestampNs: ms(3400))))
+        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .up, timestampNs: ms(3440))))
+        let volUpDouble = engine.handle(.keyEdge(.init(key: .volUp, kind: .down, timestampNs: ms(3540))))
+        #expect(volUpDouble.effects.contains(.performAction(.os(.showDesktop))))
+        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .up, timestampNs: ms(3580))))
+
+        _ = engine.handle(.keyEdge(.init(key: .volDown, kind: .down, timestampNs: ms(3700))))
+        _ = engine.handle(.keyEdge(.init(key: .volDown, kind: .up, timestampNs: ms(3740))))
+        let volDownDouble = engine.handle(.keyEdge(.init(key: .volDown, kind: .down, timestampNs: ms(3840))))
+        #expect(volDownDouble.effects.contains(.performAction(.os(.appExpose))))
+        _ = engine.handle(.keyEdge(.init(key: .volDown, kind: .up, timestampNs: ms(3880))))
+
+        _ = engine.handle(.keyEdge(.init(key: .volDown, kind: .down, timestampNs: ms(4000))))
+        let volDownHold = engine.handle(.timerFired(.hold, atNs: ms(4200)))
+        #expect(volDownHold.effects == [.beginContinuous(.smoothScroll(.down))])
+        let volDownUp = engine.handle(.keyEdge(.init(key: .volDown, kind: .up, timestampNs: ms(4500))))
+        #expect(volDownUp.effects == [.endContinuous(.smoothScroll(.down))])
+    }
+
+    @Test("标签层（.tab）：切标签/关页、后退/前进/新建标签宏、刷新/恢复/地址栏与翻页/顶底/平滑滚屏")
+    func defaultTabLayerBindings() {
+        var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+        _ = engine.handle(.selectLockedLayer(.tab, atNs: ms(10)))
+        #expect(engine.hudSnapshot.activeLayerID == .tab)
+
+        // Back: tap -> Cmd+Shift+[, doubleTap -> Cmd+Shift+], hold -> Cmd+W
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(100))))
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(140))))
+        let backTap = engine.handle(.timerFired(.doubleTap, atNs: ms(370)))
+        #expect(backTap.effects == [.performAction(.keyChord(KeyChord(modifiers: [.leftCommand, .leftShift], key: .leftBracket)))])
+
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(420))))
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(460))))
+        let backDouble = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(540))))
+        #expect(backDouble.effects.contains(.performAction(.keyChord(KeyChord(modifiers: [.leftCommand, .leftShift], key: .rightBracket)))))
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(580))))
+
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(620))))
+        let backHold = engine.handle(.timerFired(.hold, atNs: ms(940)))
+        #expect(backHold.effects == [.performAction(.keyChord(KeyChord(modifiers: [.leftCommand], key: .w)))])
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(980))))
+
+        // Home: tap -> Cmd+[, doubleTap -> Cmd+], hold -> New Tab + Focus Address Bar macro
+        _ = engine.handle(.keyEdge(.init(key: .home, kind: .down, timestampNs: ms(1020))))
+        _ = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(1060))))
+        let homeTap = engine.handle(.timerFired(.doubleTap, atNs: ms(1290)))
+        #expect(homeTap.effects == [.performAction(.keyChord(KeyChord(modifiers: [.leftCommand], key: .leftBracket)))])
+
+        _ = engine.handle(.keyEdge(.init(key: .home, kind: .down, timestampNs: ms(1340))))
+        _ = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(1380))))
+        let homeDouble = engine.handle(.keyEdge(.init(key: .home, kind: .down, timestampNs: ms(1460))))
+        #expect(homeDouble.effects.contains(.performAction(.keyChord(KeyChord(modifiers: [.leftCommand], key: .rightBracket)))))
+        _ = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(1500))))
+
+        _ = engine.handle(.keyEdge(.init(key: .home, kind: .down, timestampNs: ms(1540))))
+        let homeHold = engine.handle(.timerFired(.hold, atNs: ms(1820)))
+        if case .performAction(.macro(let macro)) = homeHold.effects.first {
+            #expect(macro.steps.count == 2)
+            #expect(macro.label == "新建标签")
+        } else {
+            Issue.record("Expected tab Home hold to emit new-tab macro")
+        }
+        _ = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(1860))))
+
+        // Menu: tap -> Cmd+R, doubleTap -> Cmd+T, hold -> Cmd+L
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(1900))))
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(1940))))
+        let menuTap = engine.handle(.timerFired(.doubleTap, atNs: ms(2170)))
+        #expect(menuTap.effects == [.performAction(.keyChord(KeyChord(modifiers: [.leftCommand], key: .r)))])
+
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(2220))))
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(2260))))
+        let menuDouble = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(2340))))
+        #expect(menuDouble.effects.contains(.performAction(.keyChord(KeyChord(modifiers: [.leftCommand], key: .t)))))
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(2380))))
+
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(2420))))
+        let menuHold = engine.handle(.timerFired(.hold, atNs: ms(2680)))
+        #expect(menuHold.effects == [.performAction(.keyChord(KeyChord(modifiers: [.leftCommand], key: .l)))])
+        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(2720))))
+
+        // Vol+ tap -> PageUp, doubleTap -> Home, Vol- hold -> smoothScroll(.down)
+        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .down, timestampNs: ms(2800))))
+        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .up, timestampNs: ms(2840))))
+        let volUpTap = engine.handle(.timerFired(.doubleTap, atNs: ms(3070)))
         #expect(volUpTap.effects == [.performAction(.keyChord(KeyChord(key: .pageUp)))])
 
-        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .down, timestampNs: ms(2500))))
-        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .up, timestampNs: ms(2540))))
-        let volUpDouble = engine.handle(.keyEdge(.init(key: .volUp, kind: .down, timestampNs: ms(2640))))
+        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .down, timestampNs: ms(3120))))
+        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .up, timestampNs: ms(3160))))
+        let volUpDouble = engine.handle(.keyEdge(.init(key: .volUp, kind: .down, timestampNs: ms(3240))))
         #expect(volUpDouble.effects.contains(.performAction(.keyChord(KeyChord(key: .home)))))
-        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .up, timestampNs: ms(2680))))
+        _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .up, timestampNs: ms(3280))))
 
-        _ = engine.handle(.keyEdge(.init(key: .volDown, kind: .down, timestampNs: ms(3000))))
-        let volDownHold = engine.handle(.timerFired(.hold, atNs: ms(3200)))
+        _ = engine.handle(.keyEdge(.init(key: .volDown, kind: .down, timestampNs: ms(3400))))
+        let volDownHold = engine.handle(.timerFired(.hold, atNs: ms(3600)))
         #expect(volDownHold.effects == [.beginContinuous(.smoothScroll(.down))])
-        let volDownUp = engine.handle(.keyEdge(.init(key: .volDown, kind: .up, timestampNs: ms(3600))))
-        #expect(volDownUp.effects == [.endContinuous(.smoothScroll(.down))])
+        _ = engine.handle(.keyEdge(.init(key: .volDown, kind: .up, timestampNs: ms(3800))))
     }
 
     @Test("纯持续按住键 0ms 启动、松手必停")
@@ -164,11 +276,11 @@ struct KeymoteEngineTests {
         #expect(releaseOut.effects == [.endContinuous(.movePointer(.left))])
     }
 
-    @Test("语音键支持微信输入法短按开关（左修饰键）、双击切换麦源与长按说话（右修饰键）")
-    func voiceKeySupportsBothWeTypeModes() {
+    @Test("语音键支持大众默认短按开关（双击 fn）、双击切换麦源与长按说话（按住 fn）")
+    func voiceKeySupportsDefaultVoiceModes() {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
 
-        // 1. Short tap (< 220ms) schedules 200ms doubleTap window, then fires Left-modifier toggle chord
+        // 1. Short tap (< 220ms) schedules 200ms doubleTap window, then fires fn×2 toggle chord
         let tapDown = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(100))))
         #expect(tapDown.effects == [.scheduleTimer(.hold, fireAtNs: ms(320))])
 
@@ -180,7 +292,7 @@ struct KeymoteEngineTests {
 
         let tapFire = engine.handle(.timerFired(.doubleTap, atNs: ms(400)))
         #expect(tapFire.effects == [
-            .performAction(.voiceToggle(DefaultKeymap.weTypeToggleVoiceChord)),
+            .performAction(.voiceToggle(DefaultKeymap.defaultVoiceToggleChord, tapCount: DefaultKeymap.defaultVoiceToggleTapCount)),
         ])
 
         // 2. Double tap within 200ms fires cycleVoiceMicSource immediately on 2nd down
@@ -193,18 +305,18 @@ struct KeymoteEngineTests {
         ])
         _ = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(640))))
 
-        // 3. Long hold (>= 220ms) enters Right-modifier PTT continuous session directly (no doubleTap delay)
+        // 3. Long hold (>= 220ms) enters fn PTT continuous session directly (no doubleTap delay)
         let holdDown = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(800))))
         #expect(holdDown.effects == [.scheduleTimer(.hold, fireAtNs: ms(1020))])
 
         let holdTick = engine.handle(.timerFired(.hold, atNs: ms(1020)))
         #expect(holdTick.effects == [
-            .beginContinuous(.voicePushToTalk(DefaultKeymap.weTypePushToTalkChord)),
+            .beginContinuous(.voicePushToTalk(DefaultKeymap.defaultVoicePushToTalkChord)),
         ])
 
         let holdUp = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(2200))))
         #expect(holdUp.effects == [
-            .endContinuous(.voicePushToTalk(DefaultKeymap.weTypePushToTalkChord)),
+            .endContinuous(.voicePushToTalk(DefaultKeymap.defaultVoicePushToTalkChord)),
         ])
     }
 
@@ -426,7 +538,7 @@ struct KeymoteEngineTests {
 
         let disconnect = engine.handle(.deviceDisconnected(atNs: ms(800)))
         #expect(disconnect.effects == [
-            .endContinuous(.voicePushToTalk(DefaultKeymap.weTypePushToTalkChord)),
+            .endContinuous(.voicePushToTalk(DefaultKeymap.defaultVoicePushToTalkChord)),
         ])
         #expect(disconnect.hud.pressedKey == nil)
         #expect(disconnect.hud.activeContinuousLabel == nil)
@@ -486,29 +598,60 @@ struct KeymoteEngineTests {
         #expect(disc.hud.activeToolID == nil)
     }
 
-    @Test("电源键在默认 2 层（默认↔影音）下松手即切零双击延迟，自定义 3 层仍支持正/逆向循环")
-    func powerTapCyclesDefaultTwoLayersImmediatelyAndSupportsMultiLayerReverse() {
+    @Test("电源键在默认 3 层（窗口→标签→影音）下松手即切零双击延迟，支持 appRules 下锁定底座层及逆向循环")
+    func powerTapCyclesDefaultThreeLayersImmediatelyAndLocksBaseOverAppRule() {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
-        #expect(engine.hudSnapshot.activeLayerID == .base)
-        #expect(engine.hudSnapshot.availableLayers.map(\.id) == [.base, .media])
+        #expect(engine.hudSnapshot.activeLayerID == .window)
+        #expect(engine.hudSnapshot.availableLayers.map(\.id) == [.window, .tab, .media])
 
-        // 1. Default 2-layer preset: Power tap fires immediately on release (no 230ms doubleTap wait)
+        // 1. Default 3-layer preset: Power tap fires immediately on release (no 230ms doubleTap wait)
         let down1 = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(100))))
         #expect(down1.effects == [.scheduleTimer(.hold, fireAtNs: ms(360))])
-        let toMedia = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(150))))
-        #expect(toMedia.effects == [.cancelTimer(.hold)])
+        let toTab = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(150))))
+        #expect(toTab.effects == [.cancelTimer(.hold)])
+        #expect(toTab.hud.activeLayerID == .tab)
+        #expect(toTab.hud.activeLayerName == "标签")
+        #expect(toTab.hud.source == .locked)
+
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(220))))
+        let toMedia = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(260))))
         #expect(toMedia.hud.activeLayerID == .media)
         #expect(toMedia.hud.activeLayerName == "影音")
         #expect(toMedia.hud.source == .locked)
 
-        // Single tap on Media wraps straight back to Base on release
-        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(300))))
-        let backToBase = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(350))))
-        #expect(backToBase.effects == [.cancelTimer(.hold)])
-        #expect(backToBase.hud.activeLayerID == .base)
-        #expect(backToBase.hud.source == .base)
+        // Single tap on Media wraps straight back to Window (baseLayer) and clears manual lock
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(320))))
+        let backToWindow = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(360))))
+        #expect(backToWindow.effects == [.cancelTimer(.hold)])
+        #expect(backToWindow.hud.activeLayerID == .window)
+        #expect(backToWindow.hud.source == .base)
 
-        // 2. Custom 3-layer config still supports both forward (+1) and reverse (-1) cycleLayer
+        // 2. With appRule (Safari -> tab), cycling from Safari MUST reach Window (locked) without snapping back
+        var appAwareKeymap = DefaultKeymap.make()
+        appAwareKeymap.appRules = [AppLayerRule(bundleIDs: ["com.apple.Safari"], layerID: .tab)]
+        var appEngine = KeymoteEngine(keymap: appAwareKeymap)
+
+        let inSafari = appEngine.handle(.frontmostAppChanged(bundleID: "com.apple.Safari", atNs: ms(10)))
+        #expect(inSafari.hud.activeLayerID == .tab)
+        #expect(inSafari.hud.source == .app(bundleID: "com.apple.Safari"))
+
+        _ = appEngine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(50))))
+        let safariToMedia = appEngine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(90))))
+        #expect(safariToMedia.hud.activeLayerID == .media)
+        #expect(safariToMedia.hud.source == .locked)
+
+        _ = appEngine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(150))))
+        let safariToWindow = appEngine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(190))))
+        #expect(safariToWindow.hud.activeLayerID == .window)
+        #expect(safariToWindow.hud.source == .locked)
+
+        // Cycling onto the app's auto-matched layer (.tab) cleanly releases the manual lock back to `.app`
+        _ = appEngine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(250))))
+        let safariBackAuto = appEngine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(290))))
+        #expect(safariBackAuto.hud.activeLayerID == .tab)
+        #expect(safariBackAuto.hud.source == .app(bundleID: "com.apple.Safari"))
+
+        // 3. Custom 3-layer config still supports both forward (+1) and reverse (-1) cycleLayer
         let l2 = LayerID("custom2")
         let l3 = LayerID("custom3")
         let cycleBoth = KeyBehavior(
@@ -623,9 +766,9 @@ struct KeymoteEngineTests {
     func powerHoldOverviewFullTakeoverBrowsesLayersAndTools() {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
         #expect(!engine.hudSnapshot.showOverview)
-        #expect(engine.hudSnapshot.availableTools.map(\.id) == [.gridPointer, .virtualKeyboard])
+        #expect(engine.hudSnapshot.availableTools.map(\.id) == [.gridPointer, .virtualKeyboard, .appSwitcher])
 
-        // 1. Long press Power -> enters interactive Overview takeover on active layer (.base)
+        // 1. Long press Power -> enters interactive Overview takeover on active layer (.window)
         let downOut = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(100))))
         #expect(downOut.effects == [.scheduleTimer(.hold, fireAtNs: ms(360))])
         #expect(!downOut.hud.showOverview)
@@ -634,12 +777,28 @@ struct KeymoteEngineTests {
         #expect(holdOn.effects == [.scheduleTimer(.overlayIdle, fireAtNs: ms(30_360))])
         #expect(holdOn.hud.showOverview)
         #expect(holdOn.hud.isOverviewInteractive)
-        #expect(holdOn.hud.overviewTarget == .layer(.base))
-        #expect(holdOn.hud.activeLayerID == .base)
+        #expect(holdOn.hud.overviewTarget == .layer(.window))
+        #expect(holdOn.hud.activeLayerID == .window)
         #expect(holdOn.hud.keySummaries[.power]?.tapLabel == "下一层")
         #expect(holdOn.hud.keySummaries[.power]?.doubleTapLabel == nil)
+        #expect(holdOn.hud.keySummaries[.power]?.doubleTapMs == nil)
         #expect(holdOn.hud.keySummaries[.power]?.holdLabel == "总览")
+        #expect(holdOn.hud.keySummaries[.power]?.holdMs == 260)
+        #expect(holdOn.hud.keySummaries[.back]?.tapLabel == "⌘`")
+        #expect(holdOn.hud.keySummaries[.back]?.doubleTapLabel == "应用启动台")
+        #expect(holdOn.hud.keySummaries[.back]?.doubleTapMs == 230)
+        #expect(holdOn.hud.keySummaries[.back]?.holdLabel == "⌘Q")
+        #expect(holdOn.hud.keySummaries[.back]?.holdMs == 420)
+        #expect(holdOn.hud.keySummaries[.home]?.tapLabel == "Esc")
+        #expect(holdOn.hud.keySummaries[.home]?.doubleTapLabel == "⌘H")
+        #expect(holdOn.hud.keySummaries[.menu]?.tapLabel == "⌘⇥")
+        #expect(holdOn.hud.keySummaries[.menu]?.doubleTapLabel == "⌘⇧⇥")
+        #expect(holdOn.hud.keySummaries[.menu]?.doubleTapMs == 230)
+        #expect(holdOn.hud.keySummaries[.menu]?.holdMs == 220)
+        #expect(holdOn.hud.keySummaries[.voice]?.doubleTapMs == 200)
+        #expect(holdOn.hud.keySummaries[.voice]?.holdMs == 220)
         #expect(holdOn.hud.keySummaries[.tv]?.tapLabel == "虚拟键盘")
+        #expect(holdOn.hud.keySummaries[.tv]?.holdMs == nil)
 
         // Release Power -> swallowed, Overview stays open
         let upOn = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(500))))
@@ -652,13 +811,28 @@ struct KeymoteEngineTests {
         #expect(strayMenu.hud.pressedKey == .menu)
         _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(640))))
 
-        // 3. Right / Vol- cycles through layers -> tools (Base -> Media -> GridPointer -> VirtualKeyboard)
+        // 3. Right / Vol- cycles through layers -> tools (Window -> Tab -> Media -> GridPointer -> VirtualKeyboard -> AppSwitcher)
+        let toTab = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(660))))
+        #expect(toTab.hud.overviewTarget == .layer(.tab))
+        #expect(toTab.hud.activeLayerID == .window) // Previewing does not alter underlying layer until OK
+        #expect(toTab.hud.keySummaries[.back]?.tapLabel == "⌘⇧[")
+        #expect(toTab.hud.keySummaries[.back]?.doubleTapLabel == "⌘⇧]")
+        #expect(toTab.hud.keySummaries[.back]?.holdLabel == "⌘W")
+        #expect(toTab.hud.keySummaries[.back]?.holdMs == 320)
+        #expect(toTab.hud.keySummaries[.home]?.tapLabel == "⌘[")
+        #expect(toTab.hud.keySummaries[.menu]?.tapLabel == "⌘R")
+        #expect(toTab.hud.keySummaries[.menu]?.doubleTapLabel == "⌘T")
+        #expect(toTab.hud.keySummaries[.menu]?.holdLabel == "⌘L")
+        #expect(toTab.hud.keySummaries[.menu]?.holdMs == 260)
+        _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(680))))
+
         let toMedia = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(700))))
         #expect(toMedia.effects == [.scheduleTimer(.overlayIdle, fireAtNs: ms(30_700))])
         #expect(toMedia.hud.overviewTarget == .layer(.media))
-        #expect(toMedia.hud.activeLayerID == .base) // Previewing does not alter underlying layer until OK
+        #expect(toMedia.hud.activeLayerID == .window)
         #expect(toMedia.hud.keySummaries[.volUp]?.tapLabel == "音量+")
         #expect(toMedia.hud.keySummaries[.volUp]?.holdMode == .repeat)
+        #expect(toMedia.hud.keySummaries[.volUp]?.holdMs == 240)
         #expect(toMedia.hud.keySummaries[.left]?.tapLabel == "←")
         #expect(toMedia.hud.keySummaries[.ok]?.tapLabel == "Space")
         #expect(toMedia.hud.keySummaries[.ok]?.doubleTapLabel == "F")
@@ -668,27 +842,30 @@ struct KeymoteEngineTests {
         #expect(toGrid.hud.overviewTarget == .tool(.gridPointer))
         #expect(toGrid.hud.keySummaries[.ok]?.tapLabel == "点击中心")
         #expect(toGrid.hud.keySummaries[.ok]?.holdLabel == "退出工具")
+        #expect(toGrid.hud.keySummaries[.ok]?.holdMs == 240)
         _ = engine.handle(.keyEdge(.init(key: .volDown, kind: .up, timestampNs: ms(830))))
 
-        // TV entry + Overview tool pages reflect temporary Power/Voice fallback placeholders & physical holds
+        // TV entry + Overview tool pages reflect side-neutral modifier labels, ms thresholds, and Power/Voice fallbacks
         let toVK = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(900))))
         #expect(toVK.hud.overviewTarget == .tool(.virtualKeyboard))
         #expect(toVK.hud.keySummaries[.tv]?.tapLabel == "退出键盘")
         #expect(toVK.hud.keySummaries[.tv]?.holdLabel == "移位(下上左右)")
+        #expect(toVK.hud.keySummaries[.tv]?.holdMs == 240)
         #expect(toVK.hud.keySummaries[.back]?.tapLabel == "退格 ⌫")
-        #expect(toVK.hud.keySummaries[.back]?.holdLabel == "左⌥(单/锁)")
-        #expect(toVK.hud.keySummaries[.home]?.holdLabel == "左⌘(单/锁)")
-        #expect(toVK.hud.keySummaries[.volUp]?.holdLabel == "左⇧(单/锁)")
-        #expect(toVK.hud.keySummaries[.volDown]?.holdLabel == "左⌃(单/锁)")
+        #expect(toVK.hud.keySummaries[.back]?.holdLabel == "⌥(单/锁)")
+        #expect(toVK.hud.keySummaries[.back]?.holdMs == 220)
+        #expect(toVK.hud.keySummaries[.home]?.holdLabel == "⌘(单/锁)")
+        #expect(toVK.hud.keySummaries[.volUp]?.holdLabel == "⇧(单/锁)")
+        #expect(toVK.hud.keySummaries[.volDown]?.holdLabel == "⌃(单/锁)")
         #expect(toVK.hud.keySummaries[.menu]?.holdLabel == "切换中英")
         #expect(toVK.hud.keySummaries[.power]?.holdLabel == "总览")
-        #expect(toVK.hud.keySummaries[.voice]?.tapLabel == "左⌃左⇧左⌘")
+        #expect(toVK.hud.keySummaries[.voice]?.tapLabel == "双击fn")
         #expect(toVK.hud.keySummaries[.voice]?.doubleTapLabel == "切换麦源")
         _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(930))))
 
         // 4. Up/Down jumps from Tool group back to active layer, and back to Tool group
         let jumpBackToLayer = engine.handle(.keyEdge(.init(key: .up, kind: .down, timestampNs: ms(1100))))
-        #expect(jumpBackToLayer.hud.overviewTarget == .layer(.base))
+        #expect(jumpBackToLayer.hud.overviewTarget == .layer(.window))
         _ = engine.handle(.keyEdge(.init(key: .up, kind: .up, timestampNs: ms(1130))))
 
         let jumpToTools = engine.handle(.keyEdge(.init(key: .down, kind: .down, timestampNs: ms(1200))))
@@ -699,16 +876,18 @@ struct KeymoteEngineTests {
         let backClose = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(1300))))
         #expect(backClose.effects == [.cancelTimer(.overlayIdle)])
         #expect(!backClose.hud.showOverview)
-        #expect(backClose.hud.activeLayerID == .base)
+        #expect(backClose.hud.activeLayerID == .window)
         let backUp = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(1340))))
         #expect(backUp.effects.isEmpty)
 
-        // 6. Reopen Overview -> browse to Media -> press OK -> switches to Media & closes Overview
+        // 6. Reopen Overview -> browse right twice to Media -> press OK -> switches to Media & closes Overview
         _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1500))))
         _ = engine.handle(.timerFired(.hold, atNs: ms(1760)))
         _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1800))))
-        _ = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(1850))))
-        _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(1880))))
+        _ = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(1830))))
+        _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(1850))))
+        _ = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(1870))))
+        _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(1890))))
         let confirmLayer = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(1920))))
         #expect(confirmLayer.effects == [.cancelTimer(.overlayIdle)])
         #expect(!confirmLayer.hud.showOverview)
@@ -749,17 +928,17 @@ struct KeymoteEngineTests {
         ])
         let mediaVoiceTap = engine.handle(.timerFired(.doubleTap, atNs: ms(320)))
         #expect(mediaVoiceTap.effects == [
-            .performAction(.voiceToggle(DefaultKeymap.weTypeToggleVoiceChord)),
+            .performAction(.voiceToggle(DefaultKeymap.defaultVoiceToggleChord, tapCount: DefaultKeymap.defaultVoiceToggleTapCount)),
         ])
 
         _ = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(400))))
         let mediaVoiceHold = engine.handle(.timerFired(.hold, atNs: ms(620)))
-        #expect(mediaVoiceHold.effects == [.beginContinuous(.voicePushToTalk(DefaultKeymap.weTypePushToTalkChord))])
+        #expect(mediaVoiceHold.effects == [.beginContinuous(.voicePushToTalk(DefaultKeymap.defaultVoicePushToTalkChord))])
         let mediaVoiceRel = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(850))))
-        #expect(mediaVoiceRel.effects == [.endContinuous(.voicePushToTalk(DefaultKeymap.weTypePushToTalkChord))])
+        #expect(mediaVoiceRel.effects == [.endContinuous(.voicePushToTalk(DefaultKeymap.defaultVoicePushToTalkChord))])
 
         // 2. Inside Virtual Keyboard: Voice tap & doubleTap mic-switch work WITHOUT closing the tool
-        _ = engine.handle(.selectLockedLayer(.base, atNs: ms(900)))
+        _ = engine.handle(.selectLockedLayer(.window, atNs: ms(900)))
         _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(950))))
         _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(990))))
         #expect(engine.activeToolID == .virtualKeyboard)
@@ -784,7 +963,7 @@ struct KeymoteEngineTests {
         #expect(vkPowerHold.hud.overviewTarget == .tool(.virtualKeyboard))
         _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1620))))
 
-        // 4. Inside Grid Pointer: Power tap closes tool and switches straight to Media on release (cancels 30s idle)
+        // 4. Inside Grid Pointer: Power tap closes tool and switches straight to Tab (next layer after Window) on release
         _ = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(1700))))
         _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(1740))))
         _ = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(1800))))
@@ -796,7 +975,7 @@ struct KeymoteEngineTests {
         let gridPowerTap = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(2260))))
         #expect(gridPowerTap.effects == [.cancelTimer(.hold), .closeTool(.gridPointer), .cancelTimer(.overlayIdle)])
         #expect(gridPowerTap.hud.activeToolID == nil)
-        #expect(gridPowerTap.hud.activeLayerID == .media)
+        #expect(gridPowerTap.hud.activeLayerID == .tab)
     }
 
     @Test("总览 / 网格指针 / 虚拟键盘统一 30 秒无操作自动退出，按键续期且按住语音不误退")
@@ -851,7 +1030,7 @@ struct KeymoteEngineTests {
         // Releasing Voice ends continuous hold and refreshes a full 30s window
         let voiceEnd = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(142_000))))
         #expect(voiceEnd.effects == [
-            .endContinuous(.voicePushToTalk(DefaultKeymap.weTypePushToTalkChord)),
+            .endContinuous(.voicePushToTalk(DefaultKeymap.defaultVoicePushToTalkChord)),
             .scheduleTimer(.overlayIdle, fireAtNs: ms(172_000)),
         ])
 

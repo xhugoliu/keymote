@@ -592,7 +592,8 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
             tap: String? = nil,
             doubleTap: String? = nil,
             hold: String? = nil,
-            holdMode: HUDHoldMode? = nil
+            holdMode: HUDHoldMode? = nil,
+            holdMs: Int? = nil
         ) {
             slots[key] = HUDKeySlotSummary(
                 key: key,
@@ -602,21 +603,22 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
                 doubleTapLabel: doubleTap,
                 holdLabel: hold,
                 holdMode: holdMode,
+                holdMs: holdMs,
                 isPressed: false
             )
         }
 
-        setSlot(.up, primary: "上移/跳顶", tap: "上移 1 格", hold: "跳顶行/修饰", holdMode: .trigger)
-        setSlot(.down, primary: "下移/修饰", tap: "下移 1 格", hold: "跳修饰/顶行", holdMode: .trigger)
-        setSlot(.left, primary: "左移/半行", tap: "左移 1 格", hold: "左跳半行", holdMode: .trigger)
-        setSlot(.right, primary: "右移/半行", tap: "右移 1 格", hold: "右跳半行", holdMode: .trigger)
-        setSlot(confirmKey, primary: "确认/修饰", tap: "输入/切修饰", hold: "连发输入", holdMode: .repeat)
-        setSlot(backspaceKey, primary: "退格/\(backHoldModifier.shortSymbol)", tap: "退格 ⌫", hold: "\(backHoldModifier.shortSymbol)(单/锁)", holdMode: .trigger)
-        setSlot(spaceKey, primary: "空格/\(homeHoldModifier.shortSymbol)", tap: "空格 Space", hold: "\(homeHoldModifier.shortSymbol)(单/锁)", holdMode: .trigger)
-        setSlot(returnKey, primary: "回车/中英", tap: "回车 ↩", hold: "切换中英", holdMode: .trigger)
-        setSlot(prevPageKey, primary: "上页/\(prevPageHoldModifier.shortSymbol)", tap: "上一页", hold: "\(prevPageHoldModifier.shortSymbol)(单/锁)", holdMode: .trigger)
-        setSlot(nextPageKey, primary: "下页/\(nextPageHoldModifier.shortSymbol)", tap: "下一页", hold: "\(nextPageHoldModifier.shortSymbol)(单/锁)", holdMode: .trigger)
-        setSlot(closeKey, primary: "退出/移位", tap: "退出键盘", hold: "移位(下上左右)", holdMode: .trigger)
+        setSlot(.up, primary: "上移/跳顶", tap: "上移 1 格", hold: "跳顶行/修饰", holdMode: .trigger, holdMs: directionHoldJumpMs)
+        setSlot(.down, primary: "下移/修饰", tap: "下移 1 格", hold: "跳修饰/顶行", holdMode: .trigger, holdMs: directionHoldJumpMs)
+        setSlot(.left, primary: "左移/半行", tap: "左移 1 格", hold: "左跳半行", holdMode: .trigger, holdMs: directionHoldJumpMs)
+        setSlot(.right, primary: "右移/半行", tap: "右移 1 格", hold: "右跳半行", holdMode: .trigger, holdMs: directionHoldJumpMs)
+        setSlot(confirmKey, primary: "确认/修饰", tap: "输入/切修饰", hold: "连发输入", holdMode: .repeat, holdMs: okRepeatDelayMs)
+        setSlot(backspaceKey, primary: "退格/\(backHoldModifier.compactSymbol)", tap: "退格 ⌫", hold: "\(backHoldModifier.compactSymbol)(单/锁)", holdMode: .trigger, holdMs: physicalHoldMs)
+        setSlot(spaceKey, primary: "空格/\(homeHoldModifier.compactSymbol)", tap: "空格 Space", hold: "\(homeHoldModifier.compactSymbol)(单/锁)", holdMode: .trigger, holdMs: physicalHoldMs)
+        setSlot(returnKey, primary: "回车/中英", tap: "回车 ↩", hold: "切换中英", holdMode: .trigger, holdMs: physicalHoldMs)
+        setSlot(prevPageKey, primary: "上页/\(prevPageHoldModifier.compactSymbol)", tap: "上一页", hold: "\(prevPageHoldModifier.compactSymbol)(单/锁)", holdMode: .trigger, holdMs: physicalHoldMs)
+        setSlot(nextPageKey, primary: "下页/\(nextPageHoldModifier.compactSymbol)", tap: "下一页", hold: "\(nextPageHoldModifier.compactSymbol)(单/锁)", holdMode: .trigger, holdMs: physicalHoldMs)
+        setSlot(closeKey, primary: "退出/移位", tap: "退出键盘", hold: "移位(下上左右)", holdMode: .trigger, holdMs: closeHoldDockMs)
 
         return HUDToolReference(
             id: .virtualKeyboard,

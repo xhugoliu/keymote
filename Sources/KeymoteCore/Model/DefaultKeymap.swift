@@ -1,22 +1,25 @@
 import Foundation
 
-/// v1 hardcoded default keymap built purely from `Codable` value models.
-/// Editing bindings here takes seconds to rebuild while keeping runtime completely config-driven.
+/// Out-of-the-box 3-layer default keymap (`窗口` / `标签` / `影音`) built purely from `Codable` value models.
+/// Designed around stock macOS conventions and mainstream voice tools; personal shortcuts belong in `~/.config/keymote/config.jsonc`.
 public enum DefaultKeymap {
-    /// WeType (微信输入法) toggle dictation shortcut: `左⌃ 左⇧ 左⌘`
-    public static let weTypeToggleVoiceChord = KeyChord(
-        modifiers: [.leftControl, .leftShift, .leftCommand],
+    /// Mainstream macOS voice toggle chord: double-tap `Fn` (native macOS Dictation & WeType / Typeless default hands-free toggle).
+    public static let defaultVoiceToggleChord = KeyChord(
+        modifiers: [.fn],
         key: nil
     )
 
-    /// WeType (微信输入法) push-to-talk shortcut: `右⌃ 右⇧ 右⌘`
-    public static let weTypePushToTalkChord = KeyChord(
-        modifiers: [.rightControl, .rightShift, .rightCommand],
+    /// Tap count for `defaultVoiceToggleChord` (`2` = double-tap `Fn`, avoiding single-tap `Fn` Emoji / IME popup on macOS).
+    public static let defaultVoiceToggleTapCount = 2
+
+    /// Mainstream macOS push-to-talk chord: hold `Fn` (WeType / Wispr Flow / Typeless default PTT).
+    public static let defaultVoicePushToTalkChord = KeyChord(
+        modifiers: [.fn],
         key: nil
     )
 
     /// Shared Power-key behavior copied into each independent layer at config-build time:
-    /// tap -> cycle to next layer (no double-tap wait in the 2-layer default preset),
+    /// tap -> cycle forward across `layerOrder` immediately on release (no double-tap wait),
     /// hold -> toggle full-screen Overview.
     public static let powerCycleBehavior = KeyBehavior(
         tap: .cycleLayer(step: 1),
@@ -25,12 +28,12 @@ public enum DefaultKeymap {
         hudLabel: "切层"
     )
 
-    /// Shared Voice-key behavior (WeType short-tap toggle / double-tap cycle mic source / hold push-to-talk),
+    /// Shared Voice-key behavior (short-tap toggle via `Fn×2` / double-tap cycle mic source / hold `Fn` push-to-talk),
     /// routed through `VoiceSessionCoordinator` for mic-source switching and optional RC003 ATVV audio.
     public static let voiceBehavior = KeyBehavior(
-        tap: .voiceToggle(weTypeToggleVoiceChord),
+        tap: .voiceToggle(defaultVoiceToggleChord, tapCount: defaultVoiceToggleTapCount),
         doubleTap: .cycleVoiceMicSource,
-        hold: .continuous(.voicePushToTalk(weTypePushToTalkChord)),
+        hold: .continuous(.voicePushToTalk(defaultVoicePushToTalkChord)),
         timing: TimingOverride(holdMs: 220, doubleTapWindowMs: 200),
         hudLabel: "语音"
     )
@@ -44,114 +47,174 @@ public enum DefaultKeymap {
         hudLabel: "媒体"
     )
 
+    /// Shared OK-key pointer behavior (tap left click / double-tap Return / hold opens Grid Pointer).
+    public static let okPointerBehavior = KeyBehavior(
+        tap: .mouseClick(.left),
+        doubleTap: .keyChord(KeyChord(key: .return)),
+        hold: .trigger(.openTool(.gridPointer)),
+        timing: TimingOverride(holdMs: 240),
+        hudLabel: "左键/回车"
+    )
+
     /// Shared TV-key entry into built-in Virtual Keyboard (0ms tap).
     public static let virtualKeyboardEntryBehavior = KeyBehavior(
         tap: .openTool(.virtualKeyboard),
         hudLabel: "虚拟键盘"
     )
 
+    /// Shared D-pad arrow tap + smooth 120Hz pointer hold bindings (used by Window & Tab layers).
+    private static let dpadArrowPointerBindings: [KeyID: KeyBehavior] = [
+        .up: KeyBehavior(
+            tap: .keyChord(KeyChord(key: .upArrow)),
+            hold: .continuous(.movePointer(.up)),
+            timing: TimingOverride(holdMs: 180),
+            hudLabel: "上/指针↑"
+        ),
+        .down: KeyBehavior(
+            tap: .keyChord(KeyChord(key: .downArrow)),
+            hold: .continuous(.movePointer(.down)),
+            timing: TimingOverride(holdMs: 180),
+            hudLabel: "下/指针↓"
+        ),
+        .left: KeyBehavior(
+            tap: .keyChord(KeyChord(key: .leftArrow)),
+            hold: .continuous(.movePointer(.left)),
+            timing: TimingOverride(holdMs: 180),
+            hudLabel: "左/指针←"
+        ),
+        .right: KeyBehavior(
+            tap: .keyChord(KeyChord(key: .rightArrow)),
+            hold: .continuous(.movePointer(.right)),
+            timing: TimingOverride(holdMs: 180),
+            hudLabel: "右/指针→"
+        ),
+    ]
+
     /// Temporary config-level placeholder keys that fall back to base-layer bindings
     /// inside built-in tools until a tool explicitly claims them (not a hard rule).
+    /// Note: `.appSwitcher` intentionally excludes `.voice` so synthetic voice modifiers cannot disturb held `⌘`.
     public static let defaultToolFallbackKeys: [ToolID: Set<KeyID>] = [
         .gridPointer: [.power, .voice],
         .virtualKeyboard: [.power, .voice],
+        .appSwitcher: [.power],
     ]
 
     public static func make() -> Keymap {
-        let baseLayer = Layer(
-            id: .base,
-            name: "默认",
+        // 1. 窗口层（底座层）：通用桌面光标与导航 + 原生 macOS 窗口/应用/桌面空间调度
+        var windowBindings = dpadArrowPointerBindings
+        windowBindings[.power] = powerCycleBehavior
+        windowBindings[.ok] = okPointerBehavior
+        windowBindings[.back] = KeyBehavior(
+            tap: .keyChord(KeyChord(modifiers: [.leftCommand], key: .grave)),
+            doubleTap: .os(.launchpad),
+            hold: .trigger(.keyChord(KeyChord(modifiers: [.leftCommand], key: .q))),
+            timing: TimingOverride(holdMs: 420),
+            hudLabel: "同窗/退应用"
+        )
+        windowBindings[.home] = KeyBehavior(
+            tap: .keyChord(KeyChord(key: .escape)),
+            doubleTap: .keyChord(KeyChord(modifiers: [.leftCommand], key: .h)),
+            hold: .trigger(.os(.missionControl)),
+            timing: TimingOverride(holdMs: 280),
+            hudLabel: "退出/调度"
+        )
+        windowBindings[.menu] = KeyBehavior(
+            tap: .keyChord(KeyChord(modifiers: [.leftCommand], key: .tab)),
+            doubleTap: .keyChord(KeyChord(modifiers: [.leftCommand, .leftShift], key: .tab)),
+            hold: .trigger(.openTool(.appSwitcher)),
+            timing: TimingOverride(holdMs: 220),
+            hudLabel: "切应用"
+        )
+        windowBindings[.volUp] = KeyBehavior(
+            tap: .keyChord(KeyChord(modifiers: [.leftControl], key: .leftArrow)),
+            doubleTap: .os(.showDesktop),
+            hold: .continuous(.smoothScroll(.up)),
+            timing: TimingOverride(holdMs: 200),
+            hudLabel: "左空间/滚"
+        )
+        windowBindings[.volDown] = KeyBehavior(
+            tap: .keyChord(KeyChord(modifiers: [.leftControl], key: .rightArrow)),
+            doubleTap: .os(.appExpose),
+            hold: .continuous(.smoothScroll(.down)),
+            timing: TimingOverride(holdMs: 200),
+            hudLabel: "右空间/滚"
+        )
+        windowBindings[.voice] = voiceBehavior
+        windowBindings[.tv] = virtualKeyboardEntryBehavior
+
+        let windowLayer = Layer(
+            id: .window,
+            name: "窗口",
             accentHex: nil,
-            bindings: [
-                // Power: tap cycles forward, doubleTap cycles backward across layers
-                .power: powerCycleBehavior,
-
-                // D-pad: tap -> arrow keys, hold (180ms) -> smooth continuous pointer movement
-                .up: KeyBehavior(
-                    tap: .keyChord(KeyChord(key: .upArrow)),
-                    hold: .continuous(.movePointer(.up)),
-                    timing: TimingOverride(holdMs: 180),
-                    hudLabel: "上/指针↑"
-                ),
-                .down: KeyBehavior(
-                    tap: .keyChord(KeyChord(key: .downArrow)),
-                    hold: .continuous(.movePointer(.down)),
-                    timing: TimingOverride(holdMs: 180),
-                    hudLabel: "下/指针↓"
-                ),
-                .left: KeyBehavior(
-                    tap: .keyChord(KeyChord(key: .leftArrow)),
-                    hold: .continuous(.movePointer(.left)),
-                    timing: TimingOverride(holdMs: 180),
-                    hudLabel: "左/指针←"
-                ),
-                .right: KeyBehavior(
-                    tap: .keyChord(KeyChord(key: .rightArrow)),
-                    hold: .continuous(.movePointer(.right)),
-                    timing: TimingOverride(holdMs: 180),
-                    hudLabel: "右/指针→"
-                ),
-
-                // OK: tap -> left click, doubleTap -> Return, hold (240ms) -> open Grid Pointer right under thumb
-                .ok: KeyBehavior(
-                    tap: .mouseClick(.left),
-                    doubleTap: .keyChord(KeyChord(key: .return)),
-                    hold: .trigger(.openTool(.gridPointer)),
-                    timing: TimingOverride(holdMs: 240),
-                    hudLabel: "左键/回车"
-                ),
-
-                // Back: browser tab navigation & close tab
-                .back: KeyBehavior(
-                    tap: .keyChord(KeyChord(modifiers: [.leftControl], key: .tab)),
-                    doubleTap: .keyChord(KeyChord(modifiers: [.leftControl, .leftShift], key: .tab)),
-                    hold: .trigger(.keyChord(KeyChord(modifiers: [.leftCommand], key: .w))),
-                    timing: TimingOverride(holdMs: 320),
-                    hudLabel: "切标签"
-                ),
-
-                // Home: browser/navigation shortcuts + Mission Control
-                .home: KeyBehavior(
-                    tap: .keyChord(KeyChord(modifiers: [.leftControl, .leftOption], key: .n)),
-                    doubleTap: .keyChord(KeyChord(modifiers: [.leftControl, .leftOption], key: .b)),
-                    hold: .trigger(.os(.missionControl)),
-                    timing: TimingOverride(holdMs: 280),
-                    hudLabel: "导航"
-                ),
-
-                // Menu: global media playback controls (tap -> next track, doubleTap -> previous track, hold -> play/pause)
-                .menu: mediaPlaybackBehavior,
-
-                // Volume rocker: tap -> PageUp/PageDown, doubleTap -> Home/End, hold -> smooth scroll
-                .volUp: KeyBehavior(
-                    tap: .keyChord(KeyChord(key: .pageUp)),
-                    doubleTap: .keyChord(KeyChord(key: .home)),
-                    hold: .continuous(.smoothScroll(.up)),
-                    timing: TimingOverride(holdMs: 200),
-                    hudLabel: "上翻/滚"
-                ),
-                .volDown: KeyBehavior(
-                    tap: .keyChord(KeyChord(key: .pageDown)),
-                    doubleTap: .keyChord(KeyChord(key: .end)),
-                    hold: .continuous(.smoothScroll(.down)),
-                    timing: TimingOverride(holdMs: 200),
-                    hudLabel: "下翻/滚"
-                ),
-
-                // Voice: tap toggles WeType dictation; hold activates WeType PTT until release
-                .voice: voiceBehavior,
-
-                // TV: 0ms tap opens built-in Virtual Keyboard (short tap TV inside tool closes it; hold repositions)
-                .tv: virtualKeyboardEntryBehavior,
-            ]
+            bindings: windowBindings
         )
 
+        // 2. 标签层：浏览器 / 终端 / IDE / 访达多标签与文档浏览（切标签/关标签、后退/前进/新建标签、刷新/恢复/地址栏、翻页/顶底/平滑滚）
+        var tabBindings = dpadArrowPointerBindings
+        tabBindings[.power] = powerCycleBehavior
+        tabBindings[.ok] = okPointerBehavior
+        tabBindings[.back] = KeyBehavior(
+            tap: .keyChord(KeyChord(modifiers: [.leftCommand, .leftShift], key: .leftBracket)),
+            doubleTap: .keyChord(KeyChord(modifiers: [.leftCommand, .leftShift], key: .rightBracket)),
+            hold: .trigger(.keyChord(KeyChord(modifiers: [.leftCommand], key: .w))),
+            timing: TimingOverride(holdMs: 320),
+            hudLabel: "切标签/关"
+        )
+        tabBindings[.home] = KeyBehavior(
+            tap: .keyChord(KeyChord(modifiers: [.leftCommand], key: .leftBracket)),
+            doubleTap: .keyChord(KeyChord(modifiers: [.leftCommand], key: .rightBracket)),
+            hold: .trigger(
+                .macro(
+                    MacroAction(
+                        steps: [
+                            .keyChord(KeyChord(modifiers: [.leftCommand], key: .t)),
+                            .keyChord(KeyChord(modifiers: [.leftCommand], key: .l)),
+                        ],
+                        defaultDelayMs: 20,
+                        label: "新建标签"
+                    )
+                )
+            ),
+            timing: TimingOverride(holdMs: 280),
+            hudLabel: "后退/新建"
+        )
+        tabBindings[.menu] = KeyBehavior(
+            tap: .keyChord(KeyChord(modifiers: [.leftCommand], key: .r)),
+            doubleTap: .keyChord(KeyChord(modifiers: [.leftCommand], key: .t)),
+            hold: .trigger(.keyChord(KeyChord(modifiers: [.leftCommand], key: .l))),
+            timing: TimingOverride(holdMs: 260),
+            hudLabel: "刷新/地址"
+        )
+        tabBindings[.volUp] = KeyBehavior(
+            tap: .keyChord(KeyChord(key: .pageUp)),
+            doubleTap: .keyChord(KeyChord(key: .home)),
+            hold: .continuous(.smoothScroll(.up)),
+            timing: TimingOverride(holdMs: 200),
+            hudLabel: "上翻/滚"
+        )
+        tabBindings[.volDown] = KeyBehavior(
+            tap: .keyChord(KeyChord(key: .pageDown)),
+            doubleTap: .keyChord(KeyChord(key: .end)),
+            hold: .continuous(.smoothScroll(.down)),
+            timing: TimingOverride(holdMs: 200),
+            hudLabel: "下翻/滚"
+        )
+        tabBindings[.voice] = voiceBehavior
+        tabBindings[.tv] = virtualKeyboardEntryBehavior
+
+        let tabLayer = Layer(
+            id: .tab,
+            name: "标签",
+            accentHex: nil,
+            bindings: tabBindings
+        )
+
+        // 3. 影音层：视频、音乐与演示控制
         let mediaLayer = Layer(
             id: .media,
             name: "影音",
             accentHex: nil,
             bindings: [
-                // Power: tap returns to base layer immediately on release; hold opens full-screen Overview
                 .power: powerCycleBehavior,
 
                 // Up / Down: player volume or episode list on tap; 120Hz smooth scroll on hold (e.g. comments/notes)
@@ -227,10 +290,11 @@ public enum DefaultKeymap {
         return Keymap(
             schemaVersion: 1,
             timing: TimingConfig(),
-            baseLayerID: .base,
-            layerOrder: [.base, .media],
+            baseLayerID: .window,
+            layerOrder: [.window, .tab, .media],
             layers: [
-                .base: baseLayer,
+                .window: windowLayer,
+                .tab: tabLayer,
                 .media: mediaLayer,
             ],
             appRules: []

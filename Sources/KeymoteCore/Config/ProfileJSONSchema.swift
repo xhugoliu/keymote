@@ -45,12 +45,13 @@ public enum ProfileJSONSchema {
                 ],
                 "baseLayer": [
                     "type": "string",
-                    "default": "base",
-                    "description": "默认底座层 ID",
+                    "default": "window",
+                    "description": "默认底座层 ID（builtin:default 默认为 window，extends: none 默认为 base）",
                 ],
                 "layerOrder": [
                     "type": "array",
                     "items": ["type": "string"],
+                    "default": ["window", "tab", "media"],
                     "description": "参与 Power 单击循环的主循环层顺序；未列入的层自动作为按需层（应用自动层/临时前缀层）。",
                 ],
                 "timing": ["$ref": "#/$defs/TimingConfig"],
@@ -221,7 +222,7 @@ public enum ProfileJSONSchema {
                     "oneOf": [
                         [
                             "type": "string",
-                            "description": "动作简写：key:<chord> | mouse:<btn> | media:<key> | os:<name> | voiceToggle:<chord> | setVoiceMic:<src> | app:<bundleID> | layer:<id> | toggleLayer:<id> | cycleLayer:next|prev | clearLayer | transient:<id> | popTransient | overview | tool:<id> | resetAll",
+                            "description": "动作简写：key:<chord> | mouse:<btn> | media:<key> | os:<name> | voiceToggle:<chord>[*2] | setVoiceMic:<src> | app:<bundleID> | layer:<id> | toggleLayer:<id> | cycleLayer:next|prev | clearLayer | transient:<id> | popTransient | overview | tool:<id> | resetAll",
                         ],
                         [
                             "type": "object",
@@ -238,6 +239,7 @@ public enum ProfileJSONSchema {
                                     ],
                                 ],
                                 "chord": ["type": "string"],
+                                "tapCount": ["type": "integer", "minimum": 1, "maximum": 3, "default": 1, "description": "voiceToggle 连续点击次数（如 2 表示双击 fn）"],
                                 "button": ["type": "string", "enum": mouseButtons],
                                 "direction": ["type": "string", "enum": directions],
                                 "pixels": ["type": "integer", "minimum": 1],
@@ -253,7 +255,7 @@ public enum ProfileJSONSchema {
                                 "layer": ["type": "string"],
                                 "step": ["type": "integer"],
                                 "timeoutMs": ["type": "integer", "minimum": 1],
-                                "tool": ["type": "string", "enum": ["gridPointer", "virtualKeyboard"]],
+                                "tool": ["type": "string", "enum": ["gridPointer", "virtualKeyboard", "appSwitcher"]],
                                 "defaultDelayMs": ["type": "integer", "minimum": 0],
                                 "steps": ["type": "array"],
                             ],
@@ -281,6 +283,7 @@ public enum ProfileJSONSchema {
                                 ],
                                 "direction": ["type": "string", "enum": directions],
                                 "chord": ["type": "string"],
+                                "tapCount": ["type": "integer", "minimum": 1, "maximum": 3, "default": 1, "description": "voiceToggle 连续点击次数（如 2 表示双击 fn）"],
                                 "profile": [
                                     "oneOf": [
                                         ["$ref": "#/$defs/PointerSpeedProfile"],

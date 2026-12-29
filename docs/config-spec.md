@@ -1,6 +1,6 @@
 # Keymote 外部声明式配置与热重载规范
 
-> 状态：**活跃设计规范（2026-12-28 已落地，`v0.6.0` 全量可配置）**，作为 Keymote 外部声明式 JSONC 配置文件、增量预设合并、JSON Schema 校验、父目录级热重载、CLI 校验与外部命令安全边界的唯一技术规范。  
+> 状态：**活跃设计规范（2026-12-29 同步，`v0.7.0` 3 层默认预设 + 全量可配置）**，作为 Keymote 外部声明式 JSONC 配置文件、增量预设合并、JSON Schema 校验、父目录级热重载、CLI 校验与外部命令安全边界的唯一技术规范。  
 > 配套架构基线见 [v1-architecture-spec.md](v1-architecture-spec.md) 与 [voice-mic-spec.md](voice-mic-spec.md)；硬件边界严格遵循 [hardware-dossier.md](hardware-dossier.md)（严格 `1KRO`、`RC003` 13 键、ATVV HTT-only）。
 
 ---
@@ -109,15 +109,15 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
 | `$schema` | `string` | `"./keymote.schema.json"` | 供编辑器加载补全与校验，运行时忽略 |
 | `schemaVersion` | `int` | `1` | 架构主版本，目前固定为 `1` |
 | `extends` | `"builtin:default" \| "none"` | `"builtin:default"` | 是否以内置默认预设为底座增量覆盖 |
-| `baseLayer` | `string` | `"base"` | 默认底座层 ID |
-| `layerOrder` | `string[]` | `["base", "media"]` | `Power` 单击循环与菜单栏主序；未列入此数组的层为按需层（App / 前缀） |
+| `baseLayer` | `string` | `"window"` | 默认底座层 ID（`builtin:default` 为 `"window"`，`extends: "none"` 默认回退 `"base"`） |
+| `layerOrder` | `string[]` | `["window", "tab", "media"]` | `Power` 单击循环与菜单栏主序；未列入此数组的层为按需层（App / 前缀） |
 | `timing` | `object` | 见 4.6 | 全局手势与 30 秒无操作退出阈值（局部覆盖） |
 | `motion` | `object` | 见 4.6 | 全局指针与平滑滚轮默认速度曲线（局部覆盖，未单配曲线的按键自动继承） |
 | `templates` | `{ [name]: { [KeyID]: KeyBehavior \| null } }` | `{}` | 声明式跨层共享键模板（加载期静态展开） |
 | `layers` | `{ [LayerID]: LayerPatch \| null }` | `{}` | 层的增量覆盖、新增或删除（设为 `null` 删除内置层） |
 | `appRulesMode` | `"replace" \| "prepend" \| "append"` | `"replace"` | `appRules` 与底座规则的合并方式 |
 | `appRules` | `AppRule[]` | `[]` | 前台应用 `bundleIDs` 自动切层规则（靠前优先） |
-| `toolFallbackKeys` | `{ [ToolID]: KeyID[] }` | `{ gridPointer: ["power","voice"], virtualKeyboard: ["power","voice"] }` | 工具接管期间回退到底座层的物理键 |
+| `toolFallbackKeys` | `{ [ToolID]: KeyID[] }` | `{ gridPointer: ["power","voice"], virtualKeyboard: ["power","voice"], appSwitcher: ["power"] }` | 工具接管期间回退到底座层的物理键（`appSwitcher` 刻意不回退 `voice` 以防干扰按住的 `⌘`） |
 | `voice` | `object` | 见 4.7 | 语音会话高级时序与不可用回退策略（不含运行态麦源） |
 | `tools` | `object` | 见 4.8 | 内置工具基础参数（`gridPointer` / `virtualKeyboard`） |
 
@@ -153,14 +153,14 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
 | **Input · 离散滚轮** | — | `{ "type": "scroll", "direction": "down", "pixels": 120 }` |
 | **Input · 媒体键** | `"media:nextTrack"` / `"media:volumeUp"` / `"media:mute"` | `{ "type": "media", "key": "playPause" }` |
 | **OS · 系统原生** | `"os:missionControl"` / `"os:showDesktop"` / `"os:appExpose"` / `"os:launchpad"` / `"os:screenshotToolbar"` / `"os:switchInputSource"` / `"os:cycleVoiceMicSource"` | `{ "type": "os", "name": "missionControl" }` |
-| **OS · 语音开关** | `"voiceToggle:lctrl+lshift+lcmd"` | `{ "type": "voiceToggle", "chord": "lctrl+lshift+lcmd" }` |
+| **OS · 语音开关** | `"voiceToggle:fn*2"` / `"voiceToggle:lctrl+lshift+lcmd"` | `{ "type": "voiceToggle", "chord": "fn", "tapCount": 2 }` |
 | **OS · 指定麦源** | `"setVoiceMic:systemDefault"` / `"setVoiceMic:remoteMic"` | `{ "type": "setVoiceMic", "source": "remoteMic" }` 或 `{ "type": "setVoiceMic", "deviceUID": "...", "deviceName": "..." }` |
 | **OS · 激活应用** | `"app:com.apple.Safari"` | `{ "type": "activateApp", "bundleID": "com.apple.Safari" }` |
 | **OS · 外部命令** | — | `{ "type": "runCommand", "executable": "/usr/local/bin/filmwmctl", "arguments": ["focus", "left"], "label": "左窗" }` |
 | **Engine · 切/锁层** | `"layer:media"`（`setLayer`） / `"toggleLayer:media"` | `{ "type": "setLayer", "layer": "media" }` / `{ "type": "toggleLayer", "layer": "media" }` |
 | **Engine · 循环/复位** | `"cycleLayer:next"` / `"cycleLayer:prev"` / `"clearLayer"` / `"overview"` / `"resetAll"` | `{ "type": "cycleLayer", "step": 1 }` / `{ "type": "clearLockedLayer" }` / `{ "type": "toggleOverview" }` / `{ "type": "resetAll" }` |
 | **Engine · 临时前缀** | `"transient:window"` / `"popTransient"` | `{ "type": "pushTransient", "layer": "window", "timeoutMs": 1500 }` / `{ "type": "popTransient" }` |
-| **Engine · 工具** | `"tool:gridPointer"` / `"tool:virtualKeyboard"` | `{ "type": "openTool", "tool": "gridPointer" }` |
+| **Engine · 工具** | `"tool:gridPointer"` / `"tool:virtualKeyboard"` / `"tool:appSwitcher"` | `{ "type": "openTool", "tool": "appSwitcher" }` |
 | **Macro · 序列宏** | — | `{ "type": "macro", "label": "聚焦地址栏", "defaultDelayMs": 20, "steps": ["app:com.apple.Safari", { "delayMs": 80 }, "key:cmd+l"] }` |
 
 > `macro.steps` 中的每一步支持任意 `Input` / `OS` 动作（简写或对象）以及 `{ "delayMs": 80 }` 延时步；不支持嵌套 `macro` 或 `engine` 动作（与 `MacroStep` 模型一致，从结构上杜绝递归环路）。
@@ -194,7 +194,8 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
 
 ### 4.5 预设合并与公共模板展开规则
 
-1. **底座初始化**：`extends == "builtin:default"` 时加载内置 2 层（`base` / `media`）+ 默认 `timing`/`motion`/`tools`/`toolFallbackKeys`/`voice`；`extends == "none"` 时 `layers` 初始为空字典（其余全局参数仍以安全默认值初始化）。
+1. **底座初始化**：`extends == "builtin:default"` 时加载内置 3 层（`window` / `tab` / `media`，`baseLayer = "window"`）+ 默认 `timing`/`motion`/`tools`/`toolFallbackKeys`/`voice`；`extends == "none"` 时 `layers` 初始为空字典（其余全局参数仍以安全默认值初始化）。
+   - 若旧配置在 `extends == "builtin:default"` 下覆写了 `layers.base`（且未将 `baseLayer` 显式设为 `"base"`），加载器会输出一条非阻塞迁移 Warning，提示默认底座层已更名为 `"window"`。
 2. **逐层合并 (`layers[layerID]`)**：
    - `null`：删除该层（不允许删除 `baseLayer`）；
    - `replace: true`：丢弃底座中该层的所有原按键绑定；
@@ -291,7 +292,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
 | 级别 | 触发条件 | 运行时行为 |
 | --- | --- | --- |
 | **Error**（阻断） | JSONC 语法错误（带行/列号）；不支持的 `schemaVersion`；无法解析的 `KeyChord` / `Action`；`baseLayer` 不存在；删除了 `baseLayer`；`layerOrder` / `appRules` / `setLayer` / `toggleLayer` / `pushTransient` 引用了不存在的层；未知 `ToolID`；引用了不存在的 `template`；非法数值（如负阈值、`maxSpeed < startSpeed`、`rampDurationSec <= 0`、`actionCycle` 为空、`virtualKeyboard.initialRow/Col` 越界） | **拒绝生效，严格保持上一份有效配置（Last-Known-Good）**；菜单栏展示首条报错摘要 + 完整错误数；HUD 闪现轻警告 `配置有误 · 已保留旧版` |
-| **Warning**（放行） | 绑定了非 RC003 标准 `KeyID`（预留多硬件）；`gridPointer.previewGroups` 之和与默认 6 级不相等；填写了尚未开放的预留字段（如 `tools.virtualKeyboard.pages`）；安全可达性提醒（所有主循环层均无 `toggleOverview`，或存在 2+ 个主循环层却有层无法切出）；检测到 `runCommand` 但外部命令开关当前为关闭 | **正常热重载生效**；菜单栏提示温和告警信息，不打断使用 |
+| **Warning**（放行） | 绑定了非 RC003 标准 `KeyID`（预留多硬件）；`extends: "builtin:default"` 下误覆写旧名 `layers.base`；`gridPointer.previewGroups` 之和与默认 6 级不相等；安全可达性提醒（所有主循环层均无 `toggleOverview`，或存在 2+ 个主循环层却有层无法切出）；检测到 `runCommand` 但外部命令开关当前为关闭 | **正常热重载生效**；菜单栏提示温和告警信息，不打断使用 |
 
 ### 5.2 运行时原子切换闭环
 校验通过后，在 `KeymoteRuntime.engineQueue` 上顺序执行：
@@ -334,31 +335,42 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
 {
   "$schema": "./keymote.schema.json",
   "schemaVersion": 1,
-  // 默认继承内置预设（默认/影音 2 层 + 网格指针 + 虚拟键盘），仅需填写想覆盖的差异项；
-  // 如需完全从零自建，改为 "none"。
+  // 默认继承内置 3 层预设（窗口 window / 标签 tab / 影音 media + 网格指针 + 虚拟键盘），仅需填写差异项；
+  // 如需从零完全自定义，改为 "none"。
   "extends": "builtin:default",
 
-  // 示例：微调全局滚轮或光标速度（取消注释即可生效）
+  // 示例 1：微调全局鼠标光标或滚轮速度（取消注释即可生效）
   // "motion": {
   //   "pointer": { "maxSpeedPtPerSec": 1400 },
   //   "scroll": { "invertDirection": false }
   // },
 
-  // 示例：仅覆盖默认层的个别按键（例如把语音热键改为你自己的语音工具快捷键）
-  // "layers": {
-  //   "base": {
-  //     "bindings": {
-  //       "voice": {
-  //         "tap": "voiceToggle:lopt+space",
-  //         "doubleTap": "os:cycleVoiceMicSource",
-  //         "hold": "voicePTT:ropt+space",
-  //         "holdMs": 220,
-  //         "doubleTapWindowMs": 200,
-  //         "label": "语音"
-  //       }
+  // 示例 2：通过共享模板统一自定义语音输入法快捷键（支持单次组合键或 *2 连按，如 fn*2）
+  // "templates": {
+  //   "myVoice": {
+  //     "voice": {
+  //       "tap": "voiceToggle:lopt+space",
+  //       "doubleTap": "os:cycleVoiceMicSource",
+  //       "hold": "voicePTT:ropt+space",
+  //       "holdMs": 220,
+  //       "doubleTapWindowMs": 200,
+  //       "label": "语音"
   //     }
   //   }
-  // }
+  // },
+  // "layers": {
+  //   "window": { "useTemplates": ["myVoice"] },
+  //   "tab": { "useTemplates": ["myVoice"] },
+  //   "media": { "useTemplates": ["myVoice"] }
+  // },
+
+  // 示例 3：前台切到主流浏览器时自动切入内置标签层
+  // "appRules": [
+  //   {
+  //     "bundleIDs": ["com.apple.Safari", "com.google.Chrome", "company.thebrowser.Browser"],
+  //     "layer": "tab"
+  //   }
+  // ]
 }
 ```
 
@@ -497,15 +509,15 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
 
 ---
 
-## 8. 落地与验收状态（`v0.6.0` 全量完成）
+## 8. 落地与验收状态（`v0.7.0` 全量完成）
 
 1. **阶段 1（`KeymoteCore` 全量配置内核 + 单测 · ✅ 已落地）**：
-   - `CodingKeyRepresentable`、`Keymap.cycleLayerIDs` / `allOrderedLayerIDs`、`KeymoteProfile`、`KeymoteEngine.reloadProfile`；
-   - `JSONCPreprocessor`（带行列映射的零依赖注释/尾逗号剥离）、`KeyChordDSL`、`ProfileCodec`（全量覆盖主层、`appRules`、`timing`、`motion`、`voice`、`tools.gridPointer.levels`、`tools.virtualKeyboard.pages`/`pageOrder` 与 100% 无损导出）、`ProfileValidator`（含网格分级与虚拟键盘逐格动作深校验）、`ProfileJSONSchema`；
-   - `KeymoteCoreTests` 共 53 项核心单测全绿。
+   - `CodingKeyRepresentable`、`Keymap.cycleLayerIDs` / `allOrderedLayerIDs`、`KeymoteProfile`、`KeymoteEngine.reloadProfile` 及 `appRules` 命中时显式锁定底座层不弹回；
+   - `JSONCPreprocessor`（带行列映射的零依赖注释/尾逗号剥离）、`KeyChordDSL`、`ProfileCodec`（全量覆盖 3 层默认预设 `window/tab/media`、`voiceToggle:*N`、`appRules`、`timing`、`motion`、`voice`、`tools.gridPointer.levels`、`tools.virtualKeyboard.pages`/`pageOrder` 与 100% 无损导出）、`ProfileValidator`（含网格分级与虚拟键盘逐格动作深校验）、`ProfileJSONSchema`；
+   - `KeymoteCoreTests` 共 57 项核心单测全绿。
 2. **阶段 2（`KeymoteMac` 热重载与安全护栏 + `KeymoteApp` UI & CLI 闭环 · ✅ 已落地）**：
    - `ConfigStore` + `ConfigFileWatcher`（父目录监听 + 200ms 防抖 + SHA256 去重 + 首次模板与 Schema 生成）；
    - `KeymoteRuntime` 原子重载闭环（关工具/防卡键/更新引擎与工具配置/保留 `UserDefaults` 麦源/Last-Known-Good 回滚/忽略自身菜单栏激活）；
    - `ActionExecutor` 外部命令默认关闭总开关拦截 + 非阻塞并发子进程回收；
    - `StatusBarController`、`OverviewOverlayView`、`HUDWindowController`、`VirtualKeyboardController`（支持自定义行列数动态面板尺寸）与 `--validate-config [path] [--json]` / `--print-schema` CLI；
-   - `KeymoteMacTests` 共 16 项 macOS 单测全绿（合计 69 项），已升级至 `v0.6.0 (build 8)` 并通过 `./scripts/build-app.sh --install --launch` 验收。
+   - `KeymoteMacTests` 共 16 项 macOS 单测全绿（合计 73 项），已升级至 `v0.7.0 (build 11)` 并通过 `./scripts/build-app.sh --install --launch` 验收。

@@ -4,7 +4,7 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
 
 ## Current Phase (Gate)
 - **Hardware recon complete**: `Tools/HIDProbe` has validated the physical `RC003` unit on macOS 27.
-- **Current stage**: **Phase 1–2 (`v0.6.0`)**: Core 1KRO engine, Grid Pointer, Virtual Keyboard (dynamic grid sizing), Voice Microphone Source & BLE ATVV (`Drivers/KeymoteMic`), and **100%-Complete External Declarative JSONC Config + Directory-Level Hot-Reload + JSON Schema + `--validate-config` CLI + External Command Security Gate** (`SwiftPM` package: `KeymoteCore` + `KeymoteMac` + `KeymoteApp` + `Drivers/KeymoteMic` + 69 Swift Testing unit tests).
+- **Current stage**: **Phase 1–2 (`v0.7.0`)**: Core 1KRO engine with out-of-the-box 3-layer default preset (`窗口 / 标签 / 影音`), Grid Pointer, Virtual Keyboard (dynamic grid sizing), interactive native `⌘Tab` App Switcher (`ToolID.appSwitcher`), Voice Microphone Source & BLE ATVV (`Drivers/KeymoteMic`), and **100%-Complete External Declarative JSONC Config + Directory-Level Hot-Reload + JSON Schema + `--validate-config` CLI + External Command Security Gate** (`SwiftPM` package: `KeymoteCore` + `KeymoteMac` + `KeymoteApp` + `Drivers/KeymoteMic` + 73 Swift Testing unit tests).
 - Do **not** scaffold remaining unrequested Phase 2/3 features (GUI config window, Tool Palette, Windows/Linux ports) without explicit user confirmation.
 
 ## Documentation Truth Hierarchy
@@ -51,7 +51,7 @@ Sources/
 │                                # VoiceSource, DefaultKeymap, Config/{KeymoteProfile, JSONCPreprocessor,
 │                                # KeyChordDSL, ProfileCodec, ProfileValidator, ProfileJSONSchema},
 │                                # RC003ReportParser + HIDEdgeTracker, ATVVProtocol + IMAADPCMDecoder,
-│                                # KeymoteEngine (1KRO state machine), Tools/{GridPointer,VirtualKeyboard}Engine
+│                                # KeymoteEngine (1KRO state machine), Tools/{GridPointer,VirtualKeyboard,AppSwitcher}Engine
 ├── KeymoteMac/                  # macOS drivers: Permissions (HID/AX/BT), NativeKeyShield (hidutil),
 │                                # RC003HIDSource, FrontmostAppMonitor, CGEventKeySynthesizer,
 │                                # ContinuousMotionDriver (120Hz pointer + CGScrollPhase scroll),
@@ -60,10 +60,10 @@ Sources/
 │                                # VoiceSessionCoordinator}, ActionExecutor (ToolRouter/command gate), KeymoteRuntime
 └── KeymoteApp/                  # Menu bar app (LSUIElement, 3+ layer dropdown, config/security controls,
                                  # voice mic picker & battery), full-takeover Overview (cycle/on-demand/tools),
-                                 # HUDWindowController, ToolCoordinator, GridPointerController, VirtualKeyboardController
+                                 # HUDWindowController, ToolCoordinator, GridPointerController, VirtualKeyboardController, AppSwitcherController
 Drivers/KeymoteMic/              # Clean-room MIT CoreAudio HAL virtual mic plugin (KeymoteMic.driver)
 Tests/
-├── KeymoteCoreTests/            # 53 Swift Testing unit tests across 7 suites (CLT-only safe, no XCTest)
+├── KeymoteCoreTests/            # 57 Swift Testing unit tests across 8 suites (CLT-only safe, no XCTest)
 └── KeymoteMacTests/             # 16 Swift Testing unit tests across 4 suites (Config/Audio/Voice/Shield/Glide)
 scripts/
 ├── build-app.sh                 # Tests, builds release KeymoteApp, signs & installs /Applications/Keymote.app
@@ -84,7 +84,7 @@ docs/
 ```
 
 ```sh
-swift test --enable-swift-testing --disable-xctest   # Run all 69 unit tests (CLT-only safe)
+swift test --enable-swift-testing --disable-xctest   # Run all 73 unit tests (CLT-only safe)
 ./scripts/setup-codesign.sh                          # One-time local self-signed cert (keeps TCC permissions)
 ./scripts/build-app.sh --install --launch            # Test, build, sign, install /Applications/Keymote.app & launch
 ./scripts/install-mic-driver.sh                      # Build & install clean-room MIT KeymoteMic.driver

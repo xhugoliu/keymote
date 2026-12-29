@@ -41,6 +41,7 @@ public struct KeymoteEngine: Sendable {
         toolReferences: [HUDToolReference] = [
             GridPointerConfig.rc003Default().keymapReference(),
             VirtualKeyboardConfig.rc003Default().keymapReference(),
+            AppSwitcherConfig.rc003Default().keymapReference(),
         ],
         toolFallbackKeys: [ToolID: Set<KeyID>] = DefaultKeymap.defaultToolFallbackKeys
     ) {
@@ -55,6 +56,7 @@ public struct KeymoteEngine: Sendable {
             toolReferences: [
                 profile.gridPointer.keymapReference(),
                 profile.virtualKeyboard.keymapReference(),
+                AppSwitcherConfig.rc003Default().keymapReference(),
             ],
             toolFallbackKeys: profile.toolFallbackKeys
         )
@@ -116,6 +118,7 @@ public struct KeymoteEngine: Sendable {
             toolReferences = [
                 profile.gridPointer.keymapReference(),
                 profile.virtualKeyboard.keymapReference(),
+                AppSwitcherConfig.rc003Default().keymapReference(),
             ]
             if let locked = lockedLayerID, keymap.layers[locked] == nil {
                 lockedLayerID = nil
@@ -125,8 +128,8 @@ public struct KeymoteEngine: Sendable {
             cleanupActivePressAndPending(effects: &effects)
             clearTransientStack(effects: &effects)
             overviewTarget = nil
-            if let layerID, keymap.layers[layerID] != nil {
-                lockedLayerID = (layerID == keymap.baseLayerID) ? nil : layerID
+            if let layerID {
+                applyManualLayerSelection(layerID)
             } else {
                 lockedLayerID = nil
             }
@@ -520,9 +523,7 @@ public struct KeymoteEngine: Sendable {
         case .setLayer(let targetLayerID):
             closeActiveToolIfNeeded(effects: &effects)
             clearTransientStack(effects: &effects)
-            if keymap.layers[targetLayerID] != nil {
-                lockedLayerID = (targetLayerID == keymap.baseLayerID) ? nil : targetLayerID
-            }
+            applyManualLayerSelection(targetLayerID)
 
         case .toggleLayer(let targetLayerID):
             closeActiveToolIfNeeded(effects: &effects)
@@ -531,7 +532,7 @@ public struct KeymoteEngine: Sendable {
             if lockedLayerID == targetLayerID {
                 lockedLayerID = nil
             } else {
-                lockedLayerID = (targetLayerID == keymap.baseLayerID) ? nil : targetLayerID
+                applyManualLayerSelection(targetLayerID)
             }
 
         case .cycleLayer(let step):
@@ -544,7 +545,7 @@ public struct KeymoteEngine: Sendable {
             let count = order.count
             let nextIdx = ((currentIdx + step) % count + count) % count
             let targetID = order[nextIdx]
-            lockedLayerID = (targetID == keymap.baseLayerID) ? nil : targetID
+            applyManualLayerSelection(targetID)
 
         case .clearLockedLayer:
             closeActiveToolIfNeeded(effects: &effects)
@@ -621,9 +622,7 @@ public struct KeymoteEngine: Sendable {
             overviewTarget = nil
             switch currentTarget {
             case .layer(let targetLayerID):
-                if keymap.layers[targetLayerID] != nil {
-                    lockedLayerID = (targetLayerID == keymap.baseLayerID) ? nil : targetLayerID
-                }
+                applyManualLayerSelection(targetLayerID)
             case .tool(let toolID):
                 activeToolID = toolID
                 effects.append(.openTool(toolID))
@@ -700,6 +699,26 @@ public struct KeymoteEngine: Sendable {
 
     // MARK: - Single Active Layer Resolution (No Inheritance)
 
+    /// Returns the layer that would resolve automatically from `appRules` + `baseLayer` (ignoring manual lock).
+    private func resolveAutoLayerID() -> LayerID {
+        if let bundleID = frontmostBundleID {
+            for rule in keymap.appRules where rule.bundleIDs.contains(bundleID) {
+                if keymap.layers[rule.layerID] != nil {
+                    return rule.layerID
+                }
+            }
+        }
+        return keymap.baseLayerID
+    }
+
+    /// Applies an explicit manual layer selection while preserving the ability to lock onto `baseLayerID`
+    /// even when an `appRule` currently matches the frontmost application.
+    private mutating func applyManualLayerSelection(_ targetLayerID: LayerID) {
+        guard keymap.layers[targetLayerID] != nil else { return }
+        let autoID = resolveAutoLayerID()
+        lockedLayerID = (targetLayerID == autoID) ? nil : targetLayerID
+    }
+
     private func resolveActiveLayer() -> (Layer, ActiveLayerSource) {
         if let top = transientStack.last, let layer = keymap.layers[top.layerID] {
             return (layer, .transient(depth: transientStack.count))
@@ -773,6 +792,8 @@ public struct KeymoteEngine: Sendable {
                         doubleTapLabel: slot.doubleTapLabel,
                         holdLabel: slot.holdLabel,
                         holdMode: slot.holdMode,
+                        doubleTapMs: slot.doubleTapMs,
+                        holdMs: slot.holdMs,
                         isPressed: pressedKey == key
                     )
                 }
@@ -846,22 +867,39 @@ public struct KeymoteEngine: Sendable {
         }
         let tapLabel: String?
         if let tap = behavior.tap {
-            tapLabel = tap.defaultHUDLabel
+            tapLabel = tap.overviewHUDLabel
         } else if behavior.doubleTap == nil,
                   case .repeat(let action, let fireOnDown, _, _) = behavior.hold,
                   fireOnDown {
-            tapLabel = action.defaultHUDLabel
+            tapLabel = action.overviewHUDLabel
         } else {
             tapLabel = nil
+        }
+        let doubleTapMs: Int? = behavior.doubleTap != nil
+            ? max(1, behavior.timing?.doubleTapWindowMs ?? keymap.timing.doubleTapWindowMs)
+            : nil
+        let holdMs: Int? = switch behavior.hold {
+        case .trigger:
+            max(1, behavior.timing?.holdMs ?? keymap.timing.holdMs)
+        case .continuous:
+            (behavior.tap != nil || behavior.doubleTap != nil)
+                ? max(1, behavior.timing?.holdMs ?? keymap.timing.holdMs)
+                : nil
+        case .repeat(_, _, let delayMs, _):
+            max(1, delayMs ?? keymap.timing.repeatDelayMs)
+        case nil:
+            nil
         }
         return HUDKeySlotSummary(
             key: key,
             primaryLabel: behavior.resolvedPrimaryHUDLabel,
             secondaryLabel: behavior.resolvedSecondaryHUDLabel,
             tapLabel: tapLabel,
-            doubleTapLabel: behavior.doubleTap?.defaultHUDLabel,
-            holdLabel: behavior.hold?.defaultHUDLabel,
+            doubleTapLabel: behavior.doubleTap?.overviewHUDLabel,
+            holdLabel: behavior.hold?.overviewHUDLabel,
             holdMode: holdMode,
+            doubleTapMs: doubleTapMs,
+            holdMs: holdMs,
             isPressed: isPressed
         )
     }

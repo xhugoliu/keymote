@@ -541,6 +541,26 @@ public final class KeymoteRuntime: @unchecked Sendable {
         executor.synthesizer.performGridAction(at: point, action: action, dragStart: dragStart)
     }
 
+    public func beginAppSwitcherSession() {
+        executor.synthesizer.beginAppSwitcher()
+    }
+
+    public func stepAppSwitcherSession(forward: Bool) {
+        executor.synthesizer.stepAppSwitcher(forward: forward)
+    }
+
+    public func hideAppSwitcherSelection() {
+        executor.synthesizer.hideSelectedAppInSwitcher()
+    }
+
+    public func commitAppSwitcherSession() {
+        executor.synthesizer.commitAppSwitcher()
+    }
+
+    public func cancelAppSwitcherSession() {
+        executor.synthesizer.cancelAppSwitcher()
+    }
+
     /// Unified entry point for executing any `Action` from built-in tools (Virtual Keyboard, future Palette).
     /// Routes `.engine` actions into `KeymoteEngine` and `.input` / `.os` / `.macro` actions into `ActionExecutor`.
     public func performAction(_ action: Action) {

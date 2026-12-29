@@ -81,7 +81,7 @@ public enum ProfileValidator {
         }
 
         // 4. Per-layer binding & reference checks
-        let knownTools: Set<ToolID> = [.gridPointer, .virtualKeyboard]
+        let knownTools: Set<ToolID> = [.gridPointer, .virtualKeyboard, .appSwitcher]
         for layerID in layers.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
             guard let layer = layers[layerID] else { continue }
             let layerPath = "layers.\(layerID.rawValue)"
@@ -356,9 +356,12 @@ public enum ProfileValidator {
 
         case .os(let os):
             switch os {
-            case .voiceToggle(let chord):
+            case .voiceToggle(let chord, let tapCount):
                 if chord.modifiers.isEmpty && chord.key == nil {
                     diagnostics.append(.init(severity: .error, path: path, message: "语音开关快捷键不能为空"))
+                }
+                if tapCount < 1 || tapCount > 3 {
+                    diagnostics.append(.init(severity: .error, path: "\(path).tapCount", message: "语音开关连按次数必须在 1 到 3 之间"))
                 }
             case .activateApp(let bundleID):
                 if bundleID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

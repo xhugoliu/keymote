@@ -59,6 +59,8 @@ public struct LayerID: RawRepresentable, Codable, CodingKeyRepresentable, Hashab
     public var description: String { rawValue }
 
     public static let base = LayerID("base")
+    public static let window = LayerID("window")
+    public static let tab = LayerID("tab")
     public static let media = LayerID("media")
 }
 
@@ -85,11 +87,13 @@ public struct ToolID: RawRepresentable, Codable, CodingKeyRepresentable, Hashabl
 
     public static let gridPointer = ToolID("gridPointer")
     public static let virtualKeyboard = ToolID("virtualKeyboard")
+    public static let appSwitcher = ToolID("appSwitcher")
 
     public var displayName: String {
         switch self {
         case .gridPointer: return "网格指针"
         case .virtualKeyboard: return "虚拟键盘"
+        case .appSwitcher: return "应用切换"
         default: return rawValue
         }
     }

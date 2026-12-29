@@ -414,11 +414,11 @@ private struct ExpandedKeyGestureCard: View {
                     .foregroundStyle(isPressed || isBound ? KM.Overlay.inkPrimary : KM.Overlay.inkSecondary)
             }
 
-            // 3 expanded gesture wells: 单击 / 双击 / 长按(按住)
+            // 3 expanded gesture wells: 单击 / 双击 / 长按(按住/连发) with top-right ms badge
             HStack(spacing: KM.Space.xs) {
-                gestureWell(title: "单击", value: summary?.tapLabel)
-                gestureWell(title: "双击", value: summary?.doubleTapLabel)
-                gestureWell(title: holdColumnTitle, value: summary?.holdLabel)
+                gestureWell(title: "单击", thresholdMs: nil, value: summary?.tapLabel)
+                gestureWell(title: "双击", thresholdMs: summary?.doubleTapMs, value: summary?.doubleTapLabel)
+                gestureWell(title: holdColumnTitle, thresholdMs: summary?.holdMs, value: summary?.holdLabel)
             }
         }
         .padding(KM.Layout.cardInset)
@@ -436,20 +436,45 @@ private struct ExpandedKeyGestureCard: View {
         )
     }
 
-    private func gestureWell(title: String, value: String?) -> some View {
-        let hasValue = value != nil && !(value?.isEmpty ?? true)
-        return VStack(spacing: KM.Space.xxxs) {
-            Text(title)
-                .font(KM.TypeScale.micro(.medium))
-                .foregroundStyle(hasValue ? KM.Overlay.inkSecondary : KM.Overlay.inkMuted)
-            Text(value ?? "—")
-                .font(KM.TypeScale.label(hasValue ? .semibold : .regular))
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .foregroundStyle(hasValue ? KM.Overlay.inkPrimary : KM.Overlay.inkMuted)
+    private func gestureWell(title: String, thresholdMs: Int?, value: String?) -> some View {
+        let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let hasValue = !trimmed.isEmpty
+
+        return VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: KM.Space.xxxs) {
+                Text(title)
+                    .font(KM.TypeScale.micro(.medium))
+                    .foregroundStyle(hasValue ? KM.Overlay.inkSecondary : KM.Overlay.inkMuted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+
+                Spacer(minLength: KM.Space.xxxs)
+
+                if hasValue, let thresholdMs, thresholdMs > 0 {
+                    Text("\(thresholdMs)ms")
+                        .font(KM.TypeScale.micro(.regular, mono: true))
+                        .foregroundStyle(KM.Overlay.inkMuted)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            if hasValue {
+                Text(trimmed)
+                    .font(KM.TypeScale.label(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .foregroundStyle(KM.Overlay.inkPrimary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
+
+            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(KM.Space.xxs)
+        .padding(.horizontal, KM.Space.xs)
+        .padding(.vertical, KM.Space.xxs)
         .background(
             RoundedRectangle(cornerRadius: KM.Layout.cardInnerRadius, style: .continuous)
                 .fill(hasValue ? KM.Overlay.surfaceWellActive : KM.Overlay.surfaceWell)

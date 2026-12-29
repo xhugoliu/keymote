@@ -88,6 +88,8 @@ public struct HUDKeySlotSummary: Equatable, Sendable {
     public let doubleTapLabel: String?
     public let holdLabel: String?
     public let holdMode: HUDHoldMode?
+    public let doubleTapMs: Int?
+    public let holdMs: Int?
     public let isPressed: Bool
 
     public init(
@@ -98,6 +100,8 @@ public struct HUDKeySlotSummary: Equatable, Sendable {
         doubleTapLabel: String? = nil,
         holdLabel: String? = nil,
         holdMode: HUDHoldMode? = nil,
+        doubleTapMs: Int? = nil,
+        holdMs: Int? = nil,
         isPressed: Bool
     ) {
         self.key = key
@@ -107,6 +111,8 @@ public struct HUDKeySlotSummary: Equatable, Sendable {
         self.doubleTapLabel = doubleTapLabel
         self.holdLabel = holdLabel
         self.holdMode = holdMode
+        self.doubleTapMs = doubleTapMs
+        self.holdMs = holdMs
         self.isPressed = isPressed
     }
 }

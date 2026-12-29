@@ -11,6 +11,7 @@ final class KeymoteAppDelegate: NSObject, NSApplicationDelegate {
     private var hudController: HUDWindowController?
     private var gridPointerController: GridPointerController?
     private var virtualKeyboardController: VirtualKeyboardController?
+    private var appSwitcherController: AppSwitcherController?
     private var toolCoordinator: ToolCoordinator?
     private var signalSources: [DispatchSourceSignal] = []
 
@@ -23,12 +24,15 @@ final class KeymoteAppDelegate: NSObject, NSApplicationDelegate {
         let initialProfile = viewModel.runtime.currentProfile
         let gridTool = GridPointerController(runtime: viewModel.runtime, config: initialProfile.gridPointer)
         let virtualKeyboardTool = VirtualKeyboardController(runtime: viewModel.runtime, config: initialProfile.virtualKeyboard)
+        let appSwitcherTool = AppSwitcherController(runtime: viewModel.runtime)
         let coordinator = ToolCoordinator(handlers: [
             .gridPointer: gridTool,
             .virtualKeyboard: virtualKeyboardTool,
+            .appSwitcher: appSwitcherTool,
         ])
         gridPointerController = gridTool
         virtualKeyboardController = virtualKeyboardTool
+        appSwitcherController = appSwitcherTool
         toolCoordinator = coordinator
         viewModel.runtime.setToolRouter(coordinator)
 
@@ -113,17 +117,20 @@ enum KeymoteSelfTest {
             fputs("Self-test failed: Up pointer end mismatch\n", stderr)
             return 1
         }
-        // Verify 2-layer default switch (Base <-> Media) and Media 0ms system volume repeat
+        // Verify 3-layer default switch (Window -> Tab -> Media -> Window) and Media 0ms system volume repeat
         _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: 920_000_000)))
+        let toTab = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: 935_000_000)))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: 945_000_000)))
         let toMedia = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: 960_000_000)))
         let mediaVolDown = engine.handle(.keyEdge(.init(key: .volUp, kind: .down, timestampNs: 970_000_000)))
         _ = engine.handle(.keyEdge(.init(key: .volUp, kind: .up, timestampNs: 980_000_000)))
         _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: 985_000_000)))
-        let backToBase = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: 990_000_000)))
-        guard toMedia.hud.activeLayerID == .media,
+        let backToWindow = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: 990_000_000)))
+        guard toTab.hud.activeLayerID == .tab,
+              toMedia.hud.activeLayerID == .media,
               mediaVolDown.effects.first == .performAction(.mediaKey(.volumeUp)),
-              backToBase.hud.activeLayerID == .base else {
-            fputs("Self-test failed: Default 2-layer Base<->Media switch or Media volume mismatch\n", stderr)
+              backToWindow.hud.activeLayerID == .window else {
+            fputs("Self-test failed: Default 3-layer Window->Tab->Media switch or Media volume mismatch\n", stderr)
             return 1
         }
 
@@ -139,10 +146,10 @@ enum KeymoteSelfTest {
         }
 
         // 3. Verify Left/Right pure modifier CGEvent flags are distinct
-        let leftFlags = CGEventKeySynthesizer.cgEventFlags(for: DefaultKeymap.weTypeToggleVoiceChord.modifiers)
-        let rightFlags = CGEventKeySynthesizer.cgEventFlags(for: DefaultKeymap.weTypePushToTalkChord.modifiers)
+        let leftFlags = CGEventKeySynthesizer.cgEventFlags(for: [.leftControl, .leftShift, .leftCommand])
+        let rightFlags = CGEventKeySynthesizer.cgEventFlags(for: [.rightControl, .rightShift, .rightCommand])
         guard leftFlags.rawValue != rightFlags.rawValue else {
-            fputs("Self-test failed: Left/Right WeType modifier masks must differ\n", stderr)
+            fputs("Self-test failed: Left/Right modifier masks must differ\n", stderr)
             return 1
         }
 
@@ -206,6 +213,19 @@ enum KeymoteSelfTest {
         let vkClose = vk.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: 1_010_000_000)))
         guard vkClose.effects.contains(.dismissed), vk.isDone else {
             fputs("Self-test failed: VirtualKeyboardEngine TV tap dismiss mismatch\n", stderr)
+            return 1
+        }
+
+        // 5b. Verify AppSwitcherEngine native ⌘Tab interactive session flow
+        var switcher = AppSwitcherEngine()
+        let swOpen = switcher.begin()
+        let swNext = switcher.handleKeyEdge(.init(key: .right, kind: .down, timestampNs: 10_000_000))
+        let swCommit = switcher.handleKeyEdge(.init(key: .ok, kind: .down, timestampNs: 50_000_000))
+        guard swOpen == [.beginSession],
+              swNext.first == .step(.next),
+              swCommit == [.cancelRepeat, .commit],
+              switcher.isDone else {
+            fputs("Self-test failed: AppSwitcherEngine flow mismatch\n", stderr)
             return 1
         }
 

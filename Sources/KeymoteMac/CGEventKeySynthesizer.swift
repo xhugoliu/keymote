@@ -11,6 +11,7 @@ public final class CGEventKeySynthesizer: @unchecked Sendable {
 
     // Held-state tracking for guaranteed cleanup on disconnect / sleep / quit
     private var activeHeldChord: KeyChord?
+    private var isAppSwitcherActive: Bool = false
 
     // Native multi-click tracking (so rapid OK taps synthesize real macOS double/triple clicks)
     private var lastClickTimeNs: UInt64 = 0
@@ -27,10 +28,16 @@ public final class CGEventKeySynthesizer: @unchecked Sendable {
 
     // MARK: - Key Chords (supports Left/Right modifier-only chords like WeType)
 
-    public func tapChord(_ chord: KeyChord) {
+    public func tapChord(_ chord: KeyChord, count: Int = 1, interTapDelayMs: Int = 60) {
+        let taps = max(1, count)
         queue.async { [weak self] in
             guard let self else { return }
-            self.performTapChordSync(chord)
+            for idx in 0..<taps {
+                self.performTapChordSync(chord)
+                if idx + 1 < taps && interTapDelayMs > 0 {
+                    usleep(useconds_t(interTapDelayMs * 1000))
+                }
+            }
         }
     }
 
@@ -66,10 +73,74 @@ public final class CGEventKeySynthesizer: @unchecked Sendable {
     public func releaseAllHeld() {
         queue.async { [weak self] in
             guard let self else { return }
+            if self.isAppSwitcherActive {
+                self.cancelAppSwitcherSync()
+            }
             if let held = self.activeHeldChord {
                 self.releaseChordSync(held)
                 self.activeHeldChord = nil
             }
+        }
+    }
+
+    // MARK: - Interactive Native macOS ⌘Tab App Switcher Session
+
+    /// Holds Left ⌘ and taps Tab once to open macOS's native ⌘Tab Application Switcher bar.
+    public func beginAppSwitcher() {
+        queue.async { [weak self] in
+            guard let self else { return }
+            if let existing = self.activeHeldChord {
+                self.releaseChordSync(existing)
+                self.activeHeldChord = nil
+            }
+            if self.isAppSwitcherActive {
+                self.cancelAppSwitcherSync()
+            }
+            let cmdFlags = Self.cgEventFlags(for: [.leftCommand])
+            self.postFlagsChanged(virtualKey: Self.virtualKey(for: .leftCommand), activeModifiers: [.leftCommand])
+            usleep(8_000)
+            if let tabVK = Self.virtualKey(for: .tab) {
+                self.postKeyPressWithFlagsSync(virtualKey: tabVK, flags: cmdFlags, dwellUs: 12_000)
+            }
+            self.isAppSwitcherActive = true
+        }
+    }
+
+    /// Steps selection forward (`Tab`) or backward (`←`) inside an active native ⌘Tab session while keeping ⌘ held.
+    public func stepAppSwitcher(forward: Bool) {
+        queue.async { [weak self] in
+            guard let self, self.isAppSwitcherActive else { return }
+            let cmdFlags = Self.cgEventFlags(for: [.leftCommand])
+            let key: KeyboardKey = forward ? .tab : .leftArrow
+            guard let vk = Self.virtualKey(for: key) else { return }
+            self.postKeyPressWithFlagsSync(virtualKey: vk, flags: cmdFlags, dwellUs: 10_000)
+        }
+    }
+
+    /// Sends `⌘H` while the native ⌘Tab switcher is open to hide the currently highlighted app without closing the bar.
+    public func hideSelectedAppInSwitcher() {
+        queue.async { [weak self] in
+            guard let self, self.isAppSwitcherActive else { return }
+            let cmdFlags = Self.cgEventFlags(for: [.leftCommand])
+            guard let vk = Self.virtualKey(for: .h) else { return }
+            self.postKeyPressWithFlagsSync(virtualKey: vk, flags: cmdFlags, dwellUs: 10_000)
+        }
+    }
+
+    /// Releases Left ⌘ to confirm and switch to the highlighted app.
+    public func commitAppSwitcher() {
+        queue.async { [weak self] in
+            guard let self, self.isAppSwitcherActive else { return }
+            self.isAppSwitcherActive = false
+            self.postFlagsChanged(virtualKey: Self.virtualKey(for: .leftCommand), activeModifiers: [])
+        }
+    }
+
+    /// Sends `Esc` and releases Left ⌘ to dismiss the native ⌘Tab bar without switching apps.
+    public func cancelAppSwitcher() {
+        queue.async { [weak self] in
+            guard let self else { return }
+            self.cancelAppSwitcherSync()
         }
     }
 
@@ -351,6 +422,29 @@ public final class CGEventKeySynthesizer: @unchecked Sendable {
         event.type = .flagsChanged
         event.flags = Self.cgEventFlags(for: activeModifiers)
         event.post(tap: .cghidEventTap)
+    }
+
+    private func postKeyPressWithFlagsSync(virtualKey: CGKeyCode, flags: CGEventFlags, dwellUs: useconds_t) {
+        if let down = CGEvent(keyboardEventSource: eventSource, virtualKey: virtualKey, keyDown: true) {
+            down.flags = flags
+            down.post(tap: .cghidEventTap)
+        }
+        usleep(dwellUs)
+        if let up = CGEvent(keyboardEventSource: eventSource, virtualKey: virtualKey, keyDown: false) {
+            up.flags = flags
+            up.post(tap: .cghidEventTap)
+        }
+    }
+
+    private func cancelAppSwitcherSync() {
+        guard isAppSwitcherActive else { return }
+        isAppSwitcherActive = false
+        let cmdFlags = Self.cgEventFlags(for: [.leftCommand])
+        if let escVK = Self.virtualKey(for: .escape) {
+            postKeyPressWithFlagsSync(virtualKey: escVK, flags: cmdFlags, dwellUs: 12_000)
+            usleep(8_000)
+        }
+        postFlagsChanged(virtualKey: Self.virtualKey(for: .leftCommand), activeModifiers: [])
     }
 
     private static func postSystemDefinedKey(keyType: Int, isDown: Bool) {

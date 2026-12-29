@@ -187,7 +187,8 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
             tap: String? = nil,
             doubleTap: String? = nil,
             hold: String? = nil,
-            holdMode: HUDHoldMode? = nil
+            holdMode: HUDHoldMode? = nil,
+            holdMs: Int? = nil
         ) {
             slots[key] = HUDKeySlotSummary(
                 key: key,
@@ -197,6 +198,7 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
                 doubleTapLabel: doubleTap,
                 holdLabel: hold,
                 holdMode: holdMode,
+                holdMs: holdMs,
                 isPressed: false
             )
         }
@@ -224,7 +226,8 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
             primary: "点击/退出",
             tap: "点击中心",
             hold: "退出工具",
-            holdMode: .trigger
+            holdMode: .trigger,
+            holdMs: directClickHoldCancelMs
         )
         setSlot(undoKey, primary: "撤销", tap: "撤销/退出")
         setSlot(switchActionKey, primary: "切动作", tap: "下个动作")

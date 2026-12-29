@@ -17,11 +17,17 @@ public extension ToolRouter {
 
 /// Protocol for routing voice dictation triggers and mic-source switching through `VoiceSessionCoordinator`.
 public protocol VoiceActionHandling: AnyObject, Sendable {
-    func handleVoiceToggle(chord: KeyChord)
+    func handleVoiceToggle(chord: KeyChord, tapCount: Int)
     func beginVoicePushToTalk(chord: KeyChord)
     func endVoicePushToTalk(chord: KeyChord)
     func cycleVoiceMicSource()
     func setVoiceMicSource(_ source: VoiceMicSource)
+}
+
+public extension VoiceActionHandling {
+    func handleVoiceToggle(chord: KeyChord) {
+        handleVoiceToggle(chord: chord, tapCount: 1)
+    }
 }
 
 /// Executes non-timer `EngineEffect` outputs against macOS HID, Workspace, Carbon TIS, and Process APIs.
@@ -197,11 +203,11 @@ public final class ActionExecutor: VoiceChordSynthesizing, @unchecked Sendable {
                 }
             }
 
-        case .voiceToggle(let chord):
+        case .voiceToggle(let chord, let tapCount):
             if let voiceHandler {
-                voiceHandler.handleVoiceToggle(chord: chord)
+                voiceHandler.handleVoiceToggle(chord: chord, tapCount: tapCount)
             } else {
-                synthesizer.tapChord(chord)
+                synthesizer.tapChord(chord, count: tapCount)
             }
 
         case .cycleVoiceMicSource:
@@ -273,8 +279,8 @@ public final class ActionExecutor: VoiceChordSynthesizing, @unchecked Sendable {
 
     // MARK: - VoiceChordSynthesizing
 
-    public func tapVoiceChord(_ chord: KeyChord) {
-        synthesizer.tapChord(chord)
+    public func tapVoiceChord(_ chord: KeyChord, tapCount: Int) {
+        synthesizer.tapChord(chord, count: tapCount)
     }
 
     public func beginVoiceHoldChord(_ chord: KeyChord) {
