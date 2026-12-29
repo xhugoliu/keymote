@@ -87,7 +87,7 @@ private struct MenuBarPopoverView: View {
                             )
                     )
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: KM.Space.xxxs) {
                     HStack(spacing: KM.Space.xs) {
                         Text("Keymote")
                             .font(KM.TypeScale.title(.semibold))
@@ -234,9 +234,9 @@ private struct MenuBarPopoverView: View {
                                 .font(KM.TypeScale.label(selected ? .semibold : .regular))
                                 .foregroundStyle(selected ? palette.activeInk : palette.inkSecondary)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 5)
+                                .padding(.vertical, KM.Space.xxs)
                                 .background(
-                                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                                    RoundedRectangle(cornerRadius: KM.Layout.segmentedInnerRadius, style: .continuous)
                                         .fill(selected ? palette.activeFill : Color.clear)
                                 )
                                 .contentShape(Rectangle())
@@ -244,12 +244,12 @@ private struct MenuBarPopoverView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(3)
+                .padding(KM.Layout.segmentedInset)
                 .background(
-                    RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
+                    RoundedRectangle(cornerRadius: KM.Layout.segmentedOuterRadius, style: .continuous)
                         .fill(palette.surface)
                         .overlay(
-                            RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
+                            RoundedRectangle(cornerRadius: KM.Layout.segmentedOuterRadius, style: .continuous)
                                 .strokeBorder(palette.line, lineWidth: KM.Stroke.hairline)
                         )
                 )
@@ -305,18 +305,20 @@ private struct MenuBarPopoverView: View {
                             .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(palette.inkMuted)
                     }
-                    .padding(.horizontal, KM.Space.sm)
-                    .padding(.vertical, 6)
+                    .padding(KM.Space.sm)
+                    .frame(maxWidth: .infinity)
                     .background(
-                        RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                        RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
                             .fill(palette.surface)
                             .overlay(
-                                RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                                RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
                                     .strokeBorder(palette.line, lineWidth: KM.Stroke.hairline)
                             )
                     )
+                    .contentShape(Rectangle())
                 }
-                .menuStyle(.borderlessButton)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
                 .menuIndicator(.hidden)
             }
         }
@@ -343,7 +345,7 @@ private struct MenuBarPopoverView: View {
             }
 
             if cfg.hasLoadErrors, let firstError = cfg.errors.first {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: KM.Space.xxxs) {
                     Text(firstError.formattedSummary)
                         .font(KM.TypeScale.caption(.regular, mono: true))
                         .foregroundStyle(palette.warning)
@@ -356,13 +358,12 @@ private struct MenuBarPopoverView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, KM.Space.sm)
-                .padding(.vertical, 5)
+                .padding(KM.Space.sm)
                 .background(
-                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                    RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
                         .fill(palette.surface)
                         .overlay(
-                            RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                            RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
                                 .strokeBorder(palette.warning.opacity(0.45), lineWidth: KM.Stroke.hairline)
                         )
                 )
@@ -398,13 +399,14 @@ private struct MenuBarPopoverView: View {
                         )
                     )
                 }
-                .padding(.horizontal, KM.Space.sm)
-                .padding(.vertical, 4)
+                .padding(.leading, KM.Layout.actionRowLeadingPad)
+                .padding(.trailing, KM.Layout.actionRowControlPad)
+                .padding(.vertical, KM.Layout.actionRowControlPad)
                 .background(
-                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                    RoundedRectangle(cornerRadius: KM.Layout.actionRowOuterRadius, style: .continuous)
                         .fill(palette.surface)
                         .overlay(
-                            RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                            RoundedRectangle(cornerRadius: KM.Layout.actionRowOuterRadius, style: .continuous)
                                 .strokeBorder(
                                     cfg.allowExternalCommands ? palette.line : palette.warning.opacity(0.45),
                                     lineWidth: KM.Stroke.hairline
@@ -461,17 +463,19 @@ private struct MenuBarPopoverView: View {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(palette.inkSecondary)
-                        .frame(width: 24, height: 22)
+                        .frame(width: 26, height: KM.Layout.compactControlHeight)
                         .background(
-                            RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                            RoundedRectangle(cornerRadius: KM.Layout.actionRowInnerRadius, style: .continuous)
                                 .fill(palette.surfaceRaised)
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                                    RoundedRectangle(cornerRadius: KM.Layout.actionRowInnerRadius, style: .continuous)
                                         .strokeBorder(palette.line, lineWidth: KM.Stroke.hairline)
                                 )
                         )
+                        .contentShape(Rectangle())
                 }
-                .menuStyle(.borderlessButton)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
                 .menuIndicator(.hidden)
             }
         }
@@ -539,18 +543,20 @@ private struct MenuBarPopoverView: View {
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(palette.inkMuted)
                 }
-                .padding(.horizontal, KM.Space.sm)
-                .padding(.vertical, 6)
+                .padding(KM.Space.sm)
+                .frame(maxWidth: .infinity)
                 .background(
-                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                    RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
                         .fill(palette.surface)
                         .overlay(
-                            RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                            RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
                                 .strokeBorder(palette.line, lineWidth: KM.Stroke.hairline)
                         )
                 )
+                .contentShape(Rectangle())
             }
-            .menuStyle(.borderlessButton)
+            .menuStyle(.button)
+            .buttonStyle(.plain)
             .menuIndicator(.hidden)
 
             if selected != .systemDefault {
@@ -564,9 +570,9 @@ private struct MenuBarPopoverView: View {
                                 .font(KM.TypeScale.caption(isSelected ? .semibold : .regular))
                                 .foregroundStyle(isSelected ? palette.activeInk : palette.inkSecondary)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 4)
+                                .padding(.vertical, KM.Space.xxs)
                                 .background(
-                                    RoundedRectangle(cornerRadius: KM.Radius.xs, style: .continuous)
+                                    RoundedRectangle(cornerRadius: KM.Layout.segmentedInnerRadius, style: .continuous)
                                         .fill(isSelected ? palette.activeFill : Color.clear)
                                 )
                                 .contentShape(Rectangle())
@@ -575,12 +581,12 @@ private struct MenuBarPopoverView: View {
                         .help(mode.shortDescription)
                     }
                 }
-                .padding(2)
+                .padding(KM.Layout.segmentedInset)
                 .background(
-                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                    RoundedRectangle(cornerRadius: KM.Layout.segmentedOuterRadius, style: .continuous)
                         .fill(palette.surface)
                         .overlay(
-                            RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                            RoundedRectangle(cornerRadius: KM.Layout.segmentedOuterRadius, style: .continuous)
                                 .strokeBorder(palette.line, lineWidth: KM.Stroke.hairline)
                         )
                 )
@@ -643,7 +649,7 @@ private struct MenuBarPopoverView: View {
 
                     Text("未检测到虚拟麦驱动")
                         .font(KM.TypeScale.caption(.regular))
-                        .foregroundStyle(palette.inkSecondary)
+                        .foregroundStyle(palette.inkPrimary)
                         .lineLimit(1)
 
                     Spacer(minLength: 0)
@@ -653,6 +659,17 @@ private struct MenuBarPopoverView: View {
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, warningHighlight: true, compact: true))
                 }
+                .padding(.leading, KM.Layout.actionRowLeadingPad)
+                .padding(.trailing, KM.Layout.actionRowControlPad)
+                .padding(.vertical, KM.Layout.actionRowControlPad)
+                .background(
+                    RoundedRectangle(cornerRadius: KM.Layout.actionRowOuterRadius, style: .continuous)
+                        .fill(palette.surface)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: KM.Layout.actionRowOuterRadius, style: .continuous)
+                                .strokeBorder(palette.warning.opacity(0.45), lineWidth: KM.Stroke.hairline)
+                        )
+                )
             } else if let vmic = voice.activeVirtualMic, !vmic.isKeymoteVirtualMic {
                 HStack(spacing: KM.Space.xs) {
                     Text("回环通道：\(vmic.name)")
@@ -734,7 +751,7 @@ private struct MenuBarPopoverView: View {
     }
 
     private func grantedPermissionChip(_ title: String) -> some View {
-        HStack(spacing: 4) {
+        HStack(spacing: KM.Space.xxs) {
             Image(systemName: "checkmark")
                 .font(.system(size: 9, weight: .semibold))
                 .foregroundStyle(palette.inkMuted)
@@ -762,13 +779,14 @@ private struct MenuBarPopoverView: View {
             }
             .buttonStyle(KMMonochromeButtonStyle(palette: palette, warningHighlight: true, compact: true))
         }
-        .padding(.horizontal, KM.Space.sm)
-        .padding(.vertical, 5)
+        .padding(.leading, KM.Layout.actionRowLeadingPad)
+        .padding(.trailing, KM.Layout.actionRowControlPad)
+        .padding(.vertical, KM.Layout.actionRowControlPad)
         .background(
-            RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+            RoundedRectangle(cornerRadius: KM.Layout.actionRowOuterRadius, style: .continuous)
                 .fill(palette.surface)
                 .overlay(
-                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                    RoundedRectangle(cornerRadius: KM.Layout.actionRowOuterRadius, style: .continuous)
                         .strokeBorder(palette.warning.opacity(0.45), lineWidth: KM.Stroke.hairline)
                 )
         )
@@ -782,6 +800,7 @@ private struct KMMonochromeButtonStyle: ButtonStyle {
     var compact: Bool = false
 
     func makeBody(configuration: Configuration) -> some View {
+        let radius = compact ? KM.Layout.actionRowInnerRadius : KM.Radius.sm
         configuration.label
             .font(compact ? KM.TypeScale.caption(.medium) : KM.TypeScale.label(.medium))
             .foregroundStyle(
@@ -789,13 +808,14 @@ private struct KMMonochromeButtonStyle: ButtonStyle {
                     ? palette.warning
                     : (muted ? palette.inkSecondary : palette.inkPrimary)
             )
-            .padding(.horizontal, compact ? 8 : 10)
-            .padding(.vertical, compact ? 3 : 5)
+            .padding(.horizontal, compact ? KM.Space.sm : KM.Space.md)
+            .padding(.vertical, compact ? KM.Space.xxs : KM.Space.xs)
+            .frame(minHeight: compact ? KM.Layout.compactControlHeight : nil)
             .background(
-                RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .fill(configuration.isPressed ? palette.surface : palette.surfaceRaised)
                     .overlay(
-                        RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                        RoundedRectangle(cornerRadius: radius, style: .continuous)
                             .strokeBorder(
                                 warningHighlight ? palette.warning.opacity(0.60) : palette.line,
                                 lineWidth: KM.Stroke.hairline

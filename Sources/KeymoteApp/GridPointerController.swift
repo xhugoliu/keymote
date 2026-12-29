@@ -458,20 +458,20 @@ private struct GridPointerOverlayView: View {
                 Text(hint)
                     .font(KM.TypeScale.display(.semibold))
                     .foregroundStyle(KM.Overlay.inkPrimary)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 10)
+                    .padding(.horizontal, KM.Space.xl)
+                    .padding(.vertical, KM.Space.md)
                     .background(
-                        RoundedRectangle(cornerRadius: KM.Radius.lg, style: .continuous)
+                        RoundedRectangle(cornerRadius: KM.Radius.xl, style: .continuous)
                             .fill(KM.Overlay.surfaceBase)
+                            .shadow(
+                                color: KM.Shadow.panelColor,
+                                radius: KM.Shadow.panelRadius,
+                                y: KM.Shadow.panelY
+                            )
                             .overlay(
-                                RoundedRectangle(cornerRadius: KM.Radius.lg, style: .continuous)
+                                RoundedRectangle(cornerRadius: KM.Radius.xl, style: .continuous)
                                     .strokeBorder(KM.Overlay.lineStrong, lineWidth: KM.Stroke.regular)
                             )
-                    )
-                    .shadow(
-                        color: KM.Shadow.panelColor,
-                        radius: KM.Shadow.panelRadius,
-                        y: KM.Shadow.panelY
                     )
                     .transition(.opacity.combined(with: .scale(scale: 0.97)))
             }
@@ -480,7 +480,7 @@ private struct GridPointerOverlayView: View {
             VStack {
                 Spacer()
                 bottomLegend
-                    .padding(.bottom, 22)
+                    .padding(.bottom, KM.Layout.screenEdge)
             }
         }
         .animation(KM.Motion.easeOut(KM.Motion.snappy, reduceMotion: reduceMotion), value: viewModel.actionHintText)
@@ -492,12 +492,12 @@ private struct GridPointerOverlayView: View {
         let actionText = viewModel.clickAction.displayLabel(dragStartPicked: viewModel.dragStartPoint != nil)
 
         return HStack(spacing: KM.Space.sm) {
-            // CrAnE inverted action badge (replaces hardcoded `.green`)
+            // CrAnE inverted action badge (equal top/bottom/leading inset + concentric outer corner)
             Text(actionText)
                 .font(KM.TypeScale.label(.semibold))
                 .foregroundStyle(KM.Overlay.emphasisInk)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 2)
+                .padding(.horizontal, KM.Space.xs)
+                .padding(.vertical, KM.Space.xxxs)
                 .background(
                     RoundedRectangle(cornerRadius: KM.Radius.xs, style: .continuous)
                         .fill(KM.Overlay.emphasisFill)
@@ -525,20 +525,21 @@ private struct GridPointerOverlayView: View {
                 }
             }
         }
-        .padding(.horizontal, KM.Space.md)
-        .padding(.vertical, 7)
+        .padding(.leading, KM.Layout.chromeBarPadY)
+        .padding(.trailing, KM.Layout.chromeBarPadX)
+        .padding(.vertical, KM.Layout.chromeBarPadY)
         .background(
-            RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
+            RoundedRectangle(cornerRadius: KM.Layout.chromeBarRadius, style: .continuous)
                 .fill(KM.Overlay.surfaceBase)
+                .shadow(
+                    color: KM.Shadow.panelColor,
+                    radius: KM.Shadow.panelRadius,
+                    y: KM.Shadow.panelY
+                )
                 .overlay(
-                    RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
+                    RoundedRectangle(cornerRadius: KM.Layout.chromeBarRadius, style: .continuous)
                         .strokeBorder(KM.Overlay.lineDefault, lineWidth: KM.Stroke.regular)
                 )
-        )
-        .shadow(
-            color: KM.Shadow.panelColor,
-            radius: KM.Shadow.panelRadius,
-            y: KM.Shadow.panelY
         )
     }
 

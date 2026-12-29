@@ -166,8 +166,8 @@ struct RC003LegendSegment: View {
     }
 
     var body: some View {
-        HStack(spacing: 4) {
-            HStack(spacing: 2) {
+        HStack(spacing: KM.Space.xxs) {
+            HStack(spacing: KM.Space.xxxs) {
                 ForEach(Array(keyGroups.enumerated()), id: \.offset) { groupIdx, group in
                     if groupIdx > 0 {
                         Text("/")

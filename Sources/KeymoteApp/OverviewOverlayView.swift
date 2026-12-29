@@ -18,7 +18,12 @@ struct OverviewOverlayView: View {
 
     // True-proportion RC003 placement (158 × 623, H/W = 3.943), single source for view & leader lines
     private static let remoteWidth: CGFloat = 158
-    private static let remoteCenterY: CGFloat = 354
+    private static let remoteCenterY: CGFloat = canvasHeight / 2
+    private static let cardHeight: CGFloat = 84
+    private static let columnVerticalPad: CGFloat = 20
+    private static let rightCardSpacing: CGFloat = KM.Space.md
+    private static let columnSpan: CGFloat = CGFloat(rightKeys.count) * cardHeight + CGFloat(rightKeys.count - 1) * rightCardSpacing
+    private static let leftCardSpacing: CGFloat = (columnSpan - CGFloat(leftKeys.count) * cardHeight) / CGFloat(leftKeys.count - 1)
 
     private static let leftKeys: [KeyID] = [.power, .up, .left, .back, .home, .menu]
     private static let rightKeys: [KeyID] = [.voice, .right, .ok, .down, .volUp, .volDown, .tv]
@@ -41,20 +46,17 @@ struct OverviewOverlayView: View {
             KM.Overlay.scrimOverview
                 .ignoresSafeArea()
 
-            // 2. Responsive scaled stage
+            // 2. Responsive scaled stage (equal 24pt screen-edge chrome margins top & bottom)
             GeometryReader { geo in
-                let padX: CGFloat = 40
-                let padY: CGFloat = 24
-                let headerHeight: CGFloat = 52
-                let footerHeight: CGFloat = 34
-                let stackSpacingBudget: CGFloat = KM.Space.sm * 4 + 8
+                let padX: CGFloat = KM.Layout.screenEdge
+                let padY: CGFloat = KM.Layout.screenEdge
+                let chromeHeightBudget: CGFloat = 36 + 30 + KM.Space.sm * 4
                 let availW = max(320, geo.size.width - padX * 2)
-                let availH = max(240, geo.size.height - padY * 2 - headerHeight - footerHeight - stackSpacingBudget)
+                let availH = max(240, geo.size.height - padY * 2 - chromeHeightBudget)
                 let scale = min(availW / Self.canvasWidth, availH / Self.canvasHeight, 1.08)
 
                 VStack(spacing: KM.Space.sm) {
                     topBar(hud: hud)
-                        .frame(height: headerHeight)
 
                     Spacer(minLength: 0)
 
@@ -66,7 +68,6 @@ struct OverviewOverlayView: View {
                     Spacer(minLength: 0)
 
                     footerBar(hud: hud)
-                        .frame(height: footerHeight)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.horizontal, padX)
@@ -109,7 +110,7 @@ struct OverviewOverlayView: View {
                 ForEach(hud.availableTools) { tool in
                     let isSelected = hud.overviewTarget == .tool(tool.id)
 
-                    HStack(spacing: 5) {
+                    HStack(spacing: KM.Space.xxs) {
                         Image(systemName: tool.symbolName)
                             .font(.system(size: compactTabs ? 10 : 10.5, weight: .medium))
                             .foregroundStyle(isSelected ? KM.Overlay.emphasisInk : KM.Overlay.inkSecondary)
@@ -118,21 +119,21 @@ struct OverviewOverlayView: View {
                             .foregroundStyle(isSelected ? KM.Overlay.emphasisInk : KM.Overlay.inkSecondary)
                             .lineLimit(1)
                     }
-                    .padding(.horizontal, compactTabs ? 9 : 11)
-                    .padding(.vertical, 5)
+                    .padding(.horizontal, compactTabs ? KM.Space.sm : KM.Space.md)
+                    .padding(.vertical, KM.Space.xs)
                     .background(
-                        RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                        RoundedRectangle(cornerRadius: KM.Layout.tabBarInnerRadius, style: .continuous)
                             .fill(isSelected ? KM.Overlay.emphasisFill : Color.clear)
                     )
                 }
             }
         }
-        .padding(3)
+        .padding(KM.Layout.tabBarInset)
         .background(
-            RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
+            RoundedRectangle(cornerRadius: KM.Layout.tabBarOuterRadius, style: .continuous)
                 .fill(KM.Overlay.surfaceBase)
                 .overlay(
-                    RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
+                    RoundedRectangle(cornerRadius: KM.Layout.tabBarOuterRadius, style: .continuous)
                         .strokeBorder(KM.Overlay.lineDefault, lineWidth: KM.Stroke.regular)
                 )
         )
@@ -151,7 +152,7 @@ struct OverviewOverlayView: View {
         let isActiveUnderlying = layer.id == hud.activeLayerID
         let showSourceSuffix = hud.source.badgeText != hud.activeLayerName
 
-        HStack(spacing: 5) {
+        HStack(spacing: KM.Space.xxs) {
             if isActiveUnderlying && !isSelected {
                 Circle()
                     .fill(KM.Overlay.inkSecondary)
@@ -172,10 +173,10 @@ struct OverviewOverlayView: View {
                     .foregroundStyle(isSelected ? KM.Overlay.emphasisInk.opacity(0.65) : KM.Overlay.inkMuted)
             }
         }
-        .padding(.horizontal, compact ? 9 : 11)
-        .padding(.vertical, 5)
+        .padding(.horizontal, compact ? KM.Space.sm : KM.Space.md)
+        .padding(.vertical, KM.Space.xs)
         .background(
-            RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+            RoundedRectangle(cornerRadius: KM.Layout.tabBarInnerRadius, style: .continuous)
                 .fill(isSelected ? KM.Overlay.emphasisFill : Color.clear)
         )
     }
@@ -232,7 +233,7 @@ struct OverviewOverlayView: View {
                     .font(KM.TypeScale.label(.regular))
                     .foregroundStyle(KM.Overlay.inkSecondary)
             } else {
-                HStack(spacing: 5) {
+                HStack(spacing: KM.Space.xxs) {
                     Text("长按")
                         .font(KM.TypeScale.label(.regular))
                         .foregroundStyle(KM.Overlay.inkSecondary)
@@ -244,14 +245,14 @@ struct OverviewOverlayView: View {
                 }
             }
         }
-        .padding(.horizontal, KM.Space.md)
-        .padding(.vertical, 6)
+        .padding(.horizontal, KM.Layout.chromeBarPadX)
+        .padding(.vertical, KM.Layout.chromeBarPadY)
         .background(
-            RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
+            RoundedRectangle(cornerRadius: KM.Layout.chromeBarRadius, style: .continuous)
                 .fill(KM.Overlay.surfaceBase)
                 .overlay(
-                    RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
-                        .strokeBorder(KM.Overlay.lineSubtle, lineWidth: KM.Stroke.regular)
+                    RoundedRectangle(cornerRadius: KM.Layout.chromeBarRadius, style: .continuous)
+                        .strokeBorder(KM.Overlay.lineDefault, lineWidth: KM.Stroke.regular)
                 )
         )
     }
@@ -293,14 +294,14 @@ struct OverviewOverlayView: View {
             }
             .frame(width: Self.canvasWidth, height: Self.canvasHeight)
 
-            // Layer 3: Left 6 expanded gesture cards
+            // Layer 3: Left 6 expanded gesture cards (uniform height, flush top/bottom with right column)
             ForEach(Array(Self.leftKeys.enumerated()), id: \.element) { idx, key in
                 ExpandedKeyGestureCard(
                     key: key,
                     summary: hud.keySummaries[key],
                     isPressed: hud.pressedKey == key
                 )
-                .frame(width: Self.cardWidth, height: 92)
+                .frame(width: Self.cardWidth, height: Self.cardHeight)
                 .position(x: Self.leftCardX + Self.cardWidth / 2, y: leftCardCenterY(index: idx))
             }
 
@@ -311,26 +312,20 @@ struct OverviewOverlayView: View {
                     summary: hud.keySummaries[key],
                     isPressed: hud.pressedKey == key
                 )
-                .frame(width: Self.cardWidth, height: 84)
+                .frame(width: Self.cardWidth, height: Self.cardHeight)
                 .position(x: Self.rightCardX + Self.cardWidth / 2, y: rightCardCenterY(index: idx))
             }
         }
     }
 
     private func leftCardCenterY(index: Int) -> CGFloat {
-        // 6 cards, height 92, spacing 18 -> total 642, centered around 350 (top 29)
-        let cardH: CGFloat = 92
-        let spacing: CGFloat = 18
-        let top: CGFloat = 29
-        return top + CGFloat(index) * (cardH + spacing) + cardH / 2
+        // 6 cards, height 84, evenly distributed across the exact 660pt column span (top 20, bottom 20)
+        Self.columnVerticalPad + CGFloat(index) * (Self.cardHeight + Self.leftCardSpacing) + Self.cardHeight / 2
     }
 
     private func rightCardCenterY(index: Int) -> CGFloat {
-        // 7 cards, height 84, spacing 12 -> total 660, centered around 350 (top 20)
-        let cardH: CGFloat = 84
-        let spacing: CGFloat = 12
-        let top: CGFloat = 20
-        return top + CGFloat(index) * (cardH + spacing) + cardH / 2
+        // 7 cards, height 84, spacing 12 -> total 660pt column span (top 20, bottom 20)
+        Self.columnVerticalPad + CGFloat(index) * (Self.cardHeight + Self.rightCardSpacing) + Self.cardHeight / 2
     }
 
     private func drawLeaderLine(
@@ -426,14 +421,13 @@ private struct ExpandedKeyGestureCard: View {
                 gestureWell(title: holdColumnTitle, value: summary?.holdLabel)
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, KM.Space.sm)
+        .padding(KM.Layout.cardInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
+            RoundedRectangle(cornerRadius: KM.Layout.cardOuterRadius, style: .continuous)
                 .fill(isPressed ? KM.Overlay.surfaceHover : (isBound ? KM.Overlay.surfaceCard : KM.Overlay.surfaceMuted))
                 .overlay(
-                    RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
+                    RoundedRectangle(cornerRadius: KM.Layout.cardOuterRadius, style: .continuous)
                         .strokeBorder(
                             isPressed ? KM.Overlay.lineFocus : (isBound ? KM.Overlay.lineDefault : KM.Overlay.lineSubtle),
                             lineWidth: isPressed ? KM.Stroke.emphasis : (isBound ? KM.Stroke.regular : KM.Stroke.hairline)
@@ -444,7 +438,7 @@ private struct ExpandedKeyGestureCard: View {
 
     private func gestureWell(title: String, value: String?) -> some View {
         let hasValue = value != nil && !(value?.isEmpty ?? true)
-        return VStack(spacing: 2) {
+        return VStack(spacing: KM.Space.xxxs) {
             Text(title)
                 .font(KM.TypeScale.micro(.medium))
                 .foregroundStyle(hasValue ? KM.Overlay.inkSecondary : KM.Overlay.inkMuted)
@@ -455,13 +449,12 @@ private struct ExpandedKeyGestureCard: View {
                 .foregroundStyle(hasValue ? KM.Overlay.inkPrimary : KM.Overlay.inkMuted)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, KM.Space.xxs)
-        .padding(.vertical, KM.Space.xxs)
+        .padding(KM.Space.xxs)
         .background(
-            RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+            RoundedRectangle(cornerRadius: KM.Layout.cardInnerRadius, style: .continuous)
                 .fill(hasValue ? KM.Overlay.surfaceWellActive : KM.Overlay.surfaceWell)
                 .overlay(
-                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                    RoundedRectangle(cornerRadius: KM.Layout.cardInnerRadius, style: .continuous)
                         .strokeBorder(
                             hasValue ? KM.Overlay.lineDefault : KM.Overlay.lineSubtle,
                             lineWidth: KM.Stroke.hairline

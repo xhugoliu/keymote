@@ -162,9 +162,14 @@ final class HUDWindowController {
         }
 
         if let visibleFrame = screen?.visibleFrame {
-            let size = NSSize(width: 620, height: 44)
+            let shadowPad = KM.Layout.shadowCanvasPad
+            let pillHeightBudget: CGFloat = 36
+            let size = NSSize(
+                width: 640 + shadowPad * 2,
+                height: pillHeightBudget + shadowPad * 2
+            )
             let x = visibleFrame.midX - size.width / 2
-            let y = visibleFrame.minY + 26
+            let y = visibleFrame.minY + KM.Layout.screenEdge - shadowPad
             pillPanel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
         }
         pillPanel.orderFrontRegardless()
@@ -220,8 +225,8 @@ private struct LayerPillRootView: View {
                     .foregroundStyle(KM.Overlay.inkSecondary)
                     .lineLimit(1)
                     .fixedSize()
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
+                    .padding(.horizontal, KM.Space.xs)
+                    .padding(.vertical, KM.Space.xxxs)
                     .background(
                         RoundedRectangle(cornerRadius: KM.Radius.xs, style: .continuous)
                             .fill(KM.Overlay.surfaceWell)
@@ -245,21 +250,22 @@ private struct LayerPillRootView: View {
             }
         }
         .fixedSize()
-        .padding(.horizontal, KM.Space.md)
-        .padding(.vertical, 7)
+        .padding(.horizontal, KM.Layout.chromeBarPadX)
+        .padding(.vertical, KM.Layout.chromeBarPadY)
         .background(
-            RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
+            RoundedRectangle(cornerRadius: KM.Layout.chromeBarRadius, style: .continuous)
                 .fill(KM.Overlay.surfaceBase)
+                .shadow(
+                    color: KM.Shadow.panelColor,
+                    radius: KM.Shadow.panelRadius,
+                    y: KM.Shadow.panelY
+                )
                 .overlay(
-                    RoundedRectangle(cornerRadius: KM.Radius.md, style: .continuous)
+                    RoundedRectangle(cornerRadius: KM.Layout.chromeBarRadius, style: .continuous)
                         .strokeBorder(KM.Overlay.lineDefault, lineWidth: KM.Stroke.regular)
                 )
         )
-        .shadow(
-            color: KM.Shadow.panelColor,
-            radius: KM.Shadow.panelRadius,
-            y: KM.Shadow.panelY
-        )
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(KM.Layout.shadowCanvasPad)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
     }
 }

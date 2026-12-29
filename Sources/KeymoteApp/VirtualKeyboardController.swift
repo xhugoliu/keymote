@@ -19,6 +19,42 @@ final class VirtualKeyboardViewModel: ObservableObject {
     }
 }
 
+/// Single-source geometry constants shared between `VirtualKeyboardController.panelSize` and `VirtualKeyboardOverlayView`.
+private enum VKMetrics {
+    static let keyWidth: CGFloat = 51
+    static let keyHeight: CGFloat = 39
+    static let gridSpacing: CGFloat = KM.Space.xs           // 6 pt (matches divider channel margin)
+    static let railWidth: CGFloat = 60
+    static let headerHeight: CGFloat = 16
+    static let headerGap: CGFloat = KM.Space.md             // 12 pt (matches panelPad for equal top/bottom header rhythm)
+    static let dividerGap: CGFloat = KM.Space.xs            // 6 pt on each side of 1pt hairline
+    static let dividerThickness: CGFloat = KM.Stroke.regular
+    static let dividerChannel: CGFloat = dividerGap * 2 + dividerThickness // 13 pt
+    static let panelPad: CGFloat = KM.Layout.panelInset     // 12 pt equal on all 4 sides
+    static let shadowPad: CGFloat = KM.Layout.shadowCanvasPad // 40 pt full-3σ transparent shadow bleed
+
+    static func primaryGridHeight(forRows rows: Int) -> CGFloat {
+        let primaryRows = max(1, rows > 1 ? rows - 1 : 1)
+        return keyHeight * CGFloat(primaryRows) + gridSpacing * CGFloat(max(0, primaryRows - 1))
+    }
+
+    static func panelSize(rows: Int, cols: Int) -> NSSize {
+        let clampedCols = max(1, min(cols, 16))
+        let clampedRows = max(1, min(rows, 8))
+        let gridWidth = CGFloat(clampedCols) * keyWidth + CGFloat(max(0, clampedCols - 1)) * gridSpacing
+        let visibleWidth = panelPad * 2 + gridWidth + dividerChannel + railWidth
+
+        let visibleHeight: CGFloat
+        if clampedRows > 1 {
+            let primaryHeight = primaryGridHeight(forRows: clampedRows)
+            visibleHeight = panelPad * 2 + headerHeight + headerGap + primaryHeight + dividerChannel + keyHeight
+        } else {
+            visibleHeight = panelPad * 2 + headerHeight + headerGap + keyHeight
+        }
+        return NSSize(width: visibleWidth + shadowPad * 2, height: visibleHeight + shadowPad * 2)
+    }
+}
+
 /// Manages the built-in non-activating D-Pad Virtual Keyboard interactive tool (`ToolID.virtualKeyboard`).
 /// Uses `.statusBar` panel level so it stays above full-screen apps without obscuring IME candidate popups.
 final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
@@ -33,25 +69,8 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
     @MainActor private var hintWorkItem: DispatchWorkItem?
     @MainActor private var inputSourceObserver: NSObjectProtocol?
 
-    // Exact equal-margin panel geometry (equals 668 × 290 for canonical 10×5 pages, scales cleanly for custom rows × cols):
     private static func panelSize(rows: Int, cols: Int) -> NSSize {
-        let clampedCols = max(1, min(cols, 16))
-        let clampedRows = max(1, min(rows, 8))
-        let keyWidth: CGFloat = 51
-        let keyHeight: CGFloat = 39
-        let spacing: CGFloat = 5
-        let gridWidth = CGFloat(clampedCols) * keyWidth + CGFloat(max(0, clampedCols - 1)) * spacing
-        let width = 16 + 24 + gridWidth + 13 + 60 // 668 pt when cols == 10
-
-        let height: CGFloat
-        if clampedRows > 1 {
-            let primaryRows = clampedRows - 1
-            let primaryHeight = CGFloat(primaryRows) * keyHeight + CGFloat(max(0, primaryRows - 1)) * spacing
-            height = 16 + 24 + 16 + 11 + primaryHeight + 13 + keyHeight // 290 pt when rows == 5
-        } else {
-            height = 16 + 24 + 16 + 11 + keyHeight
-        }
-        return NSSize(width: width, height: height)
+        VKMetrics.panelSize(rows: rows, cols: cols)
     }
 
     @MainActor
@@ -278,25 +297,30 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
     private func positionAndPresentPanel(on screen: NSScreen, dockPosition: VirtualKeyboardDockPosition) {
         ensurePanel()
         let visible = screen.visibleFrame
+        let shadowPad = VKMetrics.shadowPad
+        let edge = KM.Layout.screenEdge
         let rawSize = Self.panelSize(rows: viewModel.snapshot.rows, cols: viewModel.snapshot.cols)
         let size = NSSize(
-            width: min(rawSize.width, max(240, visible.width - 16)),
-            height: min(rawSize.height, max(120, visible.height - 16))
+            width: min(rawSize.width, max(240, visible.width - KM.Space.sm * 2 + shadowPad * 2)),
+            height: min(rawSize.height, max(120, visible.height - KM.Space.sm * 2 + shadowPad * 2))
         )
+        // All 4 dock positions place the visible panel border at the exact `KM.Layout.screenEdge` (24 pt).
         let rawOrigin: CGPoint = switch dockPosition {
         case .bottom:
-            CGPoint(x: visible.midX - size.width / 2.0, y: visible.minY + 26.0)
+            CGPoint(x: visible.midX - size.width / 2.0, y: visible.minY + edge - shadowPad)
         case .top:
-            CGPoint(x: visible.midX - size.width / 2.0, y: visible.maxY - size.height - 20.0)
+            CGPoint(x: visible.midX - size.width / 2.0, y: visible.maxY - size.height - edge + shadowPad)
         case .left:
-            CGPoint(x: visible.minX + 22.0, y: visible.midY - size.height / 2.0)
+            CGPoint(x: visible.minX + edge - shadowPad, y: visible.midY - size.height / 2.0)
         case .right:
-            CGPoint(x: visible.maxX - size.width - 22.0, y: visible.midY - size.height / 2.0)
+            CGPoint(x: visible.maxX - size.width - edge + shadowPad, y: visible.midY - size.height / 2.0)
         }
-        let maxX = max(visible.minX + 8.0, visible.maxX - size.width - 8.0)
-        let maxY = max(visible.minY + 8.0, visible.maxY - size.height - 8.0)
-        let x = min(max(rawOrigin.x, visible.minX + 8.0), maxX).rounded()
-        let y = min(max(rawOrigin.y, visible.minY + 8.0), maxY).rounded()
+        let minOriginX = visible.minX + KM.Space.sm - shadowPad
+        let maxOriginX = max(minOriginX, visible.maxX - size.width - KM.Space.sm + shadowPad)
+        let minOriginY = visible.minY + KM.Space.sm - shadowPad
+        let maxOriginY = max(minOriginY, visible.maxY - size.height - KM.Space.sm + shadowPad)
+        let x = min(max(rawOrigin.x, minOriginX), maxOriginX).rounded()
+        let y = min(max(rawOrigin.y, minOriginY), maxOriginY).rounded()
         panel?.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
         panel?.orderFrontRegardless()
     }
@@ -362,28 +386,18 @@ private struct VirtualKeyboardOverlayView: View {
     @ObservedObject var viewModel: VirtualKeyboardViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let keyHeight: CGFloat = 39
-    private static let gridSpacing: CGFloat = 5
-    private static let railWidth: CGFloat = 60
-
-    private static func primaryGridHeight(forRows rows: Int) -> CGFloat {
-        let primaryRows = max(1, rows > 1 ? rows - 1 : 1)
-        return keyHeight * CGFloat(primaryRows) + gridSpacing * CGFloat(max(0, primaryRows - 1))
-    }
-
     var body: some View {
         let snap = viewModel.snapshot
-        let primaryGridHeight = Self.primaryGridHeight(forRows: snap.rows)
+        let primaryGridHeight = VKMetrics.primaryGridHeight(forRows: snap.rows)
 
         VStack(spacing: 0) {
             // 1. Top bar slot (16 pt): icon legend / swaps in-place to transient hint — zero keycap overlap
             headerSlot
-
-            Spacer(minLength: 0)
+                .padding(.bottom, VKMetrics.headerGap)
 
             // 2. Primary block: N×M primary keys | 6-1-6 vertical hairline | vertical page tabs
-            HStack(alignment: .top, spacing: KM.Space.xs) {
-                VStack(spacing: Self.gridSpacing) {
+            HStack(alignment: .top, spacing: VKMetrics.dividerGap) {
+                VStack(spacing: VKMetrics.gridSpacing) {
                     ForEach(0..<max(1, snap.rows > 1 ? snap.rows - 1 : 1), id: \.self) { row in
                         keyRowView(snap: snap, row: row)
                     }
@@ -391,48 +405,48 @@ private struct VirtualKeyboardOverlayView: View {
 
                 Rectangle()
                     .fill(KM.Overlay.lineSubtle)
-                    .frame(width: KM.Stroke.regular, height: primaryGridHeight)
+                    .frame(width: VKMetrics.dividerThickness, height: primaryGridHeight)
 
                 verticalPageRail(snap: snap)
-                    .frame(width: Self.railWidth, height: primaryGridHeight)
+                    .frame(width: VKMetrics.railWidth, height: primaryGridHeight)
             }
 
             // 3. Continuous full-width 6-1-6 horizontal hairline (matching vertical divider gap 1:1)
             if snap.rows > 1 {
                 Rectangle()
                     .fill(KM.Overlay.lineSubtle)
-                    .frame(height: KM.Stroke.regular)
-                    .padding(.vertical, KM.Space.xs)
+                    .frame(height: VKMetrics.dividerThickness)
+                    .padding(.vertical, VKMetrics.dividerGap)
 
                 // 4. Bottom key strip (39 pt exact): modifier keys | 6-1-6 vertical hairline | live IME tile
-                HStack(alignment: .center, spacing: KM.Space.xs) {
+                HStack(alignment: .center, spacing: VKMetrics.dividerGap) {
                     keyRowView(snap: snap, row: snap.rows - 1)
 
                     Rectangle()
                         .fill(KM.Overlay.lineSubtle)
-                        .frame(width: KM.Stroke.regular, height: Self.keyHeight)
+                        .frame(width: VKMetrics.dividerThickness, height: VKMetrics.keyHeight)
 
                     inputSourceTile
-                        .frame(width: Self.railWidth, height: Self.keyHeight)
+                        .frame(width: VKMetrics.railWidth, height: VKMetrics.keyHeight)
                 }
             }
         }
-        .padding(KM.Space.md)
+        .padding(VKMetrics.panelPad)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
-            RoundedRectangle(cornerRadius: KM.Radius.lg, style: .continuous)
+            RoundedRectangle(cornerRadius: KM.Layout.panelOuterRadius, style: .continuous)
                 .fill(KM.Overlay.surfaceBase)
+                .shadow(
+                    color: KM.Shadow.panelColor,
+                    radius: KM.Shadow.panelRadius,
+                    y: KM.Shadow.panelY
+                )
                 .overlay(
-                    RoundedRectangle(cornerRadius: KM.Radius.lg, style: .continuous)
+                    RoundedRectangle(cornerRadius: KM.Layout.panelOuterRadius, style: .continuous)
                         .strokeBorder(KM.Overlay.lineDefault, lineWidth: KM.Stroke.regular)
                 )
         )
-        .shadow(
-            color: KM.Shadow.panelColor,
-            radius: KM.Shadow.panelRadius,
-            y: KM.Shadow.panelY
-        )
-        .padding(KM.Space.sm)
+        .padding(VKMetrics.shadowPad)
         .animation(KM.Motion.easeOut(KM.Motion.instant, reduceMotion: reduceMotion), value: snap.cursorCellIndex)
         .animation(KM.Motion.easeOut(KM.Motion.snappy, reduceMotion: reduceMotion), value: snap.pageIndex)
         .animation(KM.Motion.easeOut(KM.Motion.snappy, reduceMotion: reduceMotion), value: viewModel.hintText)
@@ -443,7 +457,9 @@ private struct VirtualKeyboardOverlayView: View {
 
     private func verticalPageRail(snap: VirtualKeyboardSnapshot) -> some View {
         let dense = snap.pageNames.count > 6
-        return VStack(spacing: dense ? 2 : 3) {
+        let railInset = KM.Space.xxxs
+        let railOuterRadius = KM.Radius.concentric(inner: KM.Radius.xs, inset: railInset) // 4 + 2 = 6 (Radius.sm)
+        return VStack(spacing: railInset) {
             ForEach(Array(snap.pageNames.enumerated()), id: \.offset) { idx, name in
                 let isSelected = idx == snap.pageIndex
                 Text(name)
@@ -451,7 +467,7 @@ private struct VirtualKeyboardOverlayView: View {
                     .foregroundStyle(isSelected ? KM.Overlay.emphasisInk : KM.Overlay.inkSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.72)
-                    .padding(.horizontal, 2)
+                    .padding(.horizontal, KM.Space.xxxs)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(
                         RoundedRectangle(cornerRadius: KM.Radius.xs, style: .continuous)
@@ -459,12 +475,12 @@ private struct VirtualKeyboardOverlayView: View {
                     )
             }
         }
-        .padding(3)
+        .padding(railInset)
         .background(
-            RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+            RoundedRectangle(cornerRadius: railOuterRadius, style: .continuous)
                 .fill(KM.Overlay.surfaceWell)
                 .overlay(
-                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                    RoundedRectangle(cornerRadius: railOuterRadius, style: .continuous)
                         .strokeBorder(KM.Overlay.lineSubtle, lineWidth: KM.Stroke.hairline)
                 )
         )
@@ -475,10 +491,10 @@ private struct VirtualKeyboardOverlayView: View {
     private var inputSourceTile: some View {
         let isChinese = viewModel.isChineseInputMode
         return ZStack {
-            RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+            RoundedRectangle(cornerRadius: KM.Layout.panelInnerRadius, style: .continuous)
                 .fill(isChinese ? KM.Overlay.emphasisFill : KM.Overlay.surfaceWell)
                 .overlay(
-                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                    RoundedRectangle(cornerRadius: KM.Layout.panelInnerRadius, style: .continuous)
                         .strokeBorder(
                             isChinese ? KM.Overlay.emphasisFill : KM.Overlay.lineDefault,
                             lineWidth: KM.Stroke.hairline
@@ -489,22 +505,21 @@ private struct VirtualKeyboardOverlayView: View {
             RC003KeyIcon(key: .menu, size: 9.5)
                 .foregroundStyle(isChinese ? KM.Overlay.emphasisInk.opacity(0.45) : KM.Overlay.inkMuted)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(.top, 2.5)
-                .padding(.leading, 3.5)
+                .padding(KM.Space.xxxs)
 
             Text(viewModel.inputSourceLabel)
                 .font(KM.TypeScale.label(.semibold, mono: !isChinese))
                 .foregroundStyle(isChinese ? KM.Overlay.emphasisInk : KM.Overlay.inkPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.80)
-                .padding(.horizontal, 4)
+                .padding(.horizontal, KM.Space.xxs)
         }
     }
 
     // MARK: - 10-Column Orthographic Key Row
 
     private func keyRowView(snap: VirtualKeyboardSnapshot, row: Int) -> some View {
-        HStack(spacing: Self.gridSpacing) {
+        HStack(spacing: VKMetrics.gridSpacing) {
             ForEach(0..<snap.cols, id: \.self) { col in
                 let idx = row * snap.cols + col
                 if idx < snap.cells.count {
@@ -512,7 +527,7 @@ private struct VirtualKeyboardOverlayView: View {
                     if cell.isEmpty {
                         Color.clear
                             .frame(maxWidth: .infinity)
-                            .frame(height: Self.keyHeight)
+                            .frame(height: VKMetrics.keyHeight)
                     } else {
                         keyTile(
                             cell: cell,
@@ -664,10 +679,10 @@ private struct VirtualKeyboardOverlayView: View {
         }()
 
         return ZStack {
-            RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+            RoundedRectangle(cornerRadius: KM.Layout.panelInnerRadius, style: .continuous)
                 .fill(fillColor)
                 .overlay(
-                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                    RoundedRectangle(cornerRadius: KM.Layout.panelInnerRadius, style: .continuous)
                         .strokeBorder(borderColor, lineWidth: borderWidth)
                 )
 
@@ -676,8 +691,7 @@ private struct VirtualKeyboardOverlayView: View {
                 RC003KeyIcon(key: holdPhysicalKey, size: 9.5)
                     .foregroundStyle(latchState != .off ? KM.Overlay.inkPrimary.opacity(0.75) : mutedInk)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(.top, 2.5)
-                    .padding(.leading, 3.5)
+                    .padding(KM.Space.xxxs)
             }
 
             // Secondary shifted symbol preview in top-right for dual-symbol ANSI keys
@@ -686,8 +700,7 @@ private struct VirtualKeyboardOverlayView: View {
                     .font(KM.TypeScale.micro(.regular, mono: true))
                     .foregroundStyle(secondaryInk)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(.top, 2.5)
-                    .padding(.trailing, 4.5)
+                    .padding(KM.Space.xxs)
             }
 
             // Paired auto-center macro badge ("↔") in top-right corner (monochrome architectural cue)
@@ -696,24 +709,22 @@ private struct VirtualKeyboardOverlayView: View {
                     .font(KM.TypeScale.micro(.semibold))
                     .foregroundStyle(secondaryInk)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(.top, 2.5)
-                    .padding(.trailing, 4)
+                    .padding(KM.Space.xxs)
             }
 
-            // Restrained micro-signal latch badge ("单" / "锁") in top-right corner
+            // Restrained micro-signal latch badge ("单" / "锁") in top-right corner (concentric: 4 + 2 = 6)
             if let badge = latchState.badgeLabel, let signal = latchSignal {
                 Text(badge)
                     .font(KM.TypeScale.micro(.bold))
                     .foregroundStyle(KM.Overlay.emphasisInk)
-                    .padding(.horizontal, 3.5)
-                    .padding(.vertical, 0.5)
+                    .padding(.horizontal, KM.Space.xxs)
+                    .padding(.vertical, 1)
                     .background(
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        RoundedRectangle(cornerRadius: KM.Radius.xs, style: .continuous)
                             .fill(signal)
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(.top, 2.5)
-                    .padding(.trailing, 3)
+                    .padding(KM.Space.xxxs)
             }
 
             Text(label)
@@ -721,10 +732,10 @@ private struct VirtualKeyboardOverlayView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.74)
                 .foregroundStyle(primaryInk)
-                .padding(.horizontal, 2)
+                .padding(.horizontal, KM.Space.xxxs)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 39)
+        .frame(height: VKMetrics.keyHeight)
     }
 
     // MARK: - Top Key Legend / In-Place Transient Hint Slot
@@ -757,6 +768,6 @@ private struct VirtualKeyboardOverlayView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 16)
+        .frame(height: VKMetrics.headerHeight)
     }
 }

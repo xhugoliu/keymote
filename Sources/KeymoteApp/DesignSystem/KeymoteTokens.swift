@@ -3,8 +3,9 @@ import SwiftUI
 /// Unified Keymote visual design tokens inspired by CrAnE / acex:
 /// - **1A Achromatic CrAnE Monochrome**: black / gray / off-white luminance hierarchy and ink↔paper inversion,
 ///   reserving restrained micro-signals solely for modifier latch states (sticky / locked) and permission alerts.
-/// - **2B Gentle macOS Minimalism**: cohesive `4 / 6 / 8 / 10 pt` continuous radii, crisp `0.75–1.5 pt` hairlines,
-///   no nested capsules, no neon glows, and standard sans + monospace typography (zero `.rounded`).
+/// - **2B Gentle macOS Minimalism**: strict 2pt/4pt spacing scale, mathematically concentric continuous radii
+///   (`outer = inner + inset`), crisp `0.75–1.5 pt` hairlines, no nested capsules, no neon glows, and standard
+///   sans + monospace typography (zero `.rounded`).
 /// - **4A Full-Surface Coverage**: unified dark HUD tokens for all 4 overlays + adaptive light/dark paper-and-ink
 ///   palette for the menu bar popover.
 enum KM {
@@ -139,22 +140,74 @@ enum KM {
         }
     }
 
-    // MARK: - Geometry Metrics (4pt Module, 2B Gentle Radii, 3 Stroke Tiers)
+    // MARK: - Geometry Metrics (2pt Micro / 4pt Module, Concentric Continuous Radii, 3 Stroke Tiers)
 
     enum Space {
-        static let xxs: CGFloat = 4
-        static let xs: CGFloat = 6
-        static let sm: CGFloat = 8
-        static let md: CGFloat = 12
-        static let lg: CGFloat = 16
-        static let xl: CGFloat = 24
+        static let xxxs: CGFloat = 2   // Micro gaps: stacked title/subtitle, badge vertical inset, corner cues
+        static let xxs: CGFloat = 4    // Tight inset: segmented control shell, compact control padding, dense gaps
+        static let xs: CGFloat = 6     // Compact gap: keycap grid gap, gesture well gap, chrome bar vertical inset
+        static let sm: CGFloat = 8     // Standard inset: cards, popover rows, dropdown triggers, section headers
+        static let md: CGFloat = 12    // Panel inset: OSK panel padding, popover section gap, chrome bar horizontal
+        static let lg: CGFloat = 16    // Surface inset: popover outer padding, shadow canvas bleed
+        static let xl: CGFloat = 24    // Screen inset: canonical floating overlay margin from display edge
     }
 
     enum Radius {
-        static let xs: CGFloat = 4    // Inline badges, micro tags, segmented inner chips
-        static let sm: CGFloat = 6    // Keycaps, gesture wells, buttons, tab items
-        static let md: CGFloat = 8    // Cards, top/footer bars, layer pill, popover rows
-        static let lg: CGFloat = 10   // Top-level floating panels (OSK, grid center toast)
+        static let xs: CGFloat = 4     // Inline badges, compact buttons, segmented inner chips, latch tags
+        static let sm: CGFloat = 6     // Keycaps, gesture wells, standard buttons, tab chips, vertical page rail
+        static let md: CGFloat = 8     // Segmented shells (4+4), popover rows (4+4), dropdown triggers
+        static let lg: CGFloat = 10    // Overlay tab bar (6+4), bottom chrome bars (4+6)
+        static let xl: CGFloat = 14    // Gesture cards (6+8), floating center toast
+        static let panel: CGFloat = 18 // Top-level floating panels wrapping Radius.sm tiles at Space.md inset (6+12)
+
+        /// Mathematically concentric outer corner radius for a container with uniform `inset` around `inner`-radius children.
+        static func concentric(inner: CGFloat, inset: CGFloat) -> CGFloat {
+            inner + inset
+        }
+    }
+
+    /// Semantic layout & chrome geometry shared across overlays and popover so margins and concentric corners never drift.
+    enum Layout {
+        /// Canonical visual distance between any floating overlay/bar and the display's visible edge.
+        static let screenEdge: CGFloat = Space.xl           // 24 pt
+
+        /// Transparent canvas padding around shadowed `NSPanel` content covering the full 3σ Gaussian tail
+        /// (`ceil((panelRadius * 3 + panelY) / 4) * 4 = 40 pt`) so shadows fade to exact 0% alpha on pure white.
+        static let shadowCanvasPad: CGFloat = ceil((Shadow.panelRadius * 3.0 + Shadow.panelY) / 4.0) * 4.0
+
+        /// Shared floating chrome bar metrics (Layer Pill, Overview Footer, Grid Pointer Legend).
+        static let chromeBarPadX: CGFloat = Space.md        // 12 pt
+        static let chromeBarPadY: CGFloat = Space.xs        // 6 pt
+        static let chromeBarRadius: CGFloat = Radius.concentric(inner: Radius.xs, inset: Space.xs) // 10 pt
+
+        /// Shared popover segmented control metrics (Layer switcher, Voice routing mode).
+        static let segmentedInset: CGFloat = Space.xxs      // 4 pt (equal on all 4 sides)
+        static let segmentedInnerRadius: CGFloat = Radius.xs // 4 pt
+        static let segmentedOuterRadius: CGFloat = Radius.concentric(inner: Radius.xs, inset: Space.xxs) // 8 pt
+
+        /// Shared overlay tab bar metrics (Overview top bar).
+        static let tabBarInset: CGFloat = Space.xxs         // 4 pt (equal on all 4 sides)
+        static let tabBarInnerRadius: CGFloat = Radius.sm   // 6 pt
+        static let tabBarOuterRadius: CGFloat = Radius.concentric(inner: Radius.sm, inset: Space.xxs) // 10 pt
+
+        /// Shared gesture card metrics (Overview 13-key cards).
+        static let cardInset: CGFloat = Space.sm            // 8 pt (equal on all 4 sides)
+        static let cardInnerRadius: CGFloat = Radius.sm     // 6 pt
+        static let cardOuterRadius: CGFloat = Radius.concentric(inner: Radius.sm, inset: Space.sm) // 14 pt
+
+        /// Shared popover bordered action row metrics (permissions / external commands / driver alert).
+        static let actionRowLeadingPad: CGFloat = Space.sm  // 8 pt (text side)
+        static let actionRowControlPad: CGFloat = Space.xxs // 4 pt (top = bottom = trailing around compact button)
+        static let actionRowInnerRadius: CGFloat = Radius.xs // 4 pt (compact button)
+        static let actionRowOuterRadius: CGFloat = Radius.concentric(inner: Radius.xs, inset: Space.xxs) // 8 pt
+
+        /// Shared floating tool panel metrics (Virtual Keyboard).
+        static let panelInset: CGFloat = Space.md           // 12 pt (equal on all 4 sides)
+        static let panelInnerRadius: CGFloat = Radius.sm    // 6 pt (keycaps, page rail, IME tile)
+        static let panelOuterRadius: CGFloat = Radius.concentric(inner: Radius.sm, inset: Space.md) // 18 pt
+
+        /// Compact button / control canonical minimum height (aligns compact buttons with ellipsis menu trigger).
+        static let compactControlHeight: CGFloat = 22
     }
 
     enum Stroke {
