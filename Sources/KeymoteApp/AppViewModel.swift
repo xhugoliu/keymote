@@ -58,7 +58,7 @@ final class AppViewModel: ObservableObject {
     }
 
     func selectLayer(_ layerID: LayerID?) {
-        runtime.selectLockedLayer(layerID)
+        runtime.selectLayer(layerID)
     }
 
     func resetAll() {

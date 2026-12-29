@@ -22,6 +22,7 @@ final class HUDWindowController {
     private let bannerModel = HUDPillBannerModel()
     private var cancellable: AnyCancellable?
     private var lastLayerID: LayerID?
+    private var lastFrontmostBundleID: String?
     private var layerFlashActive: Bool = false
     private var layerFlashWorkItem: DispatchWorkItem?
     private var lastVoiceNoticeSequence: UInt64
@@ -73,18 +74,26 @@ final class HUDWindowController {
         latestSnapshot = snapshot
 
         let currentLayer = snapshot.hud.activeLayerID
+        let frontmostChanged = (snapshot.frontmostBundleID != lastFrontmostBundleID)
+        lastFrontmostBundleID = snapshot.frontmostBundleID
+
         if let prev = lastLayerID, prev != currentLayer {
-            layerFlashWorkItem?.cancel()
-            layerFlashActive = true
-            let item = DispatchWorkItem { [weak self] in
-                guard let self else { return }
-                self.layerFlashActive = false
-                if let latest = self.latestSnapshot {
-                    self.updatePanels(snapshot: latest)
+            // While RC003 is asleep/disconnected, silently follow foreground app switches
+            // so everyday Mac window switching never spams floating HUD pills.
+            let suppressIdleAppFlash = (snapshot.device == nil && frontmostChanged)
+            if !suppressIdleAppFlash {
+                layerFlashWorkItem?.cancel()
+                layerFlashActive = true
+                let item = DispatchWorkItem { [weak self] in
+                    guard let self else { return }
+                    self.layerFlashActive = false
+                    if let latest = self.latestSnapshot {
+                        self.updatePanels(snapshot: latest)
+                    }
                 }
+                layerFlashWorkItem = item
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.9, execute: item)
             }
-            layerFlashWorkItem = item
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9, execute: item)
         }
         lastLayerID = currentLayer
 
@@ -190,7 +199,7 @@ private struct LayerPillRootView: View {
     var body: some View {
         let hud = viewModel.snapshot.hud
         let voice = viewModel.snapshot.voice
-        let showSourceBadge = hud.source.badgeText != hud.activeLayerName
+        let sourceBadge = hud.source.badgeText
         let pillActivity: (text: String, warning: Bool)? = {
             if let elapsed = voice.remoteStreamElapsedSec, voice.isPushToTalkActive {
                 let remaining = max(0, ATVVProtocol.firmwareSessionCapSeconds - elapsed)
@@ -219,8 +228,8 @@ private struct LayerPillRootView: View {
                 .lineLimit(1)
                 .fixedSize()
 
-            if showSourceBadge {
-                Text(hud.source.badgeText)
+            if let sourceBadge {
+                Text(sourceBadge)
                     .font(KM.TypeScale.caption(.medium, mono: true))
                     .foregroundStyle(KM.Overlay.inkSecondary)
                     .lineLimit(1)

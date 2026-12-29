@@ -33,7 +33,7 @@ public enum EngineInput: Equatable, Sendable {
     case deviceDisconnected(atNs: UInt64)
     case reloadKeymap(Keymap, atNs: UInt64)
     case reloadProfile(KeymoteProfile, atNs: UInt64)
-    case selectLockedLayer(LayerID?, atNs: UInt64)
+    case selectLayer(LayerID?, atNs: UInt64)
     case performEngineAction(EngineAction, atNs: UInt64)
     case closeTool(atNs: UInt64)
     case resetAll(atNs: UInt64)
@@ -51,16 +51,13 @@ public enum EngineEffect: Equatable, Sendable {
 }
 
 public enum ActiveLayerSource: Equatable, Sendable {
-    case base
-    case app(bundleID: String)
-    case locked
+    case regular
     case transient(depth: Int)
 
-    public var badgeText: String {
+    /// Only transient prefix layers display a mode badge in the UI.
+    public var badgeText: String? {
         switch self {
-        case .base: return "默认"
-        case .app: return "应用"
-        case .locked: return "手动"
+        case .regular: return nil
         case .transient(let depth): return depth > 1 ? "前缀×\(depth)" : "前缀"
         }
     }

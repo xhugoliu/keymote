@@ -280,10 +280,12 @@ struct ConfigStoreAndReloadTests {
         #expect(router.opened.value == [.virtualKeyboard])
 
         // Write a new config with custom tool params + voice timing + external command
+        // Disable appRules in this fixture so host frontmost window (e.g. a browser) never flakes the test.
         let newJSONC = """
         {
           "schemaVersion": 1,
           "extends": "builtin:default",
+          "appRules": [],
           "layers": {
             "window": {
               "bindings": {
@@ -313,6 +315,10 @@ struct ConfigStoreAndReloadTests {
         #expect(voice.currentSnapshot.config.selectedSource == .remoteMic)
         #expect(voice.currentSnapshot.config.remoteMicGainPercent == 150)
         #expect(voice.currentSnapshot.config.commitGraceMs == 333)
+
+        // Ensure the test targets `window` even if a browser/media app was frontmost at runtime start
+        runtime.selectLayer(.window)
+        runtime.flushEngineQueueForTesting()
 
         // Pressing menu triggers blocked notice while allowExternalCommands == false
         keySource.onKeyEdges?([PhysicalKeyEdge(key: .menu, kind: .down, timestampNs: MonotonicClock.nowNanoseconds())])

@@ -279,7 +279,7 @@ public enum ProfileValidator {
                 let canExit = layerHasAction(layer) { action in
                     switch action {
                     case .engine(.cycleLayer), .engine(.setLayer), .engine(.toggleLayer),
-                         .engine(.clearLockedLayer), .engine(.toggleOverview), .engine(.resetAll):
+                         .engine(.resetLayer), .engine(.toggleOverview), .engine(.resetAll):
                         return true
                     default:
                         return false
@@ -336,7 +336,7 @@ public enum ProfileValidator {
                 if step == 0 {
                     diagnostics.append(.init(severity: .error, path: path, message: "cycleLayer 的 step 不能为 0"))
                 }
-            case .clearLockedLayer, .popTransient, .toggleOverview, .resetAll:
+            case .resetLayer, .popTransient, .toggleOverview, .resetAll:
                 break
             }
 

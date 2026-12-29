@@ -68,7 +68,7 @@ private struct MenuBarPopoverView: View {
     var body: some View {
         let snap = viewModel.snapshot
         let connected = snap.device != nil
-        let showSourceHint = snap.hud.source.badgeText != snap.hud.activeLayerName
+        let sourceBadge = snap.hud.source.badgeText
         let alertMessage = actionableStatusMessage(for: snap)
 
         VStack(alignment: .leading, spacing: KM.Space.md) {
@@ -115,7 +115,7 @@ private struct MenuBarPopoverView: View {
             hairline
 
             // 2. Layer Switcher (single source of truth for current layer)
-            layerSwitcherSection(snap, showSourceHint: showSourceHint)
+            layerSwitcherSection(snap, sourceBadge: sourceBadge)
 
             // 2.5 Voice Microphone Source & Routing
             voiceMicSection(snap)
@@ -203,7 +203,7 @@ private struct MenuBarPopoverView: View {
     }
 
     @ViewBuilder
-    private func layerSwitcherSection(_ snap: RuntimeStateSnapshot, showSourceHint: Bool) -> some View {
+    private func layerSwitcherSection(_ snap: RuntimeStateSnapshot, sourceBadge: String?) -> some View {
         let layers = snap.hud.availableLayers
         let cycleLayers = layers.filter(\.isCycleLayer)
         let onDemandLayers = layers.filter { !$0.isCycleLayer }
@@ -216,8 +216,8 @@ private struct MenuBarPopoverView: View {
                     .tracking(0.6)
                     .foregroundStyle(palette.inkSecondary)
                 Spacer()
-                if showSourceHint {
-                    Text(snap.hud.source.badgeText)
+                if let sourceBadge {
+                    Text(sourceBadge)
                         .font(KM.TypeScale.caption(.regular, mono: true))
                         .foregroundStyle(palette.inkMuted)
                 }
@@ -272,13 +272,6 @@ private struct MenuBarPopoverView: View {
                             } label: {
                                 menuItemLabel("\(layer.name)\(suffix)", selected: snap.hud.activeLayerID == layer.id)
                             }
-                        }
-                    }
-
-                    if snap.hud.source == .locked {
-                        Divider()
-                        Button("恢复自动匹配") {
-                            viewModel.selectLayer(nil)
                         }
                     }
                 } label: {

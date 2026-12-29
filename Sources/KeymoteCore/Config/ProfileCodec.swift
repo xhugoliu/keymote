@@ -40,10 +40,12 @@ public enum ProfileCodec {
       //   "media": { "useTemplates": ["myVoice"] }
       // },
 
-      // 示例 3：前台切到主流浏览器时自动切入内置标签层
+      // 示例 3：内置已默认在主流浏览器切入 tab 层、主流影音应用切入 media 层；
+      // 可用 "appRulesMode": "prepend" 追加个人应用规则（或设 "appRules": [] 关闭默认自动切层）
+      // "appRulesMode": "prepend",
       // "appRules": [
       //   {
-      //     "bundleIDs": ["com.apple.Safari", "com.google.Chrome", "company.thebrowser.Browser"],
+      //     "bundleIDs": ["com.mitchellh.ghostty", "com.microsoft.VSCode"],
       //     "layer": "tab"
       //   }
       // ]
@@ -327,13 +329,6 @@ public enum ProfileCodec {
                         continue
                     }
 
-                    if extendsBuiltin && layerID == .base && profile.keymap.baseLayerID == .window {
-                        ctx.warning(
-                            layerPath,
-                            "内置默认预设的底座层已从 \"base\" 更名为 \"window\"（当前 \"base\" 仅作为独立按需层存在；若需覆盖默认窗口层请改写 layers.window）"
-                        )
-                    }
-
                     guard let layerObj = rawVal as? [String: Any] else {
                         ctx.error(layerPath, "层定义必须是对象或 null")
                         continue
@@ -444,6 +439,11 @@ public enum ProfileCodec {
         }
 
         // 9. appRulesMode & appRules
+        // Prune inherited built-in rules pointing to layers the user explicitly deleted (`"media": null`),
+        // while keeping validation strict if the user's own `appRules` reference a deleted/missing layer.
+        if !deletedLayers.isEmpty {
+            profile.keymap.appRules.removeAll { deletedLayers.contains($0.layerID) }
+        }
         var appRulesMode = "replace"
         if let rawMode = root["appRulesMode"] {
             if let str = rawMode as? String, ["replace", "prepend", "append"].contains(str) {
@@ -473,8 +473,7 @@ public enum ProfileCodec {
                             ctx.error("\(rPath).bundleIDs[\(bIdx)]", "必须是非空字符串")
                         }
                     }
-                    let rawLayer = obj["layer"] ?? obj["layerID"]
-                    guard let layerStr = rawLayer as? String, !layerStr.isEmpty else {
+                    guard let layerStr = obj["layer"] as? String, !layerStr.isEmpty else {
                         ctx.error("\(rPath).layer", "必须是非空层 ID 字符串")
                         continue
                     }
@@ -1353,8 +1352,8 @@ public enum ProfileCodec {
             let step = asInt(obj["step"]) ?? 1
             return .engine(.cycleLayer(step: step))
 
-        case "clearLockedLayer", "clearLayer":
-            return .engine(.clearLockedLayer)
+        case "resetLayer":
+            return .engine(.resetLayer)
 
         case "pushTransient":
             guard let layer = obj["layer"] as? String, !layer.isEmpty else {
@@ -1435,7 +1434,7 @@ public enum ProfileCodec {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         switch trimmed {
         case "overview", "toggleOverview": return .engine(.toggleOverview)
-        case "clearLayer", "clearLockedLayer": return .engine(.clearLockedLayer)
+        case "resetLayer": return .engine(.resetLayer)
         case "popTransient": return .engine(.popTransient)
         case "resetAll": return .engine(.resetAll)
         default: break
@@ -1684,7 +1683,7 @@ public enum ProfileCodec {
                 if step == 1 { return "cycleLayer:next" }
                 if step == -1 { return "cycleLayer:prev" }
                 return ["type": "cycleLayer", "step": step]
-            case .clearLockedLayer: return "clearLayer"
+            case .resetLayer: return "resetLayer"
             case .pushTransient(let id, let timeoutMs):
                 if let timeoutMs {
                     return ["type": "pushTransient", "layer": id.rawValue, "timeoutMs": timeoutMs]

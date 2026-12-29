@@ -1,6 +1,7 @@
 # Keymote v1 架构与数据结构规范
 
-> 状态：**活跃设计基线（2026-12-29 同步）**，作为 Keymote 模块边界、数据模型、工具解耦及多端演进约束的设计规范；语音麦克风源与 BLE ATVV 管线详见 [voice-mic-spec.md](voice-mic-spec.md)，外部声明式 JSONC 配置与热重载详见 [config-spec.md](config-spec.md)。  
+> 状态：**活跃设计基线（2026-12-29 同步，`v0.8.0`）**，作为 Keymote 模块边界、数据模型、工具解耦及多端演进约束的设计规范；语音麦克风源与 BLE ATVV 管线详见 [voice-mic-spec.md](voice-mic-spec.md)，外部声明式 JSONC 配置与热重载详见 [config-spec.md](config-spec.md)。  
+> **1.0.0 前快速迭代策略**：当前处于 `0.x.y` 快速演进期，**允许对内部 API、引擎语义及外部配置 DSL 做破坏性变更，不保留历史配置兼容或过渡别名**，优先保持设计简洁纯粹。  
 > 硬件真值边界遵循 [hardware-dossier.md](hardware-dossier.md) 与 [2026-12-21-hid-matrix-report.md](experiments/2026-12-21-hid-matrix-report.md)（严格 `1KRO`、`VID=0x2717 / PID=0x32B8`、`hidutil` 屏蔽与退出恢复、`AB5E0001` ATVV 16 kHz ADPCM HTT-only）。
 
 ---
@@ -12,7 +13,7 @@
 | `KeymoteCore` | 仅 `Foundation`（**禁止 `AppKit`/`IOKit`/`CoreGraphics`**） | 纯值类型配置模型（`Codable & Sendable`，`KeyID`/`LayerID`/`ToolID` 支持 `CodingKeyRepresentable`）、顶层 `KeymoteProfile` 与外部配置子系统（`JSONCPreprocessor` / `KeyChordDSL` / `ProfileCodec` / `ProfileValidator` / `ProfileJSONSchema`）、RC003 原始报文解析与边沿差分、ATVV v1.0 协议编解码与 IMA-ADPCM 纯解码器、语音麦源与路由策略模型、虚拟时钟驱动的纯状态机 `KeymoteEngine`、内置网格指针引擎 `GridPointerEngine`、内置正交虚拟键盘引擎 `VirtualKeyboardEngine`、内置原生 `⌘Tab` 交互应用切换引擎 `AppSwitcherEngine`、内置默认预设 `DefaultKeymap` |
 | `KeymoteMac` | `KeymoteCore` + `IOKit` + `CoreGraphics` + `AppKit` + `Carbon` + `CoreAudio` + `AVFoundation` + `CoreBluetooth` + `CryptoKit` | 权限检查（输入监控/辅助功能/蓝牙）、`NativeKeyShield`（`hidutil`）、`RC003HIDSource`（`device+manager` 双路回调去重）、前台应用监听（过滤自身菜单栏激活）、`ConfigStore` + `ConfigFileWatcher`（父目录原子保存监听/去抖/SHA256 去重/Last-Known-Good 回滚/Schema 同步）、`CGEvent` 键鼠与 `⌘Tab` 交互会话合成、120 Hz 平滑指针与带 `CGScrollPhase` 的平滑滚轮驱动、`NSWorkspace` LaunchServices 原生调用、Carbon 输入法状态读取与切换 `InputSourceManager`、`AudioInputDeviceManager`、`RC003BLEAudioSource`、`VirtualMicOutput`、`VoiceSessionCoordinator`（静动分离时序热更新）、`ActionExecutor`（外部命令安全门控 + 非阻塞并发子进程 + 独立串行 `macroQueue`）、`ToolRouter` 协议、运行时总控 `KeymoteRuntime` |
 | `KeymoteApp` | `KeymoteCore` + `KeymoteMac` + `SwiftUI` + `AppKit` | 菜单栏控制中心（连接/电量/权限/当前层及 3+ 层按需下拉切换/语音麦源与路由模式/外部配置状态、报错、外部命令授权开关与一键复制前台 App ID/复位/退出自动恢复屏蔽与输入源）、底部轻角标（切层/切麦源/配置重载、报错与拦截提示/遥控器麦状态与 60s 提示）+ Clickey 风格全屏 **总览 (`OverviewOverlayView`，主循环层｜按需层｜工具三段分组)**、多工具热配置路由 `ToolCoordinator`、内置全屏网格指针工具 `GridPointerController`、内置无焦点悬浮虚拟键盘 `VirtualKeyboardController`、内置原生 `⌘Tab` 交互应用切换工具 `AppSwitcherController` |
-| `KeymoteCoreTests` / `KeymoteMacTests` | `KeymoteCore` + `KeymoteMac` + `Testing`（Swift Testing） | 73 项确定性单测（12 个 Suite：Core 57 项 + Mac 16 项）：虚拟时钟状态机（含 3 层循环与 `appRules` 下显式锁定底座层）、统一 `Action` 四分类与总览全量接管、30 秒统一超时自动退出、网格指针 `3+2+1` 6 级裁剪与平滑滑行、虚拟键盘 5 页 10×5 正交布局与通用 `Action`/专有控制解耦、原生 `⌘Tab` 交互应用切换状态机与防卡 `⌘` 安全取消、外部声明式 JSONC 预处理/扁平 DSL 编解码（含 `voiceToggle:*2`、虚拟键盘 `pages`/`pageOrder` 与网格指针 `levels`）/预设模板合并/深校验与 `base` 更名提示/Schema 导出/父目录热重载与命令安全门控、ATVV 16 kHz / IMA-ADPCM 解码与电量解析、多麦源会话级切换/HTT/60s 守护、`NativeKeyShield` 断连自愈、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
+| `KeymoteCoreTests` / `KeymoteMacTests` | `KeymoteCore` + `KeymoteMac` + `Testing`（Swift Testing） | 76 项确定性单测（12 个 Suite：Core 59 项 + Mac 17 项）：虚拟时钟状态机（含 3 层循环、无手动/自动模式心智负担的一次性应用进入自动切层与内置浏览器/影音默认 `appRules`）、统一 `Action` 四分类与总览全量接管、30 秒统一超时自动退出、网格指针 `3+2+1` 6 级裁剪与平滑滑行、虚拟键盘 5 页 10×5 正交布局与通用 `Action`/专有控制解耦、原生 `⌘Tab` 交互应用切换状态机与防卡 `⌘` 安全取消、外部声明式 JSONC 预处理/扁平 DSL 编解码（含 `voiceToggle:*2`、删内置层自动裁剪继承 `appRules`、`appRulesMode` 叠加、虚拟键盘 `pages`/`pageOrder` 与网格指针 `levels`）/预设模板合并/深校验/Schema 导出/父目录热重载与命令安全门控、ATVV 16 kHz / IMA-ADPCM 解码与电量解析、多麦源会话级切换/HTT/60s 守护、`NativeKeyShield` 断连自愈、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
 
 ```mermaid
 flowchart LR
@@ -29,10 +30,11 @@ FrontmostAppMonitor"]
     Parser["RC003ReportParser
 HIDEdgeTracker"]
     Engine["KeymoteEngine 状态机
-6 级路由 · 按需消歧 · 30s 超时"]
+4 级路由 · 一次性应用切层 · 按需消歧 · 30s 超时"]
     ToolCore["内置工具引擎
 GridPointerEngine (6 级四叉树)
-VirtualKeyboardEngine (5 页 10×5)"]
+VirtualKeyboardEngine (5 页 10×5)
+AppSwitcherEngine (原生 ⌘Tab)"]
     Parser --> Engine
   end
 
@@ -144,11 +146,9 @@ flowchart TD
 电源长按全量接管 · 浏览/切层/启工具"]
   T2 -- "未打开" --> T3["3. 临时前缀层栈 Transient (&osl / Leader)
 犹豫弹提示 · 触发或超时自动清栈"]
-  T3 -- "空栈" --> T4["4. 手动层 Locked (角标: 手动)
-高于应用自动层 · 切窗口不打断"]
-  T4 -- "未锁定" --> T5["5. 应用自动层 App-Aware (角标: 应用)
-按前台窗口自动匹配独立层"]
-  T5 -- "未命中" --> T6["6. 默认底座层 Base (角标: 默认)"]
+  T3 -- "空栈" --> T4["4. 当前选中层 (Current Layer)
+初始为底座层窗口；电源/总览/菜单栏可随时切层
+切入命中 appRules 的应用触发一次切层；未命中维持原选中层"]
 
   Guard["统一安全闭环
 30s overlayIdle 自动收起 (按键续期 · 语音按住顺延)
@@ -157,12 +157,13 @@ flowchart TD
   T2 -.-> Guard
 ```
 
-1. **工具 (`Tool`)**（网格指针、虚拟键盘等；开启时全量接管原始按键边沿事件）
+1. **工具 (`Tool`)**（网格指针、虚拟键盘、应用切换等；开启时全量接管原始按键边沿事件）
 2. **总览 (`Overview`)**（长按电源主动开启时全量接管 13 键，供浏览并切入各层与工具）
-3. **临时前缀层栈 (`Transient`)**（统一 `&osl` 一次性层与 Leader 多步命令树；犹豫超过 `prefixHintDelayMs` 自动弹出非接管前缀提示，触发叶子动作或按未绑定键/超时后自动清栈）
-4. **手动层 (`Locked Layer`，角标显示 `手动`)**（`&to` / `&tog` 或在总览按 `OK` 手动切入，优先级高于应用自动层，不被切换窗口打断；当前台命中 `appRules` 时，手动切到底座层亦显式锁定不弹回，切回自动匹配层时自动释放锁定）
-5. **应用自动层 (`App-Aware`，角标显示 `应用`)**（根据前台应用 `bundleID` 自动匹配）
-6. **底座层 (`Base`，角标显示 `默认`)**
+3. **临时前缀层栈 (`Transient`，角标显示 `前缀`)**（统一 `&osl` 一次性层与 Leader 多步命令树；犹豫超过 `prefixHintDelayMs` 自动弹出非接管前缀提示，触发叶子动作或按未绑定键/超时后自动清栈）
+4. **单一当前选中层 (`Current Layer`，初始为 `Base` 底座层)**：彻底取消“手动锁定 / 自动”双模式心智负担：
+   - 随时可通过 `Power` / 总览 / 菜单栏切换至任意层；
+   - **应用进入一次性自动切层 (`App-Aware`)**：切换至命中 `appRules` 的前台应用时自动切换一次目标层，下次再次进入该应用重新触发；切入未命中任何规则的应用时**维持原选中层不变**（遥控器未连接时静默跟层不弹 HUD 胶囊打扰）；
+   - 启动、复位（`resetAll`）或 `resetLayer` 时回到 `Base` 底座层（`窗口`）。
 
 ---
 
@@ -186,6 +187,7 @@ flowchart TD
   - **电源 (`Power`)**：单击松手即顺向切换下一层（无双击等待窗口，实现 0ms 松手切层）/ 长按（≥ 260ms）`Action.toggleOverview` 打开全屏 **总览 (`Overview`)**（工具内按电源自动退出工具并切层或直达对应工具总览页签）
   - **语音 (`Voice`)**：短按触发 **双击 `fn`**（`voiceToggle(fn, tapCount: 2)`，匹配 macOS 原生听写与微信输入法/主流语音工具免提开关，避开单按 `fn` 弹表情/切语言冲突，200ms 双击消歧窗）/ 双击循环切换麦源（`cycleVoiceMicSource`）/ 长按 **按住 `fn`**（`voicePushToTalk(fn)`，匹配微信输入法/Wispr Flow/Typeless 等默认按住说话，0 额外延迟）；工具内使用语音不退出当前工具
   - **OK 长按 / TV 单击**：全层一致进入 **网格指针** 与 **虚拟键盘**，避免切层后工具入口漂移；`Menu` 按层专精（`窗口` 层切应用、`标签` 层刷新/新建标签/地址栏、`影音` 层全局后台媒体控制）
+  - **内置一次性应用自动切层（`DefaultKeymap.defaultAppRules`）**：切入主流浏览器（Safari / Chrome / Arc / Dia / Edge / Firefox / Brave / Vivaldi / Opera / Orion / Zen / Comet）自动切入 `标签` 层；切入主流影音应用（Apple Music / Apple TV / Podcasts / QuickTime Player / Spotify / IINA / VLC / Infuse / mpv / 网易云音乐 / QQ 音乐 / 哔哩哔哩）自动切入 `影音` 层；切入未命中规则的应用时**维持原选中层**。同应用内可随时按 `Power` 自由切层，下次切走再进入该应用会重新触发（可在个人配置用 `appRulesMode: "prepend"` 增量追加，或 `"appRules": []` 关闭）。
 
 ### 5.1 `窗口` 层（`.window`：底座层 · 通用桌面光标与原生窗口/空间调度）
 
@@ -259,13 +261,13 @@ flowchart TD
 
 ## 8. 构建、签名与安装
 
-- **持久化签名与安装**：运行 `./scripts/setup-codesign.sh` 生成本机 10 年期自签证书 `Keymote Local Dev`，随后用 `./scripts/build-app.sh --install --launch` 自动跑 73 项单测、release 编译、固定 Designated Requirement 签名并覆盖安装到 `/Applications/Keymote.app`，跨版本重编不掉 TCC 权限；可选执行 `./scripts/install-mic-driver.sh` 安装 MIT 虚拟麦驱动 `KeymoteMic.driver`。
+- **持久化签名与安装**：运行 `./scripts/setup-codesign.sh` 生成本机 10 年期自签证书 `Keymote Local Dev`，随后用 `./scripts/build-app.sh --install --launch` 自动跑 76 项单测、release 编译、固定 Designated Requirement 签名并覆盖安装到 `/Applications/Keymote.app`，跨版本重编不掉 TCC 权限；可选执行 `./scripts/install-mic-driver.sh` 安装 MIT 虚拟麦驱动 `KeymoteMic.driver`。
 
 ---
 
 ## 9. 长期演进边界：外部用户配置与多端（macOS / Windows / Linux）预留
 
-> **阶段纪律**：当前仍处于 macOS 单端快迭代阶段，**不提前为了跨端重写引擎或过早堆叠配置 GUI**；外部 JSONC 配置体系已落地，跨端抽象继续守住 `KeymoteCore` 零平台依赖与 `Action` 分类清晰即可。
+> **阶段纪律**：当前仍处于 `0.x.y`（1.0.0 前）macOS 单端快速迭代阶段，**允许破坏性变更、不背负历史配置兼容包袱**，也不提前为了跨端重写引擎或过早堆叠配置 GUI；外部 JSONC 配置体系已落地，跨端抽象继续守住 `KeymoteCore` 零平台依赖与 `Action` 分类清晰即可。
 
 ### 9.1 外部声明式用户配置（Phase 2 已落地，详见 [config-spec.md](config-spec.md)）
 
@@ -276,9 +278,9 @@ flowchart TD
 
 ### 9.2 多端（macOS / Windows / Linux）演进预留（Phase 3+ 目标）
 
-| 维度 | 当前 v0.7 (macOS) | 跨端抽象演进方向 |
+| 维度 | 当前 v0.8 (macOS) | 跨端抽象演进方向 |
 | --- | --- | --- |
-| **核心引擎与协议** | `KeymoteCore`（纯 Swift `Foundation`，57 项核心单测） | 死守零平台依赖与单向 `Input → (Effects, Snapshot)` 协议；未来既可「共享配置协议 + 各端原生薄宿主」，也可将纯逻辑内核按单测一比一迁至 Rust |
+| **核心引擎与协议** | `KeymoteCore`（纯 Swift `Foundation`，59 项核心单测） | 死守零平台依赖与单向 `Input → (Effects, Snapshot)` 协议；未来既可「共享配置协议 + 各端原生薄宿主」，也可将纯逻辑内核按单测一比一迁至 Rust |
 | **修饰键语义** | 底层显式区分左右 `leftCommand / leftOption / ...`；`KeyChordDSL` 已支持逻辑主修饰键 **`primary`**（macOS → `⌘`）与 `super/meta/alt` 别名 | Win/Linux 宿主直接将配置中的 `primary` 映射至 `leftControl`，实现同一份快捷键配置跨系统复用 |
 | **前台应用匹配** | `AppLayerRule.bundleIDs`（macOS 专属） | 抽象为跨端 `AppMatcher`（支持 `bundleID` / 进程名 `exe` / Linux `wmClass` / 窗口标题正则） |
 | **原生系统动作** | `OSAction`（macOS 经 `NSWorkspace` LaunchServices + Carbon TIS 调用，满足 macOS 27 AMFI Launch Constraints） | 维持与快捷键解耦的语义化 `OSAction`（桌面/窗口总览/应用启动/截屏/输入法切换），由各端驱动映射到系统原生能力（Win `Win+Tab`/TSF，Linux Wayland·X11 IPC/Fcitx5·IBus） |

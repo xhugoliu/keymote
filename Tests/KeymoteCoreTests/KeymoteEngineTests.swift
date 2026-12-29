@@ -57,7 +57,7 @@ struct KeymoteEngineTests {
     @Test("影音层 菜单键 单击下一首、双击上一首、长按播放/暂停")
     func mediaLayerMenuPlaybackControls() {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
-        _ = engine.handle(.selectLockedLayer(.media, atNs: ms(10)))
+        _ = engine.handle(.selectLayer(.media, atNs: ms(10)))
 
         // Single tap -> nextTrack after doubleTap window
         _ = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(100))))
@@ -162,7 +162,7 @@ struct KeymoteEngineTests {
     @Test("标签层（.tab）：切标签/关页、后退/前进/新建标签宏、刷新/恢复/地址栏与翻页/顶底/平滑滚屏")
     func defaultTabLayerBindings() {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
-        _ = engine.handle(.selectLockedLayer(.tab, atNs: ms(10)))
+        _ = engine.handle(.selectLayer(.tab, atNs: ms(10)))
         #expect(engine.hudSnapshot.activeLayerID == .tab)
 
         // Back: tap -> Cmd+Shift+[, doubleTap -> Cmd+Shift+], hold -> Cmd+W
@@ -413,8 +413,8 @@ struct KeymoteEngineTests {
         #expect(upOut.hud.activeContinuousLabel == nil)
     }
 
-    @Test("各层完全独立（不向下穿透）且严格遵守 锁定层 > App 层 > 默认层")
-    func independentLayersNoFallthroughAndPriority() {
+    @Test("各层完全独立（不向下穿透），且进入应用为一次性自动切层：命中切换、未命中维持原层、再进重新触发")
+    func independentLayersNoFallthroughAndOneShotAppSwitching() {
         let browserLayer = LayerID("browser")
         let windowLayer = LayerID("window")
 
@@ -456,25 +456,77 @@ struct KeymoteEngineTests {
         // Switch to Safari -> Browser layer activates; `.ok` is NOT bound in Browser -> does nothing
         let safari = engine.handle(.frontmostAppChanged(bundleID: "com.apple.Safari", atNs: ms(10)))
         #expect(safari.hud.activeLayerID == browserLayer)
-        #expect(safari.hud.source == .app(bundleID: "com.apple.Safari"))
+        #expect(safari.hud.source == .regular)
+        #expect(safari.hud.source.badgeText == nil)
 
         let okInBrowser = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(20))))
         #expect(okInBrowser.effects.isEmpty)
 
-        // Lock Window layer -> overrides Browser; switching frontmost app does NOT drop Window lock
-        let lockOut = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(30))))
-        #expect(lockOut.hud.activeLayerID == windowLayer)
-        #expect(lockOut.hud.source == .locked)
+        // Manually switch to Window layer while staying in Safari -> stays on Window layer
+        let manualOut = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(30))))
+        #expect(manualOut.hud.activeLayerID == windowLayer)
+        #expect(manualOut.hud.source == .regular)
+        #expect(manualOut.hud.source.badgeText == nil)
 
+        // Redundant activation of the SAME app (e.g., dismissing Keymote menu bar) preserves temporary switch
+        let sameApp = engine.handle(.frontmostAppChanged(bundleID: "com.apple.Safari", atNs: ms(35)))
+        #expect(sameApp.hud.activeLayerID == windowLayer)
+        #expect(sameApp.hud.source == .regular)
+
+        // Switching to a different unmatched app (Ghostty) keeps the currently selected layer (Window)
         let switchApp = engine.handle(.frontmostAppChanged(bundleID: "com.mitchellh.ghostty", atNs: ms(40)))
         #expect(switchApp.hud.activeLayerID == windowLayer)
-        #expect(switchApp.hud.source == .locked)
 
-        // Toggle Window layer off -> falls back to current frontmost app (Ghostty -> Base)
-        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(50))))
-        let unlockOut = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(60))))
-        #expect(unlockOut.hud.activeLayerID == .base)
-        #expect(unlockOut.hud.source == .base)
+        // Re-entering Safari triggers Browser layer again (one-shot per app entry)
+        let backToSafari = engine.handle(.frontmostAppChanged(bundleID: "com.apple.Safari", atNs: ms(50)))
+        #expect(backToSafari.hud.activeLayerID == browserLayer)
+        #expect(backToSafari.hud.source == .regular)
+    }
+
+    @Test("默认预设内置主流浏览器（标签层）与主流影音应用（含 Apple Music，影音层）一次性自动切层，未命中维持原选中层")
+    func defaultPresetOneShotAppRulesForBrowsersAndMedia() {
+        var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+        #expect(engine.hudSnapshot.activeLayerID == .window)
+
+        // 1. Entering Chrome automatically enters Tab layer
+        let inChrome = engine.handle(.frontmostAppChanged(bundleID: "com.google.Chrome", atNs: ms(10)))
+        #expect(inChrome.hud.activeLayerID == .tab)
+        #expect(inChrome.hud.source == .regular)
+
+        // 2. Inside Chrome, user taps Power -> switches to Media (e.g. watching web video) and stays there
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(20))))
+        let chromeToMedia = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(60))))
+        #expect(chromeToMedia.hud.activeLayerID == .media)
+        #expect(chromeToMedia.hud.source == .regular)
+
+        // Re-activating Chrome itself does not clobber the user's selected layer
+        let stillChrome = engine.handle(.frontmostAppChanged(bundleID: "com.google.Chrome", atNs: ms(80)))
+        #expect(stillChrome.hud.activeLayerID == .media)
+
+        // 3. Switching to Finder (unmatched) preserves the currently selected layer (Media)
+        let inFinderAfterMedia = engine.handle(.frontmostAppChanged(bundleID: "com.apple.finder", atNs: ms(90)))
+        #expect(inFinderAfterMedia.hud.activeLayerID == .media)
+
+        // 4. Re-entering Chrome re-triggers Tab layer automatically
+        let backToChrome = engine.handle(.frontmostAppChanged(bundleID: "com.google.Chrome", atNs: ms(100)))
+        #expect(backToChrome.hud.activeLayerID == .tab)
+
+        // 5. Switching to Apple Music enters Media layer via built-in media rule
+        let inMusic = engine.handle(.frontmostAppChanged(bundleID: "com.apple.Music", atNs: ms(120)))
+        #expect(inMusic.hud.activeLayerID == .media)
+
+        // 6. Inside Apple Music, user taps Power -> switches to Window layer
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(140))))
+        let musicToWindow = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(180))))
+        #expect(musicToWindow.hud.activeLayerID == .window)
+
+        // 7. Switching to Finder (unmatched) preserves Window layer
+        let inFinder = engine.handle(.frontmostAppChanged(bundleID: "com.apple.finder", atNs: ms(250)))
+        #expect(inFinder.hud.activeLayerID == .window)
+
+        // 8. Re-entering Apple Music re-triggers Media layer automatically
+        let backToMusic = engine.handle(.frontmostAppChanged(bundleID: "com.apple.Music", atNs: ms(300)))
+        #expect(backToMusic.hud.activeLayerID == .media)
     }
 
     @Test("临时层栈（&osl / Leader）延迟弹出前缀提示且按未绑定键自动取消")
@@ -519,6 +571,7 @@ struct KeymoteEngineTests {
         let push2 = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(320))))
         #expect(push2.hud.activeLayerID == l2)
         #expect(push2.hud.source == .transient(depth: 2))
+        #expect(push2.hud.source.badgeText == "前缀×2")
         #expect(push2.hud.showOverview)
 
         _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(340))))
@@ -598,8 +651,8 @@ struct KeymoteEngineTests {
         #expect(disc.hud.activeToolID == nil)
     }
 
-    @Test("电源键在默认 3 层（窗口→标签→影音）下松手即切零双击延迟，支持 appRules 下锁定底座层及逆向循环")
-    func powerTapCyclesDefaultThreeLayersImmediatelyAndLocksBaseOverAppRule() {
+    @Test("电源键在默认 3 层（窗口→标签→影音）下松手即切零双击延迟，支持 appRules 下停留同应用切到底座层及逆向循环")
+    func powerTapCyclesDefaultThreeLayersImmediatelyAndOverridesWithinApp() {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
         #expect(engine.hudSnapshot.activeLayerID == .window)
         #expect(engine.hudSnapshot.availableLayers.map(\.id) == [.window, .tab, .media])
@@ -611,45 +664,43 @@ struct KeymoteEngineTests {
         #expect(toTab.effects == [.cancelTimer(.hold)])
         #expect(toTab.hud.activeLayerID == .tab)
         #expect(toTab.hud.activeLayerName == "标签")
-        #expect(toTab.hud.source == .locked)
+        #expect(toTab.hud.source == .regular)
 
         _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(220))))
         let toMedia = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(260))))
         #expect(toMedia.hud.activeLayerID == .media)
         #expect(toMedia.hud.activeLayerName == "影音")
-        #expect(toMedia.hud.source == .locked)
+        #expect(toMedia.hud.source == .regular)
 
-        // Single tap on Media wraps straight back to Window (baseLayer) and clears manual lock
+        // Single tap on Media wraps straight back to Window (baseLayer)
         _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(320))))
         let backToWindow = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(360))))
         #expect(backToWindow.effects == [.cancelTimer(.hold)])
         #expect(backToWindow.hud.activeLayerID == .window)
-        #expect(backToWindow.hud.source == .base)
+        #expect(backToWindow.hud.source == .regular)
 
-        // 2. With appRule (Safari -> tab), cycling from Safari MUST reach Window (locked) without snapping back
-        var appAwareKeymap = DefaultKeymap.make()
-        appAwareKeymap.appRules = [AppLayerRule(bundleIDs: ["com.apple.Safari"], layerID: .tab)]
-        var appEngine = KeymoteEngine(keymap: appAwareKeymap)
+        // 2. With built-in Safari -> tab rule, cycling inside Safari reaches Media and Window without snapping back
+        var appEngine = KeymoteEngine(keymap: DefaultKeymap.make())
 
         let inSafari = appEngine.handle(.frontmostAppChanged(bundleID: "com.apple.Safari", atNs: ms(10)))
         #expect(inSafari.hud.activeLayerID == .tab)
-        #expect(inSafari.hud.source == .app(bundleID: "com.apple.Safari"))
+        #expect(inSafari.hud.source == .regular)
 
         _ = appEngine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(50))))
         let safariToMedia = appEngine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(90))))
         #expect(safariToMedia.hud.activeLayerID == .media)
-        #expect(safariToMedia.hud.source == .locked)
+        #expect(safariToMedia.hud.source == .regular)
 
         _ = appEngine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(150))))
         let safariToWindow = appEngine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(190))))
         #expect(safariToWindow.hud.activeLayerID == .window)
-        #expect(safariToWindow.hud.source == .locked)
+        #expect(safariToWindow.hud.source == .regular)
 
-        // Cycling onto the app's auto-matched layer (.tab) cleanly releases the manual lock back to `.app`
+        // Cycling back onto Tab completes the 3-layer cycle
         _ = appEngine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(250))))
-        let safariBackAuto = appEngine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(290))))
-        #expect(safariBackAuto.hud.activeLayerID == .tab)
-        #expect(safariBackAuto.hud.source == .app(bundleID: "com.apple.Safari"))
+        let safariBackTab = appEngine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(290))))
+        #expect(safariBackTab.hud.activeLayerID == .tab)
+        #expect(safariBackTab.hud.source == .regular)
 
         // 3. Custom 3-layer config still supports both forward (+1) and reverse (-1) cycleLayer
         let l2 = LayerID("custom2")
@@ -690,7 +741,7 @@ struct KeymoteEngineTests {
     @Test("影音层（.media）：0ms 系统音量与快退快进连发、播停/全屏/退全屏、静音/字幕与平滑滚屏")
     func mediaLayerBindingsAndZeroLagRepeat() {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
-        _ = engine.handle(.selectLockedLayer(.media, atNs: ms(10)))
+        _ = engine.handle(.selectLayer(.media, atNs: ms(10)))
         #expect(engine.hudSnapshot.activeLayerID == .media)
 
         // Vol+ / Vol- fire system volume at 0ms on keyDown and repeat on hold
@@ -892,8 +943,8 @@ struct KeymoteEngineTests {
         #expect(confirmLayer.effects == [.cancelTimer(.overlayIdle)])
         #expect(!confirmLayer.hud.showOverview)
         #expect(confirmLayer.hud.activeLayerID == .media)
-        #expect(confirmLayer.hud.source == .locked)
-        #expect(confirmLayer.hud.source.badgeText == "手动")
+        #expect(confirmLayer.hud.source == .regular)
+        #expect(confirmLayer.hud.source.badgeText == nil)
         let okLayerUp = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(1960))))
         #expect(okLayerUp.effects.isEmpty)
 
@@ -919,7 +970,7 @@ struct KeymoteEngineTests {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
 
         // 1. Media layer carries Voice tap, doubleTap & PTT hold identically to Base
-        _ = engine.handle(.selectLockedLayer(.media, atNs: ms(10)))
+        _ = engine.handle(.selectLayer(.media, atNs: ms(10)))
         _ = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(50))))
         let mediaVoiceUp = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(120))))
         #expect(mediaVoiceUp.effects == [
@@ -938,7 +989,7 @@ struct KeymoteEngineTests {
         #expect(mediaVoiceRel.effects == [.endContinuous(.voicePushToTalk(DefaultKeymap.defaultVoicePushToTalkChord))])
 
         // 2. Inside Virtual Keyboard: Voice tap & doubleTap mic-switch work WITHOUT closing the tool
-        _ = engine.handle(.selectLockedLayer(.window, atNs: ms(900)))
+        _ = engine.handle(.selectLayer(.window, atNs: ms(900)))
         _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(950))))
         _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(990))))
         #expect(engine.activeToolID == .virtualKeyboard)
@@ -1071,9 +1122,13 @@ struct KeymoteEngineTests {
         #expect(macroOut.effects == [.performAction(.macro(pairMacro))])
         _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(70))))
 
-        // EngineAction dispatched back from a tool switches layer seamlessly
+        // EngineAction dispatched back from a tool switches layer seamlessly, and resetLayer returns to base
         let switched = engine.handle(.performEngineAction(.setLayer(.media), atNs: ms(100)))
         #expect(switched.hud.activeLayerID == .media)
-        #expect(switched.hud.source == .locked)
+        #expect(switched.hud.source == .regular)
+
+        let reset = engine.handle(.performEngineAction(.resetLayer, atNs: ms(120)))
+        #expect(reset.hud.activeLayerID == .base)
+        #expect(reset.hud.source == .regular)
     }
 }

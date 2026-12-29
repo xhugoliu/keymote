@@ -4,7 +4,8 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
 
 ## Current Phase (Gate)
 - **Hardware recon complete**: `Tools/HIDProbe` has validated the physical `RC003` unit on macOS 27.
-- **Current stage**: **Phase 1–2 (`v0.7.0`)**: Core 1KRO engine with out-of-the-box 3-layer default preset (`窗口 / 标签 / 影音`), Grid Pointer, Virtual Keyboard (dynamic grid sizing), interactive native `⌘Tab` App Switcher (`ToolID.appSwitcher`), Voice Microphone Source & BLE ATVV (`Drivers/KeymoteMic`), and **100%-Complete External Declarative JSONC Config + Directory-Level Hot-Reload + JSON Schema + `--validate-config` CLI + External Command Security Gate** (`SwiftPM` package: `KeymoteCore` + `KeymoteMac` + `KeymoteApp` + `Drivers/KeymoteMic` + 73 Swift Testing unit tests).
+- **Current stage**: **Phase 1–2 (`v0.8.0`)**: Core 1KRO engine with out-of-the-box 3-layer default preset (`窗口 / 标签 / 影音`) and zero-mode one-shot app-entry auto-switching (mainstream browsers → `tab`, mainstream media apps incl. Apple Music → `media`, unmatched apps keep the currently selected layer), Grid Pointer, Virtual Keyboard (dynamic grid sizing), interactive native `⌘Tab` App Switcher (`ToolID.appSwitcher`), Voice Microphone Source & BLE ATVV (`Drivers/KeymoteMic`), and **100%-Complete External Declarative JSONC Config + Directory-Level Hot-Reload + JSON Schema + `--validate-config` CLI + External Command Security Gate** (`SwiftPM` package: `KeymoteCore` + `KeymoteMac` + `KeymoteApp` + `Drivers/KeymoteMic` + 76 Swift Testing unit tests).
+- **Pre-`1.0.0` rapid iteration (breaking changes allowed)**: While in `0.x.y`, prioritize clean, minimal architecture over backward compatibility. Breaking changes to internal APIs, engine semantics, and external config schema/DSL are explicitly allowed — **do NOT add or retain legacy config compatibility shims, deprecated aliases, or migration warnings** unless explicitly requested by the user.
 - Do **not** scaffold remaining unrequested Phase 2/3 features (GUI config window, Tool Palette, Windows/Linux ports) without explicit user confirmation.
 
 ## Documentation Truth Hierarchy
@@ -12,7 +13,7 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
    - [docs/hardware-dossier.md](docs/hardware-dossier.md) — `RC003` SoC (`OM6623`/`OM662x`), 13-key Usage Page `0x07` map, 86-byte HID descriptor, 9 GATT services, ATVV limits, charge-only USB-C.
    - [2026-12-21-hid-matrix-report.md](docs/experiments/2026-12-21-hid-matrix-report.md) — Redacted probe report (`13/13` single-key pass, `0/22` 2KRO = strict `1KRO`, Report IDs `6/7/8` = 0 hits).
 2. **Active Design Baseline**:
-   - [docs/v1-architecture-spec.md](docs/v1-architecture-spec.md) — Converged SwiftPM module boundaries & Mermaid architecture diagrams, strict terminology (`Layer` / `Action` / `Tool` / `Overview`, Grid `Level`, OSK `Page`), unified 4-category `Action` taxonomy (`EngineAction` / `InputAction` / `OSAction` / `MacroAction`) vs tool-private controls, 6-tier routing + 30s `overlayIdle`, v1 `DefaultKeymap`, and Phase 2/3 evolution boundaries for open user config & multi-platform (macOS / Windows / Linux).
+   - [docs/v1-architecture-spec.md](docs/v1-architecture-spec.md) — Converged SwiftPM module boundaries & Mermaid architecture diagrams, strict terminology (`Layer` / `Action` / `Tool` / `Overview`, Grid `Level`, OSK `Page`), unified 4-category `Action` taxonomy (`EngineAction` / `InputAction` / `OSAction` / `MacroAction`) vs tool-private controls, 4-tier routing (`Tool > Overview > Transient > Current Layer` with one-shot app-entry triggers) + 30s `overlayIdle`, `DefaultKeymap`, and Phase 2/3 evolution boundaries for open user config & multi-platform (macOS / Windows / Linux).
    - [docs/voice-mic-spec.md](docs/voice-mic-spec.md) — Voice microphone source selection (`systemDefault` / `remoteMic` / `audioDevice`), scoped default input switching with guaranteed restore, `CoreBluetooth` ATVV 16 kHz IMA-ADPCM + `2A19`/`2BED` battery pipeline, HTT/60s guards, and clean-room MIT `KeymoteMic.driver` HAL architecture.
    - [docs/config-spec.md](docs/config-spec.md) — External declarative JSONC config (`~/.config/keymote/config.jsonc` / `KEYMOTE_CONFIG`), flat action & chord DSL, `builtin:default` incremental override + `templates`, auto-exported `keymote.schema.json`, parent-directory atomic-save hot-reload with Last-Known-Good rollback, static-vs-`UserDefaults` voice boundary, and `runCommand` security gate.
    - [docs/architecture-and-ideas.md](docs/architecture-and-ideas.md) — Path A decision, usage profiles, 1KRO state machine, input division, Phase 1–3 plan.
@@ -63,8 +64,8 @@ Sources/
                                  # HUDWindowController, ToolCoordinator, GridPointerController, VirtualKeyboardController, AppSwitcherController
 Drivers/KeymoteMic/              # Clean-room MIT CoreAudio HAL virtual mic plugin (KeymoteMic.driver)
 Tests/
-├── KeymoteCoreTests/            # 57 Swift Testing unit tests across 8 suites (CLT-only safe, no XCTest)
-└── KeymoteMacTests/             # 16 Swift Testing unit tests across 4 suites (Config/Audio/Voice/Shield/Glide)
+├── KeymoteCoreTests/            # 59 Swift Testing unit tests across 8 suites (CLT-only safe, no XCTest)
+└── KeymoteMacTests/             # 17 Swift Testing unit tests across 4 suites (Config/Audio/Voice/Shield/Glide)
 scripts/
 ├── build-app.sh                 # Tests, builds release KeymoteApp, signs & installs /Applications/Keymote.app
 ├── build-mic-driver.sh          # Compiles & signs dist/KeymoteMic.driver (-Wall -Wextra -Werror)
@@ -84,7 +85,7 @@ docs/
 ```
 
 ```sh
-swift test --enable-swift-testing --disable-xctest   # Run all 73 unit tests (CLT-only safe)
+swift test --enable-swift-testing --disable-xctest   # Run all 76 unit tests (CLT-only safe)
 ./scripts/setup-codesign.sh                          # One-time local self-signed cert (keeps TCC permissions)
 ./scripts/build-app.sh --install --launch            # Test, build, sign, install /Applications/Keymote.app & launch
 ./scripts/install-mic-driver.sh                      # Build & install clean-room MIT KeymoteMic.driver

@@ -218,11 +218,6 @@ public struct Keymap: Codable, Equatable, Sendable {
         return result
     }
 
-    /// Backward-compatible alias returning all ordered layers for HUD/Overview lists.
-    public var orderedLayerIDs: [LayerID] {
-        allOrderedLayerIDs
-    }
-
     public func isCycleLayer(_ id: LayerID) -> Bool {
         cycleLayerIDs.contains(id)
     }

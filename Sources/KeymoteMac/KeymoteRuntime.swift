@@ -380,10 +380,10 @@ public final class KeymoteRuntime: @unchecked Sendable {
         }
     }
 
-    public func selectLockedLayer(_ layerID: LayerID?) {
+    public func selectLayer(_ layerID: LayerID?) {
         engineQueue.async { [weak self] in
             guard let self else { return }
-            self.processLocked(.selectLockedLayer(layerID, atNs: MonotonicClock.nowNanoseconds()))
+            self.processLocked(.selectLayer(layerID, atNs: MonotonicClock.nowNanoseconds()))
         }
     }
 

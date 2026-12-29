@@ -297,17 +297,12 @@ struct ProfileConfigTests {
         #expect(brokenRes.errors.contains { $0.path.contains("motion.pointer") })
         #expect(brokenRes.errors.contains { $0.path.contains("appRules[0]") })
 
-        // 2. Non-blocking warnings: runCommand while disabled, unknown top-level field, legacy `layers.base` rename hint
+        // 2. Non-blocking warnings: runCommand while disabled, unknown top-level field
         let warningJSONC = """
         {
           "extends": "builtin:default",
           "futureHint": true,
           "layers": {
-            "base": {
-              "bindings": {
-                "ok": { "tap": "mouse:left" }
-              }
-            },
             "window": {
               "bindings": {
                 "home": {
@@ -322,7 +317,6 @@ struct ProfileConfigTests {
         #expect(warnRes.isValid)
         #expect(warnRes.profile?.externalCommands().count == 1)
         #expect(warnRes.warnings.contains { $0.path == "futureHint" })
-        #expect(warnRes.warnings.contains { $0.path == "layers.base" && $0.message.contains("window") })
         #expect(warnRes.warnings.contains { $0.message.contains("外部命令") })
     }
 
@@ -462,6 +456,52 @@ struct ProfileConfigTests {
         #expect(badRes.profile == nil)
         #expect(badRes.errors.contains { $0.path.contains("tools.gridPointer.levels[0]") })
         #expect(badRes.errors.contains { $0.path.contains("tools.virtualKeyboard.pages.system.cells.r0c0") })
+    }
+
+    @Test("删除内置层时自动裁剪继承的 appRules，且支持 prepend 叠加与 [] 关闭内置自动切层")
+    func deletingBuiltinLayerPrunesInheritedAppRulesAndSupportsModes() throws {
+        // 1. Deleting built-in `media` layer prunes inherited `media` appRule while keeping browser -> `tab`
+        let pruneJSONC = """
+        {
+          "extends": "builtin:default",
+          "layers": { "media": null }
+        }
+        """
+        let pruneRes = ProfileCodec.load(jsonc: pruneJSONC)
+        #expect(pruneRes.errors.isEmpty)
+        let pruned = try #require(pruneRes.profile)
+        #expect(pruned.keymap.layerOrder == [.window, .tab])
+        #expect(pruned.keymap.appRules.count == 1)
+        #expect(pruned.keymap.appRules.first?.layerID == .tab)
+
+        // 2. `appRulesMode: "prepend"` puts user rule ahead of built-in browser/media rules
+        let prependJSONC = """
+        {
+          "extends": "builtin:default",
+          "appRulesMode": "prepend",
+          "appRules": [
+            { "bundleIDs": ["com.mitchellh.ghostty"], "layer": "tab" }
+          ]
+        }
+        """
+        let prependRes = ProfileCodec.load(jsonc: prependJSONC)
+        #expect(prependRes.errors.isEmpty)
+        let prepended = try #require(prependRes.profile)
+        #expect(prepended.keymap.appRules.count == 3)
+        #expect(prepended.keymap.appRules[0].bundleIDs == ["com.mitchellh.ghostty"])
+        #expect(prepended.keymap.appRules[1].layerID == .tab)
+        #expect(prepended.keymap.appRules[2].layerID == .media)
+
+        // 3. Passing `"appRules": []` cleanly disables all built-in auto-switching
+        let disableJSONC = """
+        {
+          "extends": "builtin:default",
+          "appRules": []
+        }
+        """
+        let disableRes = ProfileCodec.load(jsonc: disableJSONC)
+        #expect(disableRes.errors.isEmpty)
+        #expect(disableRes.profile?.keymap.appRules.isEmpty == true)
     }
 
     @Test("ProfileJSONSchema 生成合法且包含全量核心与工具定义的 JSON Schema 文档")

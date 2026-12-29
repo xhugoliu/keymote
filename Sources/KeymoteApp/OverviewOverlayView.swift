@@ -150,7 +150,6 @@ struct OverviewOverlayView: View {
     private func layerTabChip(layer: HUDLayerItem, hud: HUDSnapshot, compact: Bool) -> some View {
         let isSelected = hud.overviewTarget == .layer(layer.id)
         let isActiveUnderlying = layer.id == hud.activeLayerID
-        let showSourceSuffix = hud.source.badgeText != hud.activeLayerName
 
         HStack(spacing: KM.Space.xxs) {
             if isActiveUnderlying && !isSelected {
@@ -163,8 +162,8 @@ struct OverviewOverlayView: View {
                 .foregroundStyle(isSelected ? KM.Overlay.emphasisInk : KM.Overlay.inkSecondary)
                 .lineLimit(1)
 
-            if isActiveUnderlying && showSourceSuffix {
-                Text(hud.source.badgeText)
+            if isActiveUnderlying, let sourceBadge = hud.source.badgeText {
+                Text(sourceBadge)
                     .font(KM.TypeScale.micro(.medium, mono: true))
                     .foregroundStyle(isSelected ? KM.Overlay.emphasisInk.opacity(0.65) : KM.Overlay.inkMuted)
             } else if let roleBadge = layer.roleBadge {

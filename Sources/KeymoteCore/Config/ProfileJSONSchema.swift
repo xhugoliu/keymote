@@ -75,11 +75,11 @@ public enum ProfileJSONSchema {
                     "type": "string",
                     "enum": ["replace", "prepend", "append"],
                     "default": "replace",
-                    "description": "appRules 与内置规则的合并模式",
+                    "description": "appRules 与内置浏览器/影音规则的合并模式（replace 会整组替换，传 [] 可关闭自动切层；prepend / append 可在内置规则前后叠加）",
                 ],
                 "appRules": [
                     "type": "array",
-                    "description": "前台应用自动切层规则（靠前优先）。",
+                    "description": "前台应用一次性自动切层规则（靠前优先；切入命中应用时触发一次，切入未命中应用维持原选中层，下次再进入命中应用会重新触发）。",
                     "items": [
                         "type": "object",
                         "required": ["bundleIDs", "layer"],
@@ -222,7 +222,7 @@ public enum ProfileJSONSchema {
                     "oneOf": [
                         [
                             "type": "string",
-                            "description": "动作简写：key:<chord> | mouse:<btn> | media:<key> | os:<name> | voiceToggle:<chord>[*2] | setVoiceMic:<src> | app:<bundleID> | layer:<id> | toggleLayer:<id> | cycleLayer:next|prev | clearLayer | transient:<id> | popTransient | overview | tool:<id> | resetAll",
+                            "description": "动作简写：key:<chord> | mouse:<btn> | media:<key> | os:<name> | voiceToggle:<chord>[*2] | setVoiceMic:<src> | app:<bundleID> | layer:<id> | toggleLayer:<id> | cycleLayer:next|prev | resetLayer | transient:<id> | popTransient | overview | tool:<id> | resetAll",
                         ],
                         [
                             "type": "object",
@@ -233,7 +233,7 @@ public enum ProfileJSONSchema {
                                     "enum": [
                                         "key", "mouse", "scroll", "media", "os",
                                         "voiceToggle", "setVoiceMic", "activateApp", "runCommand",
-                                        "setLayer", "toggleLayer", "cycleLayer", "clearLockedLayer",
+                                        "setLayer", "toggleLayer", "cycleLayer", "resetLayer",
                                         "pushTransient", "popTransient", "toggleOverview", "openTool", "resetAll",
                                         "macro",
                                     ],

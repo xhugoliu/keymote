@@ -231,7 +231,7 @@ public enum EngineAction: Codable, Equatable, Hashable, Sendable {
     case setLayer(LayerID)
     case toggleLayer(LayerID)
     case cycleLayer(step: Int)
-    case clearLockedLayer
+    case resetLayer
     case pushTransient(LayerID, timeoutMs: Int? = nil)
     case popTransient
     case toggleOverview
@@ -241,9 +241,9 @@ public enum EngineAction: Codable, Equatable, Hashable, Sendable {
     public var defaultHUDLabel: String {
         switch self {
         case .setLayer(let id): return "切层:\(id.rawValue)"
-        case .toggleLayer(let id): return "锁层:\(id.rawValue)"
+        case .toggleLayer(let id): return "切/回:\(id.rawValue)"
         case .cycleLayer(let step): return step >= 0 ? "下一层" : "上一层"
-        case .clearLockedLayer: return "回默认"
+        case .resetLayer: return "回默认"
         case .pushTransient(let id, _): return "前缀:\(id.rawValue)"
         case .popTransient: return "退回"
         case .toggleOverview: return "总览"
@@ -509,7 +509,7 @@ public enum Action: Codable, Equatable, Hashable, Sendable {
     public static func setLayer(_ id: LayerID) -> Action { .engine(.setLayer(id)) }
     public static func toggleLayer(_ id: LayerID) -> Action { .engine(.toggleLayer(id)) }
     public static func cycleLayer(step: Int) -> Action { .engine(.cycleLayer(step: step)) }
-    public static var clearLockedLayer: Action { .engine(.clearLockedLayer) }
+    public static var resetLayer: Action { .engine(.resetLayer) }
     public static func pushTransient(_ id: LayerID, timeoutMs: Int? = nil) -> Action { .engine(.pushTransient(id, timeoutMs: timeoutMs)) }
     public static var popTransient: Action { .engine(.popTransient) }
     public static var toggleOverview: Action { .engine(.toggleOverview) }

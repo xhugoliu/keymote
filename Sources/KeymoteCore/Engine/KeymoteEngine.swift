@@ -28,7 +28,7 @@ public struct KeymoteEngine: Sendable {
     public private(set) var toolReferences: [HUDToolReference]
     public private(set) var toolFallbackKeys: [ToolID: Set<KeyID>]
     public private(set) var frontmostBundleID: String?
-    public private(set) var lockedLayerID: LayerID?
+    public private(set) var currentLayerID: LayerID
     public private(set) var activeToolID: ToolID?
 
     private var transientStack: [TransientFrame] = []
@@ -48,6 +48,7 @@ public struct KeymoteEngine: Sendable {
         self.keymap = keymap
         self.toolReferences = toolReferences
         self.toolFallbackKeys = toolFallbackKeys
+        self.currentLayerID = keymap.baseLayerID
     }
 
     public init(profile: KeymoteProfile) {
@@ -88,7 +89,14 @@ public struct KeymoteEngine: Sendable {
             handleTimerFired(kind, nowNs: nowNs, effects: &effects)
 
         case .frontmostAppChanged(let bundleID, _):
+            // One-shot app-entry switch: ignore redundant notifications for the same app;
+            // when entering a different app that matches an appRule, switch to its target layer;
+            // when entering an unmatched app, keep the currently selected layer unchanged.
+            guard bundleID != frontmostBundleID else { break }
             frontmostBundleID = bundleID
+            if let bundleID, let matchedID = matchedAppLayerID(for: bundleID) {
+                currentLayerID = matchedID
+            }
 
         case .deviceDisconnected:
             cleanupActivePressAndPending(effects: &effects)
@@ -104,9 +112,7 @@ public struct KeymoteEngine: Sendable {
             overviewTarget = nil
             closeActiveToolIfNeeded(effects: &effects)
             keymap = newKeymap
-            if let locked = lockedLayerID, keymap.layers[locked] == nil {
-                lockedLayerID = nil
-            }
+            reconcileCurrentLayerAfterReload()
 
         case .reloadProfile(let profile, _):
             cleanupActivePressAndPending(effects: &effects)
@@ -120,18 +126,16 @@ public struct KeymoteEngine: Sendable {
                 profile.virtualKeyboard.keymapReference(),
                 AppSwitcherConfig.rc003Default().keymapReference(),
             ]
-            if let locked = lockedLayerID, keymap.layers[locked] == nil {
-                lockedLayerID = nil
-            }
+            reconcileCurrentLayerAfterReload()
 
-        case .selectLockedLayer(let layerID, _):
+        case .selectLayer(let layerID, _):
             cleanupActivePressAndPending(effects: &effects)
             clearTransientStack(effects: &effects)
             overviewTarget = nil
             if let layerID {
-                applyManualLayerSelection(layerID)
+                selectLayerIfValid(layerID)
             } else {
-                lockedLayerID = nil
+                currentLayerID = keymap.baseLayerID
             }
 
         case .performEngineAction(let engineAction, let nowNs):
@@ -446,7 +450,7 @@ public struct KeymoteEngine: Sendable {
         case .deviceDisconnected(let atNs): return atNs
         case .reloadKeymap(_, let atNs): return atNs
         case .reloadProfile(_, let atNs): return atNs
-        case .selectLockedLayer(_, let atNs): return atNs
+        case .selectLayer(_, let atNs): return atNs
         case .performEngineAction(_, let atNs): return atNs
         case .closeTool(let atNs): return atNs
         case .resetAll(let atNs): return atNs
@@ -523,17 +527,13 @@ public struct KeymoteEngine: Sendable {
         case .setLayer(let targetLayerID):
             closeActiveToolIfNeeded(effects: &effects)
             clearTransientStack(effects: &effects)
-            applyManualLayerSelection(targetLayerID)
+            selectLayerIfValid(targetLayerID)
 
         case .toggleLayer(let targetLayerID):
             closeActiveToolIfNeeded(effects: &effects)
             clearTransientStack(effects: &effects)
             guard keymap.layers[targetLayerID] != nil else { return }
-            if lockedLayerID == targetLayerID {
-                lockedLayerID = nil
-            } else {
-                applyManualLayerSelection(targetLayerID)
-            }
+            currentLayerID = (currentLayerID == targetLayerID) ? keymap.baseLayerID : targetLayerID
 
         case .cycleLayer(let step):
             closeActiveToolIfNeeded(effects: &effects)
@@ -544,13 +544,12 @@ public struct KeymoteEngine: Sendable {
             let currentIdx = order.firstIndex(of: currentLayer.id) ?? 0
             let count = order.count
             let nextIdx = ((currentIdx + step) % count + count) % count
-            let targetID = order[nextIdx]
-            applyManualLayerSelection(targetID)
+            selectLayerIfValid(order[nextIdx])
 
-        case .clearLockedLayer:
+        case .resetLayer:
             closeActiveToolIfNeeded(effects: &effects)
             clearTransientStack(effects: &effects)
-            lockedLayerID = nil
+            currentLayerID = keymap.baseLayerID
 
         case .openTool(let toolID):
             clearTransientStack(effects: &effects)
@@ -566,7 +565,7 @@ public struct KeymoteEngine: Sendable {
     private mutating func performResetAll(effects: inout [EngineEffect]) {
         cleanupActivePressAndPending(effects: &effects)
         clearTransientStack(effects: &effects)
-        lockedLayerID = nil
+        currentLayerID = keymap.baseLayerID
         overviewTarget = nil
         if let toolID = activeToolID {
             activeToolID = nil
@@ -577,7 +576,7 @@ public struct KeymoteEngine: Sendable {
     // MARK: - Interactive Overview Takeover (Browse & Activate Layers / Tools)
 
     private var allOverviewTargets: [OverviewTarget] {
-        keymap.orderedLayerIDs.map { .layer($0) } + toolReferences.map { .tool($0.id) }
+        keymap.allOrderedLayerIDs.map { .layer($0) } + toolReferences.map { .tool($0.id) }
     }
 
     private mutating func handleOverviewKeyDown(_ edge: PhysicalKeyEdge, effects: inout [EngineEffect]) {
@@ -622,7 +621,7 @@ public struct KeymoteEngine: Sendable {
             overviewTarget = nil
             switch currentTarget {
             case .layer(let targetLayerID):
-                applyManualLayerSelection(targetLayerID)
+                selectLayerIfValid(targetLayerID)
             case .tool(let toolID):
                 activeToolID = toolID
                 effects.append(.openTool(toolID))
@@ -699,41 +698,38 @@ public struct KeymoteEngine: Sendable {
 
     // MARK: - Single Active Layer Resolution (No Inheritance)
 
-    /// Returns the layer that would resolve automatically from `appRules` + `baseLayer` (ignoring manual lock).
-    private func resolveAutoLayerID() -> LayerID {
-        if let bundleID = frontmostBundleID {
-            for rule in keymap.appRules where rule.bundleIDs.contains(bundleID) {
-                if keymap.layers[rule.layerID] != nil {
-                    return rule.layerID
-                }
+    /// Returns the first `appRules` layer matching `bundleID`, or `nil` when unmatched.
+    private func matchedAppLayerID(for bundleID: String) -> LayerID? {
+        for rule in keymap.appRules where rule.bundleIDs.contains(bundleID) {
+            if keymap.layers[rule.layerID] != nil {
+                return rule.layerID
             }
         }
-        return keymap.baseLayerID
+        return nil
     }
 
-    /// Applies an explicit manual layer selection while preserving the ability to lock onto `baseLayerID`
-    /// even when an `appRule` currently matches the frontmost application.
-    private mutating func applyManualLayerSelection(_ targetLayerID: LayerID) {
+    private mutating func reconcileCurrentLayerAfterReload() {
+        guard keymap.layers[currentLayerID] == nil else { return }
+        if let bundleID = frontmostBundleID, let matchedID = matchedAppLayerID(for: bundleID) {
+            currentLayerID = matchedID
+        } else {
+            currentLayerID = keymap.baseLayerID
+        }
+    }
+
+    private mutating func selectLayerIfValid(_ targetLayerID: LayerID) {
         guard keymap.layers[targetLayerID] != nil else { return }
-        let autoID = resolveAutoLayerID()
-        lockedLayerID = (targetLayerID == autoID) ? nil : targetLayerID
+        currentLayerID = targetLayerID
     }
 
     private func resolveActiveLayer() -> (Layer, ActiveLayerSource) {
         if let top = transientStack.last, let layer = keymap.layers[top.layerID] {
             return (layer, .transient(depth: transientStack.count))
         }
-        if let locked = lockedLayerID, let layer = keymap.layers[locked] {
-            return (layer, .locked)
+        if let layer = keymap.layers[currentLayerID] {
+            return (layer, .regular)
         }
-        if let bundleID = frontmostBundleID {
-            for rule in keymap.appRules where rule.bundleIDs.contains(bundleID) {
-                if let layer = keymap.layers[rule.layerID] {
-                    return (layer, .app(bundleID: bundleID))
-                }
-            }
-        }
-        return (keymap.baseLayer, .base)
+        return (keymap.baseLayer, .regular)
     }
 
     private func buildHUDSnapshot() -> HUDSnapshot {

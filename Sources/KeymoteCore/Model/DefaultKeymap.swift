@@ -99,6 +99,45 @@ public enum DefaultKeymap {
         .appSwitcher: [.power],
     ]
 
+    /// Mainstream macOS browsers that automatically enter the `tab` (`标签`) layer on app activation.
+    public static let defaultBrowserBundleIDs: [String] = [
+        "com.apple.Safari",           // Safari
+        "com.google.Chrome",          // Google Chrome
+        "company.thebrowser.Browser", // Arc
+        "company.thebrowser.dia",     // Dia
+        "com.microsoft.edgemac",      // Microsoft Edge
+        "org.mozilla.firefox",        // Firefox
+        "com.brave.Browser",          // Brave
+        "com.vivaldi.Vivaldi",        // Vivaldi
+        "com.operasoftware.Opera",    // Opera
+        "com.kagi.kagimacOS",         // Orion
+        "app.zen-browser.zen",        // Zen Browser
+        "ai.perplexity.comet",        // Comet
+    ]
+
+    /// Mainstream macOS audio & video players that automatically enter the `media` (`影音`) layer on app activation.
+    public static let defaultMediaBundleIDs: [String] = [
+        "com.apple.Music",            // Apple Music
+        "com.apple.TV",               // Apple TV
+        "com.apple.podcasts",         // Apple Podcasts
+        "com.apple.QuickTimePlayerX", // QuickTime Player
+        "com.spotify.client",         // Spotify
+        "com.colliderli.iina",        // IINA
+        "org.videolan.vlc",           // VLC
+        "com.firecore.infuse",        // Infuse
+        "io.mpv",                     // mpv
+        "com.netease.163music",       // 网易云音乐 (Mac App Store / 官方)
+        "com.netease.cloudmusic",     // 网易云音乐 (部分版本)
+        "com.tencent.QQMusicMac",     // QQ 音乐
+        "com.bilibili.bilibiliPC",    // 哔哩哔哩
+    ]
+
+    /// Out-of-the-box one-shot app-entry rules (mainstream browsers -> `tab`, mainstream media apps -> `media`).
+    public static let defaultAppRules: [AppLayerRule] = [
+        AppLayerRule(bundleIDs: defaultBrowserBundleIDs, layerID: .tab),
+        AppLayerRule(bundleIDs: defaultMediaBundleIDs, layerID: .media),
+    ]
+
     public static func make() -> Keymap {
         // 1. 窗口层（底座层）：通用桌面光标与导航 + 原生 macOS 窗口/应用/桌面空间调度
         var windowBindings = dpadArrowPointerBindings
@@ -297,7 +336,7 @@ public enum DefaultKeymap {
                 .tab: tabLayer,
                 .media: mediaLayer,
             ],
-            appRules: []
+            appRules: defaultAppRules
         )
     }
 }

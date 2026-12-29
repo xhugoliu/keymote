@@ -6,7 +6,7 @@
 
 把 **小米蓝牙遥控器 2 Pro (`RC003`)** 改造成面向 macOS 的单手无线输入设备（支持冬天揣口袋盲操）：围绕 **13 键 1KRO 独立层状态机**、**Clickey 风格全屏总览与内置网格指针工具**、**内置无焦点正交虚拟键盘**、**120 Hz 平滑光标与触控板级滚轮**、以及 **多麦源选择与 RC003 BLE ATVV 无线麦（MIT 虚拟声卡驱动）**。
 
-> 当前阶段：**v0.7 桌面控制（默认 3 层：`窗口 / 标签 / 影音`）、内置网格指针、内置虚拟键盘、内置原生 `⌘Tab` 交互应用切换、多麦源 / 遥控器无线麦（ATVV + MIT `KeymoteMic.driver`）与全量外部声明式 JSONC 配置热重载均已落地（SwiftPM 三模块 + 73 项 Swift Testing 单测，可安装至 `/Applications/Keymote.app` 直接日常使用）**。
+> 当前阶段：**v0.8 桌面控制（默认 3 层 `窗口 / 标签 / 影音` + 主流浏览器/影音应用一次性自动切层）、内置网格指针、内置虚拟键盘、内置原生 `⌘Tab` 交互应用切换、多麦源 / 遥控器无线麦（ATVV + MIT `KeymoteMic.driver`）与全量外部声明式 JSONC 配置热重载均已落地（SwiftPM 三模块 + 76 项 Swift Testing 单测，可安装至 `/Applications/Keymote.app` 直接日常使用；当前处于 1.0.0 前快速迭代期，允许破坏性变更，不保留历史配置兼容）**。
 
 ## 已实现能力
 
@@ -31,7 +31,8 @@
 - **开箱 3 层预设（`窗口 → 标签 → 影音`）**：
   - **`窗口` 层（底座）**：120 Hz 平滑光标、`Menu` `Cmd+Tab` / `Cmd+Shift+Tab` / 长按原生 `⌘Tab` 交互应用切换条、`Back` 同应用切窗（`Cmd+\``）/ 启动台 / 长按 `Cmd+Q`（420ms 防误退）、`Home` `Esc` / `Cmd+H` / 调度中心、`Vol±` 空间切换（`Ctrl+←/→`）/ 显示桌面 / 应用窗口 / 平滑滚屏；
   - **`标签` 层**：`Back` `Cmd+Shift+[` / `Cmd+Shift+]` 切标签 / 长按 `Cmd+W` 关标签、`Home` `Cmd+[` / `Cmd+]` 后退前进 / 长按新建标签聚焦地址栏宏、`Menu` `Cmd+R` 刷新 / `Cmd+T` 新建标签 / 长按 `Cmd+L` 地址栏、`Vol±` `PgUp/PgDn` / `Home/End` 与平滑滚屏；
-  - **`影音` 层**：0ms 系统音量与快退快进连发、`Space` 播停、`F` 全屏、`Esc` 退全屏、`M`/`C`/系统静音、评论区滚屏与全局媒体控制；三层统一保持 `Power` 松手即切、`Voice`、`网格指针` 与 `虚拟键盘` 全局一致。
+  - **`影音` 层**：0ms 系统音量与快退快进连发、`Space` 播停、`F` 全屏、`Esc` 退全屏、`M`/`C`/系统静音、评论区滚屏与全局媒体控制；三层统一保持 `Power` 松手即切、`Voice`、`网格指针` 与 `虚拟键盘` 全局一致；
+  - **零心智负担应用自动切层**：无“手动锁定 / 自动”双模式概念，切入主流浏览器（Safari / Chrome / Arc / Dia / Edge / Firefox / Brave / Vivaldi / Opera / Orion / Zen / Comet）自动进入 `标签` 层，切入主流影音应用（Apple Music / Apple TV / Podcasts / QuickTime / Spotify / IINA / VLC / Infuse / mpv / 网易云音乐 / QQ 音乐 / 哔哩哔哩）自动进入 `影音` 层，切入未命中规则的应用维持原选中层；停留在当前应用内随时可按 `Power` 自由切层，下次切走再进入命中应用会再次触发（遥控器未连接时静默跟层不弹 HUD 打扰；可在 `config.jsonc` 中通过 `appRulesMode: "prepend"` 追加个人规则或 `"appRules": []` 关闭）。
 
 ## 快速构建与安装（仅需 Command Line Tools）
 
@@ -39,7 +40,7 @@
 # 1. 首次运行：在登录钥匙串生成本地自签证书（"Keymote Local Dev"），避免重编掉权限
 ./scripts/setup-codesign.sh
 
-# 2. 运行 73 项单测、release 编译、签名并安装拉起 /Applications/Keymote.app
+# 2. 运行 76 项单测、release 编译、签名并安装拉起 /Applications/Keymote.app
 ./scripts/build-app.sh --install --launch
 
 # 3. （可选）编译并安装 MIT 虚拟麦驱动 KeymoteMic.driver，以启用 RC003 遥控器内置麦克风
@@ -59,7 +60,7 @@ swift test --enable-swift-testing --disable-xctest
 
 ## 文档索引
 
-- [v1 架构与数据结构规范](docs/v1-architecture-spec.md) — SwiftPM 模块边界与全景架构图、统一 `Action` 四分类与工具控制解耦、6 级路由优先级、默认键位表，以及开放用户配置与多端（macOS / Windows / Linux）演进边界。
+- [v1 架构与数据结构规范](docs/v1-architecture-spec.md) — SwiftPM 模块边界与全景架构图、统一 `Action` 四分类与工具控制解耦、4 级路由与一次性应用切层、默认键位表，以及开放用户配置与多端（macOS / Windows / Linux）演进边界。
 - [语音麦克风源与 ATVV 架构规范](docs/voice-mic-spec.md) — 多麦源选择与会话级临时切麦恢复、`CoreBluetooth` ATVV 16 kHz IMA-ADPCM + `2A19`/`2BED` 电量管线、HTT/60s 守护与 clean-room MIT `KeymoteMic.driver` HAL 驱动设计。
 - [外部声明式配置与热重载规范](docs/config-spec.md) — `~/.config/keymote/config.jsonc` 扁平 DSL、预设增量覆盖与共享模板、自动生成 JSON Schema、父目录热重载回滚与外部命令安全边界。
 - [硬件与协议探底档案](docs/hardware-dossier.md) — 设备指纹、主控芯片证据链、外设盘点、86 字节 HID Report Descriptor 拆解、9 个 GATT 服务全景、ATVV 限制与实测清单。
@@ -97,7 +98,7 @@ open "dist/Keymote HID Probe.app"
 
 Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-handed wireless controller for macOS (designed for eyes-free pocket operation): built around a **13-key 1KRO independent-layer state machine**, **Clickey-style full-screen Overview & built-in Grid Pointer tool**, a **non-activating orthographic Virtual Keyboard**, **120 Hz smooth pointer & trackpad-phase scrolling**, and **multi-source voice input with optional RC003 BLE ATVV wireless mic (MIT HAL driver)**.
 
-> Current phase: **v0.7 desktop engine (default 3 layers: `Window / Tab / Media`), built-in Grid Pointer, built-in Virtual Keyboard, built-in native `⌘Tab` interactive App Switcher, multi-source voice / RC003 BLE ATVV wireless mic (clean-room MIT `KeymoteMic.driver`), and 100%-complete external declarative JSONC config hot-reload are live (3-target SwiftPM architecture + 73 Swift Testing unit tests, installable to `/Applications/Keymote.app` for daily use)**.
+> Current phase: **v0.8 desktop engine (default 3 layers `Window / Tab / Media` + zero-mode one-shot auto-switching for mainstream browsers & media apps), built-in Grid Pointer, built-in Virtual Keyboard, built-in native `⌘Tab` interactive App Switcher, multi-source voice / RC003 BLE ATVV wireless mic (clean-room MIT `KeymoteMic.driver`), and 100%-complete external declarative JSONC config hot-reload are live (3-target SwiftPM architecture + 76 Swift Testing unit tests, installable to `/Applications/Keymote.app` for daily use; pre-1.0.0 rapid iteration — breaking changes are allowed without legacy config compatibility)**.
 
 ## What's Live
 
@@ -122,7 +123,8 @@ Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-hande
 - **Out-of-the-box 3-layer preset (`Window → Tab → Media`)**:
   - **`Window` (base)**: 120 Hz smooth pointer gliding, `Menu` `Cmd+Tab` / `Cmd+Shift+Tab` / hold native interactive `⌘Tab` App Switcher, `Back` same-app window cycling (`Cmd+\``) / Launchpad / hold `Cmd+Q` (420ms), `Home` `Esc` / `Cmd+H` / Mission Control, `Vol±` Spaces (`Ctrl+←/→`) / Show Desktop / App Exposé / smooth scrolling;
   - **`Tab`**: `Back` `Cmd+Shift+[` / `Cmd+Shift+]` tab cycling / hold `Cmd+W` close tab, `Home` `Cmd+[` / `Cmd+]` back/forward / hold new-tab + focus address bar macro, `Menu` `Cmd+R` reload / `Cmd+T` new tab / hold `Cmd+L` address bar, `Vol±` `PgUp/PgDn` / `Home/End` & smooth scrolling;
-  - **`Media`**: 0ms system volume & seek repeat, `Space` play/pause, `F` fullscreen, `Esc` exit fullscreen, `M`/`C`/system mute, global media transport, and comment-section scrolling — keeping `Power`, `Voice`, Grid Pointer, and Virtual Keyboard anchored across all 3 layers.
+  - **`Media`**: 0ms system volume & seek repeat, `Space` play/pause, `F` fullscreen, `Esc` exit fullscreen, `M`/`C`/system mute, global media transport, and comment-section scrolling — keeping `Power`, `Voice`, Grid Pointer, and Virtual Keyboard anchored across all 3 layers;
+  - **Zero-mode one-shot app auto-switching**: No "manual lock vs. auto" mode toggle to manage — activating mainstream browsers (Safari, Chrome, Arc, Dia, Edge, Firefox, Brave, Vivaldi, Opera, Orion, Zen, Comet) enters `Tab`, activating mainstream media apps (Apple Music, Apple TV, Podcasts, QuickTime, Spotify, IINA, VLC, Infuse, mpv, NetEase Cloud Music, QQ Music, Bilibili) enters `Media`, and unmatched apps keep the currently selected layer. You can freely tap `Power` to switch layers at any time; re-entering a matched app triggers its rule again (silent when RC003 is disconnected; extend with `appRulesMode: "prepend"` or disable with `"appRules": []` in `config.jsonc`).
 
 ## Quick Build & Install (Command Line Tools Only)
 
@@ -130,7 +132,7 @@ Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-hande
 # 1. One-time: create a local self-signed Code Signing cert ("Keymote Local Dev") to keep TCC permissions across rebuilds
 ./scripts/setup-codesign.sh
 
-# 2. Run 73 unit tests, build release, sign, install to /Applications/Keymote.app, and launch
+# 2. Run 76 unit tests, build release, sign, install to /Applications/Keymote.app, and launch
 ./scripts/build-app.sh --install --launch
 
 # 3. Optional: build & install the clean-room MIT virtual mic driver to use RC003's built-in mic
@@ -150,7 +152,7 @@ swift test --enable-swift-testing --disable-xctest
 
 ## Documentation Index
 
-- [v1 Architecture & Data-Model Spec](docs/v1-architecture-spec.md) — SwiftPM module boundaries & architecture diagrams, unified 4-category `Action` taxonomy vs tool-private controls, 6-tier routing priority, default keymap, and evolution boundaries for open user config & multi-platform (macOS / Windows / Linux) support.
+- [v1 Architecture & Data-Model Spec](docs/v1-architecture-spec.md) — SwiftPM module boundaries & architecture diagrams, unified 4-category `Action` taxonomy vs tool-private controls, 4-tier routing with one-shot app-entry triggers, default keymap, and evolution boundaries for open user config & multi-platform (macOS / Windows / Linux) support.
 - [Voice Microphone Source & ATVV Spec](docs/voice-mic-spec.md) — Multi-source mic selection, scoped default input switching & restore, `CoreBluetooth` ATVV 16 kHz IMA-ADPCM + `2A19`/`2BED` battery pipeline, HTT/60s guards, and clean-room MIT `KeymoteMic.driver` HAL architecture.
 - [External Declarative Config & Hot-Reload Spec](docs/config-spec.md) — `~/.config/keymote/config.jsonc` flat DSL, preset overrides & shared templates, auto-exported JSON Schema, atomic-save hot-reload with rollback, and external command security gate.
 - [Hardware & Protocol Dossier](docs/hardware-dossier.md) — Device fingerprint, SoC evidence chain, peripheral inventory, 86-byte HID Report Descriptor breakdown, 9 GATT services, ATVV limits, and test checklist.
