@@ -1,6 +1,6 @@
 # Keymote 外部声明式配置与热重载规范
 
-> 状态：**活跃设计规范（2026-12-29 同步，`v0.9.0` 3 层默认预设 + 内置浏览器/影音一次性自动切层 + 5 方位 HUD 胶囊 + 全量可配置）**，作为 Keymote 外部声明式 JSONC 配置文件、增量预设合并、JSON Schema 校验、父目录级热重载、CLI 校验与外部命令安全边界的唯一技术规范。  
+> 状态：**活跃设计规范（2026-12-30 同步，`v0.10.0` 3 层默认预设 + 内置浏览器/影音一次性自动切层 + 5 方位 HUD 胶囊 + 全量可配置 + 原生 GUI 设置窗口增量 Diff 写回）**，作为 Keymote 外部声明式 JSONC 配置文件、增量预设合并与差分写回、JSON Schema 校验、父目录级热重载、CLI 校验与外部命令安全边界的唯一技术规范。  
 > **1.0.0 前快速迭代策略**：当前处于 `0.x.y` 快速演进期，**允许对配置 Schema / DSL 做破坏性变更，不保留历史配置兼容别名或迁移提示**，始终以最新 `keymote.schema.json` 与本文档为准。  
 > 配套架构基线见 [v1-architecture-spec.md](v1-architecture-spec.md) 与 [voice-mic-spec.md](voice-mic-spec.md)；硬件边界严格遵循 [hardware-dossier.md](hardware-dossier.md)（严格 `1KRO`、`RC003` 13 键、ATVV HTT-only）。
 
@@ -14,7 +14,7 @@
 4. **声明式配置与运行态偏好静动分离**：
    - **配置文件** 负责静态声明：层与 13 键绑定、共享模板、`appRules`、`timing`、指针/滚轮速度曲线、`toolFallbackKeys`、语音热键与会话高级时序参数、工具基础参数；
    - **`UserDefaults`** 负责运行态高频切换：当前语音麦源（`selectedSource`）、路由模式（`routingMode`）、遥控器增益（`remoteMicGainPercent`）、虚拟键盘停靠位置记忆（默认 `bottom`）及外部命令授权开关。**热重载绝不覆盖用户刚在菜单栏或遥控器上切换好的当前麦源与虚拟键盘位置（除非配置显式修改 `initialDockPosition`）。**
-5. **全量可配置（面向 AI Agent + 未来 GUI 双消费者）**：整份 `KeymoteProfile`（含主层/自定义层、`appRules`、时序、速度曲线、语音热键与时序、`tools.gridPointer.levels` 自定义拓扑、`tools.virtualKeyboard.pages` / `pageOrder` 单格增量补丁与整页矩阵）已 100% 开放并支持无损导出回读；同时提供 `--validate-config [path] [--json]` 与 `--print-schema` 无头 CLI 便于 AI Agent 闭环校验。
+5. **全量可配置（AI Agent + 原生 GUI 双消费者共用单一真值源）**：整份 `KeymoteProfile`（含主层/自定义层、`appRules`、时序、速度曲线、语音热键与时序、`tools.gridPointer.levels` 自定义拓扑、`tools.virtualKeyboard.pages` / `pageOrder` 单格增量补丁与整页矩阵）已 100% 开放并支持无损导出回读；GUI 设置窗口通过 `ProfilePatchEncoder` 仅将相对 `builtin:default` 的最小差异写回 `config.jsonc`（无损保留手写的虚拟键盘单格补丁与网格拓扑），并辅以 `--validate-config [path] [--json]` 与 `--print-schema` 无头 CLI 便于 AI Agent 闭环校验。
 6. **命令安全边界**：外部配置中的 `runCommand` 默认受菜单栏「允许执行外部命令」总开关保护（默认关闭），开启前拦截执行并给出清晰引导，同时不阻断配置文件内其他正常键位。
 7. **多层与按需层体验**：仅 `layerOrder` 显式列出的层参与 `Power` 单击循环；App 专属层与 `&osl` 前缀层归为按需层不污染主循环；菜单栏超过 3 层自动切为紧凑下拉选择器；临时前缀层犹豫提示暂沿用全屏总览。
 
@@ -518,15 +518,16 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
 
 ---
 
-## 8. 落地与验收状态（`v0.9.0` 全量完成）
+## 8. 落地与验收状态（`v0.10.0` 全量完成）
 
-1. **阶段 1（`KeymoteCore` 全量配置内核 + 单测 · ✅ 已落地）**：
+1. **阶段 1（`KeymoteCore` 全量配置内核、增量差分编码与单测 · ✅ 已落地）**：
    - `CodingKeyRepresentable`、`Keymap.cycleLayerIDs` / `allOrderedLayerIDs`、`KeymoteProfile`（含 `HUDConfig.pillPosition` 5 方位）、`KeymoteEngine.reloadProfile` 及零“手动/自动”模式心智负担的单一 `currentLayerID` 一次性应用进入自动切层（内置主流浏览器 → `tab`、主流影音应用含 Apple Music → `media`，未命中维持原选中层）；
-   - `JSONCPreprocessor`（带行列映射的零依赖注释/尾逗号剥离）、`KeyChordDSL`、`ProfileCodec`（全量覆盖 3 层默认预设 `window/tab/media`、`hud.pillPosition`、`voiceToggle:*N`、`resetLayer`、`appRules` 及删除内置层时自动裁剪继承规则、`timing`、`motion`、`voice`、`tools.gridPointer.levels`、`tools.virtualKeyboard.pages`/`pageOrder` 与 100% 无损导出，不保留历史兼容包袱）、`ProfileValidator`（含网格分级与虚拟键盘逐格动作深校验）、`ProfileJSONSchema`；
-   - `KeymoteCoreTests` 共 60 项核心单测全绿。
-2. **阶段 2（`KeymoteMac` 热重载与安全护栏 + `KeymoteApp` UI & CLI 闭环 · ✅ 已落地）**：
-   - `ConfigStore` + `ConfigFileWatcher`（父目录监听 + 200ms 防抖 + SHA256 去重 + 首次模板与 Schema 生成）；
-   - `KeymoteRuntime` 原子重载闭环（关工具/防卡键/更新引擎与工具配置/保留 `UserDefaults` 麦源/Last-Known-Good 回滚/忽略自身菜单栏激活）；
+   - `JSONCPreprocessor`（带行列映射与注释探测的零依赖注释/尾逗号剥离）、`KeyChordDSL`、`ProfileCodec`（全量覆盖 3 层默认预设 `window/tab/media`、`hud.pillPosition`、`voiceToggle:*N`、`resetLayer`、`appRules` 及删除内置层时自动裁剪继承规则、`timing`、`motion`、`voice`、`tools.gridPointer.levels`、`tools.virtualKeyboard.pages`/`pageOrder` 与 100% 无损导出）、`ProfilePatchEncoder`（最小增量 Diff 写回与 `ConfigSourceMetadata` 手写注释/模板探测）、`ProfileEditingHelpers`（全局 `motion` 迁移、层删/改名级联清理、1KRO 延迟诊断）、`ProfileValidator`、`ProfileJSONSchema`；
+   - `KeymoteCoreTests` 共 66 项核心单测（9 个 Suite）全绿。
+2. **阶段 2（`KeymoteMac` 热重载与安全写回 + `KeymoteApp` 原生 GUI 设置窗口 & CLI 闭环 · ✅ 已落地）**：
+   - `ConfigStore` + `ConfigFileWatcher`（父目录监听 + 200ms 防抖 + SHA256 去重 + 首次模板与 Schema 生成 + `ConfigStore.save` 原子最小 Diff 写盘、首次覆盖自动 `.bak` 备份与 `updateKnownSignature` 杜绝自重载回环）；
+   - `KeymoteRuntime` 原子重载闭环（关工具/防卡键/更新引擎与工具配置/保留 `UserDefaults` 麦源/Last-Known-Good 回滚/忽略自身菜单栏与设置窗激活）+ 物理键安全拾取拦截钩子 `setKeyCaptureHandler` + `KeyChordRecorderCodec`（全量双向 `CGKeyCode` 与左右修饰位解码 + 纯修饰键峰值聚合 `ModifierPeakTracker`）；
    - `ActionExecutor` 外部命令默认关闭总开关拦截 + 非阻塞并发子进程回收 + 离散动作胶囊反馈白名单；
-   - `StatusBarController`、`OverviewOverlayView`、`HUDWindowController`（移除模式角标、未连接遥控器时静默跟层、支持上下左右中 5 方位胶囊停靠默认底部）、`VirtualKeyboardController`（支持自定义行列数动态面板尺寸与 `UserDefaults` 停靠位置记忆默认底部）与 `--validate-config [path] [--json]` / `--print-schema` CLI；
-   - `KeymoteMacTests` 共 18 项 macOS 单测全绿（合计 78 项），已升级至 `v0.9.2 (build 17)` 并通过 `./scripts/build-app.sh --install --launch` 验收。
+   - **原生 CrAnE GUI 设置窗口**（5 大核心页：按键与层、应用规则、手势与外观、语音、配置与安全；280ms 防抖自动保存 + 50 步 `⌘Z/⇧⌘Z` 撤销重做；开窗显示于 Dock 与 `⌘Tab`、`⌘W` 仅关窗回落菜单栏后台、`⌘Q` 退出；自定义令牌悬浮滚动条 `KMScrollView`）；
+   - `StatusBarController`、`OverviewOverlayView`、`HUDWindowController`、`VirtualKeyboardController` 与 `--validate-config [path] [--json]` / `--print-schema` CLI；
+   - `KeymoteMacTests` 共 22 项 macOS 单测全绿（合计 88 项），已升级至 `v0.10.0 (build 20)` 并通过 `./scripts/build-app.sh --install --launch` 验收。

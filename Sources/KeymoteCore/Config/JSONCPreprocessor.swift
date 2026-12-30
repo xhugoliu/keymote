@@ -7,10 +7,12 @@ public enum JSONCPreprocessor {
     public struct StripResult: Equatable, Sendable {
         public let jsonData: Data
         public let error: ProfileDiagnostic?
+        public let hasComments: Bool
 
-        public init(jsonData: Data, error: ProfileDiagnostic?) {
+        public init(jsonData: Data, error: ProfileDiagnostic?, hasComments: Bool = false) {
             self.jsonData = jsonData
             self.error = error
+            self.hasComments = hasComments
         }
     }
 
@@ -25,6 +27,7 @@ public enum JSONCPreprocessor {
         var col = 1
         var inString = false
         var escaped = false
+        var foundComment = false
 
         // Pass 1: strip comments while preserving newlines & string literals exactly
         while i < count {
@@ -60,6 +63,7 @@ public enum JSONCPreprocessor {
             if b == 0x2F, i + 1 < count { // '/'
                 let next = bytes[i + 1]
                 if next == 0x2F { // '//' line comment
+                    foundComment = true
                     out.append(0x20)
                     out.append(0x20)
                     i += 2
@@ -84,6 +88,7 @@ public enum JSONCPreprocessor {
                     }
                     continue
                 } else if next == 0x2A { // '/*' block comment
+                    foundComment = true
                     let startLine = line
                     let startCol = col
                     out.append(0x20)
@@ -123,7 +128,8 @@ public enum JSONCPreprocessor {
                                 message: "未闭合的块注释 /* ... */",
                                 line: startLine,
                                 column: startCol
-                            )
+                            ),
+                            hasComments: true
                         )
                     }
                     continue
@@ -179,7 +185,7 @@ public enum JSONCPreprocessor {
             idx += 1
         }
 
-        return StripResult(jsonData: Data(out), error: nil)
+        return StripResult(jsonData: Data(out), error: nil, hasComments: foundComment)
     }
 
     /// Extracts best-effort `(line, column)` from Foundation `JSONSerialization` errors.

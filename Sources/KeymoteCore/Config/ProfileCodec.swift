@@ -1590,9 +1590,9 @@ public enum ProfileCodec {
         }
     }
 
-    // MARK: - Export Encoders (Flat DSL)
+    // MARK: - Export Encoders (Flat DSL, shared with ProfilePatchEncoder)
 
-    private static func encodeKeyBehavior(_ b: KeyBehavior, defaultMotion: MotionConfig) -> [String: Any] {
+    internal static func encodeKeyBehavior(_ b: KeyBehavior, defaultMotion: MotionConfig) -> [String: Any] {
         var obj: [String: Any] = [:]
         if let tap = b.tap {
             obj["tap"] = encodeAction(tap)
@@ -1615,7 +1615,7 @@ public enum ProfileCodec {
         return obj
     }
 
-    private static func encodeHoldAction(_ hold: HoldAction, defaultMotion: MotionConfig) -> Any {
+    internal static func encodeHoldAction(_ hold: HoldAction, defaultMotion: MotionConfig) -> Any {
         switch hold {
         case .trigger(let action):
             return encodeAction(action)
@@ -1660,7 +1660,7 @@ public enum ProfileCodec {
         }
     }
 
-    private static func encodeAction(_ action: Action) -> Any {
+    internal static func encodeAction(_ action: Action) -> Any {
         switch action {
         case .input(let inp):
             switch inp {
@@ -1740,7 +1740,7 @@ public enum ProfileCodec {
         }
     }
 
-    private static func encodePointerProfile(_ p: PointerSpeedProfile) -> [String: Any] {
+    internal static func encodePointerProfile(_ p: PointerSpeedProfile) -> [String: Any] {
         [
             "initialNudgePt": p.initialNudgePt,
             "startSpeedPtPerSec": p.startSpeedPtPerSec,
@@ -1750,7 +1750,7 @@ public enum ProfileCodec {
         ]
     }
 
-    private static func encodeScrollProfile(_ s: ScrollSpeedProfile) -> [String: Any] {
+    internal static func encodeScrollProfile(_ s: ScrollSpeedProfile) -> [String: Any] {
         [
             "initialNudgePx": s.initialNudgePx,
             "startSpeedPxPerSec": s.startSpeedPxPerSec,
@@ -1761,7 +1761,7 @@ public enum ProfileCodec {
         ]
     }
 
-    private static func encodeGridPointerConfig(_ g: GridPointerConfig) -> [String: Any] {
+    internal static func encodeGridPointerConfig(_ g: GridPointerConfig) -> [String: Any] {
         [
             "levels": g.levels.map(encodeGridLevelSpec),
             "previewGroups": g.previewGroups,
@@ -1779,7 +1779,7 @@ public enum ProfileCodec {
         ]
     }
 
-    private static func encodeVirtualKeyboardConfig(_ v: VirtualKeyboardConfig) -> [String: Any] {
+    internal static func encodeVirtualKeyboardConfig(_ v: VirtualKeyboardConfig) -> [String: Any] {
         [
             "pageOrder": v.pages.map(\.id),
             "pages": v.pages.map(encodeVirtualKeyboardPage),
@@ -1900,7 +1900,7 @@ public enum ProfileCodec {
         return GridStageSpec(rows: rows, cols: cols, keys: keys, labels: labels)
     }
 
-    private static func encodeGridStageSpec(_ s: GridStageSpec) -> [String: Any] {
+    internal static func encodeGridStageSpec(_ s: GridStageSpec) -> [String: Any] {
         [
             "rows": s.rows,
             "cols": s.cols,
@@ -1909,7 +1909,7 @@ public enum ProfileCodec {
         ]
     }
 
-    private static func encodeGridLevelSpec(_ level: GridLevelSpec) -> [String: Any] {
+    internal static func encodeGridLevelSpec(_ level: GridLevelSpec) -> [String: Any] {
         switch level {
         case .single(let stage):
             return [
@@ -2348,7 +2348,7 @@ public enum ProfileCodec {
         )
     }
 
-    private static func encodeVirtualKeyboardPage(_ page: VirtualKeyboardPageSpec) -> [String: Any] {
+    internal static func encodeVirtualKeyboardPage(_ page: VirtualKeyboardPageSpec) -> [String: Any] {
         var grid: [[Any]] = []
         grid.reserveCapacity(page.rows)
         for r in 0..<page.rows {
@@ -2370,7 +2370,7 @@ public enum ProfileCodec {
         ]
     }
 
-    private static func encodeVirtualKeyboardCell(_ cell: VirtualKeyboardCell) -> Any {
+    internal static func encodeVirtualKeyboardCell(_ cell: VirtualKeyboardCell) -> Any {
         if cell.isEmpty {
             return NSNull()
         }

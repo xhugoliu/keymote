@@ -154,6 +154,35 @@ enum KeymoteBrandIcons {
     private static let lock = NSLock()
     private nonisolated(unsafe) static var markDataCache: [Bool: Data] = [:]
     private nonisolated(unsafe) static var markImageCache: [MarkCacheKey: NSImage] = [:]
+    private nonisolated(unsafe) static var cachedAppIcon: NSImage?
+
+    /// Full CrAnE brushed-aluminum App Icon (`AppIcon.icns` in packaged `.app`, falling back to `keymote-app-icon.svg`).
+    static func appIconImage() -> NSImage? {
+        lock.lock()
+        if let cachedAppIcon {
+            lock.unlock()
+            return cachedAppIcon
+        }
+        lock.unlock()
+
+        let resolved: NSImage?
+        if let icnsURL = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
+           let icnsImg = NSImage(contentsOf: icnsURL) {
+            resolved = icnsImg
+        } else if let svgData = RC003IconLibrary.loadNamedSVGData(name: appIconResourceName),
+                  let svgImg = NSImage(data: svgData) {
+            resolved = svgImg
+        } else {
+            resolved = nil
+        }
+
+        if let resolved {
+            lock.lock()
+            cachedAppIcon = resolved
+            lock.unlock()
+        }
+        return resolved
+    }
 
     /// Vector-sized monochrome template `NSImage` for the macOS menu bar and small UI badges.
     /// - Parameter connected: When `true`, renders D-pad & key cutouts; when `false`, renders the solid asleep silhouette.
@@ -206,6 +235,24 @@ enum KeymoteBrandIcons {
             missing.append("\(appIconResourceName).svg")
         }
         return missing
+    }
+}
+
+/// Renders Keymote's full CrAnE App Icon (`AppIcon.icns` / `keymote-app-icon.svg`).
+struct KeymoteAppIconView: View {
+    var size: CGFloat = 56
+
+    var body: some View {
+        if let image = KeymoteBrandIcons.appIconImage() {
+            Image(nsImage: image)
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fit)
+                .frame(width: size, height: size)
+        } else {
+            KeymoteMarkIcon(size: size * 0.5, connected: true)
+                .frame(width: size, height: size)
+        }
     }
 }
 

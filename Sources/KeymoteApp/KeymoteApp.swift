@@ -8,6 +8,7 @@ import KeymoteMac
 final class KeymoteAppDelegate: NSObject, NSApplicationDelegate {
     private let viewModel = AppViewModel()
     private var statusBarController: StatusBarController?
+    private var settingsWindowController: SettingsWindowController?
     private var hudController: HUDWindowController?
     private var gridPointerController: GridPointerController?
     private var virtualKeyboardController: VirtualKeyboardController?
@@ -17,8 +18,14 @@ final class KeymoteAppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        installMinimalMainMenu()
 
-        statusBarController = StatusBarController(viewModel: viewModel)
+        let settings = SettingsWindowController(appViewModel: viewModel)
+        settingsWindowController = settings
+
+        statusBarController = StatusBarController(viewModel: viewModel) { [weak settings] tab in
+            settings?.show(initialTab: tab)
+        }
         hudController = HUDWindowController(viewModel: viewModel)
 
         let initialProfile = viewModel.runtime.currentProfile
@@ -41,8 +48,93 @@ final class KeymoteAppDelegate: NSObject, NSApplicationDelegate {
         viewModel.start()
     }
 
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        // Closing Settings via ⌘W or the close button returns Keymote to background menu-bar mode; only ⌘Q quits.
+        false
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        settingsWindowController?.show()
+        return true
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         viewModel.shutdown()
+    }
+
+    @objc private func openSettingsMenuAction(_ sender: Any?) {
+        settingsWindowController?.show()
+    }
+
+    @objc private func undoSettingsMenuAction(_ sender: Any?) {
+        if let textView = NSApp.keyWindow?.firstResponder as? NSTextView,
+           textView.undoManager?.canUndo == true {
+            textView.undoManager?.undo()
+            return
+        }
+        if let settingsWindowController, settingsWindowController.performUndoIfActive() {
+            return
+        }
+        NSApp.sendAction(Selector(("undo:")), to: nil, from: sender)
+    }
+
+    @objc private func redoSettingsMenuAction(_ sender: Any?) {
+        if let textView = NSApp.keyWindow?.firstResponder as? NSTextView,
+           textView.undoManager?.canRedo == true {
+            textView.undoManager?.redo()
+            return
+        }
+        if let settingsWindowController, settingsWindowController.performRedoIfActive() {
+            return
+        }
+        NSApp.sendAction(Selector(("redo:")), to: nil, from: sender)
+    }
+
+    /// Registers a minimal `NSApp.mainMenu` so `⌘C/⌘V/⌘X/⌘A/⌘Z/⇧⌘Z/⌘W/⌘,` work properly inside
+    /// standard Settings windows even while running under `.accessory` (`LSUIElement = true`).
+    private func installMinimalMainMenu() {
+        let mainMenu = NSMenu()
+
+        // App Menu
+        let appMenuItem = NSMenuItem()
+        let appMenu = NSMenu(title: "Keymote")
+        let prefsItem = NSMenuItem(title: "设置…", action: #selector(openSettingsMenuAction(_:)), keyEquivalent: ",")
+        prefsItem.target = self
+        appMenu.addItem(prefsItem)
+        appMenu.addItem(.separator())
+        appMenu.addItem(NSMenuItem(title: "隐藏 Keymote", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
+        appMenu.addItem(.separator())
+        appMenu.addItem(NSMenuItem(title: "退出 Keymote", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        appMenuItem.submenu = appMenu
+        mainMenu.addItem(appMenuItem)
+
+        // Edit Menu (enables standard copy/paste/select-all in TextFields + Undo/Redo in Settings)
+        let editMenuItem = NSMenuItem()
+        let editMenu = NSMenu(title: "编辑")
+        let undoItem = NSMenuItem(title: "撤销", action: #selector(undoSettingsMenuAction(_:)), keyEquivalent: "z")
+        undoItem.target = self
+        editMenu.addItem(undoItem)
+        let redoItem = NSMenuItem(title: "重做", action: #selector(redoSettingsMenuAction(_:)), keyEquivalent: "Z")
+        redoItem.keyEquivalentModifierMask = [.command, .shift]
+        redoItem.target = self
+        editMenu.addItem(redoItem)
+        editMenu.addItem(.separator())
+        editMenu.addItem(NSMenuItem(title: "剪切", action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
+        editMenu.addItem(NSMenuItem(title: "复制", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
+        editMenu.addItem(NSMenuItem(title: "粘贴", action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
+        editMenu.addItem(NSMenuItem(title: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
+        editMenuItem.submenu = editMenu
+        mainMenu.addItem(editMenuItem)
+
+        // Window Menu (enables ⌘W close window)
+        let windowMenuItem = NSMenuItem()
+        let windowMenu = NSMenu(title: "窗口")
+        windowMenu.addItem(NSMenuItem(title: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
+        windowMenu.addItem(NSMenuItem(title: "最小化", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"))
+        windowMenuItem.submenu = windowMenu
+        mainMenu.addItem(windowMenuItem)
+
+        NSApp.mainMenu = mainMenu
     }
 
     private func installSignalHandlers() {
@@ -281,6 +373,14 @@ enum KeymoteSelfTest {
             let reloaded = ProfileCodec.load(jsonc: exportedDSL)
             guard reloaded.errors.isEmpty, reloaded.profile == builtinProfile else {
                 fputs("Self-test failed: ProfileCodec JSONC export/reload round-trip mismatch\n", stderr)
+                return 1
+            }
+            var modifiedProfile = builtinProfile
+            modifiedProfile.hud.pillPosition = .top
+            let patchDSL = try ProfilePatchEncoder.exportPatchJSON(profile: modifiedProfile)
+            let reloadedPatch = ProfileCodec.load(jsonc: patchDSL)
+            guard reloadedPatch.errors.isEmpty, reloadedPatch.profile == modifiedProfile else {
+                fputs("Self-test failed: ProfilePatchEncoder incremental round-trip mismatch\n", stderr)
                 return 1
             }
             let schemaData = Data(ProfileJSONSchema.generateJSON().utf8)

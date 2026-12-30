@@ -3,13 +3,34 @@ import Darwin
 import Foundation
 import KeymoteCore
 
-/// Immutable snapshot of external declarative configuration state surfaced to the menu bar & HUD.
+/// Result of saving an edited `KeymoteProfile` back to disk from the GUI Settings window.
+public struct ConfigSaveResult: Equatable, Sendable {
+    public let succeeded: Bool
+    public let diagnostics: [ProfileDiagnostic]
+    public let backupFileURL: URL?
+    public let errorMessage: String?
+
+    public init(
+        succeeded: Bool,
+        diagnostics: [ProfileDiagnostic] = [],
+        backupFileURL: URL? = nil,
+        errorMessage: String? = nil
+    ) {
+        self.succeeded = succeeded
+        self.diagnostics = diagnostics
+        self.backupFileURL = backupFileURL
+        self.errorMessage = errorMessage
+    }
+}
+
+/// Immutable snapshot of external declarative configuration state surfaced to the menu bar, HUD & GUI Settings.
 public struct ConfigStateSnapshot: Equatable, Sendable {
     public let configFileURL: URL
     public let schemaFileURL: URL
     public let isCustomFilePresent: Bool
     public let isUsingBuiltinDefault: Bool
     public let hasLoadErrors: Bool
+    public let sourceMetadata: ConfigSourceMetadata
     public let errors: [ProfileDiagnostic]
     public let warnings: [ProfileDiagnostic]
     public let externalCommands: [CommandSpec]
@@ -25,6 +46,7 @@ public struct ConfigStateSnapshot: Equatable, Sendable {
         isCustomFilePresent: Bool = false,
         isUsingBuiltinDefault: Bool = true,
         hasLoadErrors: Bool = false,
+        sourceMetadata: ConfigSourceMetadata = .empty,
         errors: [ProfileDiagnostic] = [],
         warnings: [ProfileDiagnostic] = [],
         externalCommands: [CommandSpec] = [],
@@ -39,6 +61,7 @@ public struct ConfigStateSnapshot: Equatable, Sendable {
         self.isCustomFilePresent = isCustomFilePresent
         self.isUsingBuiltinDefault = isUsingBuiltinDefault
         self.hasLoadErrors = hasLoadErrors
+        self.sourceMetadata = sourceMetadata
         self.errors = errors
         self.warnings = warnings
         self.externalCommands = externalCommands
@@ -354,6 +377,137 @@ public final class ConfigStore: @unchecked Sendable {
         }
     }
 
+    /// Validates and atomically writes an edited `KeymoteProfile` to disk as minimal incremental JSON
+    /// (preserving `extends: "none"` if the existing file opted into full export), updates the file watcher
+    /// SHA256 signature to avoid self-triggered duplicate reloads, and notifies runtime listeners.
+    @discardableResult
+    public func save(
+        profile: KeymoteProfile,
+        announceHUD: Bool = false,
+        createBackup: Bool = false,
+        forceOverwriteOnLoadError: Bool = false,
+        preserveFullExport: Bool? = nil
+    ) -> ConfigSaveResult {
+        var callbackPayload: (KeymoteProfile, ConfigStateSnapshot)?
+
+        let result: ConfigSaveResult = queue.sync {
+            let allowCmds = defaults.bool(forKey: Self.allowExternalCommandsKey)
+
+            if snapshot.hasLoadErrors && !forceOverwriteOnLoadError {
+                return ConfigSaveResult(
+                    succeeded: false,
+                    diagnostics: snapshot.errors,
+                    errorMessage: "当前磁盘配置存在语法错误，请先在外部编辑器修复，或明确确认覆盖并备份原文件"
+                )
+            }
+
+            let diagnostics = ProfileValidator.validate(
+                profile: profile,
+                allowExternalCommands: allowCmds
+            )
+            let errors = diagnostics.filter { $0.severity == .error }
+            guard errors.isEmpty else {
+                return ConfigSaveResult(
+                    succeeded: false,
+                    diagnostics: diagnostics,
+                    errorMessage: errors.first?.formattedSummary ?? "配置校验未通过"
+                )
+            }
+
+            let useFull = preserveFullExport ?? snapshot.sourceMetadata.usesExtendsNone
+            let encodedJSON: String
+            do {
+                encodedJSON = try ProfilePatchEncoder.exportPatchJSON(
+                    profile: profile,
+                    preserveFullExport: useFull
+                )
+            } catch {
+                return ConfigSaveResult(
+                    succeeded: false,
+                    diagnostics: diagnostics,
+                    errorMessage: "配置序列化失败：\(error.localizedDescription)"
+                )
+            }
+
+            let fm = FileManager.default
+            let dir = configFileURL.deletingLastPathComponent()
+            var backupURL: URL?
+            do {
+                if !fm.fileExists(atPath: dir.path) {
+                    try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+                }
+                writeSchemaFileIfDirectoryExistsLocked(force: false)
+
+                if createBackup && fm.fileExists(atPath: configFileURL.path) {
+                    let bakURL = configFileURL.appendingPathExtension("bak")
+                    if fm.fileExists(atPath: bakURL.path) {
+                        try fm.removeItem(at: bakURL)
+                    }
+                    try fm.copyItem(at: configFileURL, to: bakURL)
+                    backupURL = bakURL
+                }
+
+                try encodedJSON.write(to: configFileURL, atomically: true, encoding: .utf8)
+            } catch {
+                return ConfigSaveResult(
+                    succeeded: false,
+                    diagnostics: diagnostics,
+                    backupFileURL: backupURL,
+                    errorMessage: "写入配置文件失败：\(error.localizedDescription)"
+                )
+            }
+
+            let newSig = ConfigFileWatcher.computeSignature(for: configFileURL)
+            watcher.updateKnownSignature(newSig)
+            watcher.rearm()
+
+            let warnings = diagnostics.filter { $0.severity == .warning }
+            let nextMeta = ConfigSourceMetadata(
+                hasComments: false,
+                hasTemplates: false,
+                usesExtendsNone: useFull,
+                usesAppRulesMode: false
+            )
+
+            var noticeText = snapshot.lastNotice
+            var noticeWarn = snapshot.lastNoticeIsWarning
+            if announceHUD {
+                noticeSequence &+= 1
+                noticeText = warnings.isEmpty ? "配置已保存" : "配置已保存（含 \(warnings.count) 条提示）"
+                noticeWarn = false
+            }
+
+            activeProfile = profile
+            snapshot = ConfigStateSnapshot(
+                configFileURL: configFileURL,
+                schemaFileURL: schemaFileURL,
+                isCustomFilePresent: true,
+                isUsingBuiltinDefault: false,
+                hasLoadErrors: false,
+                sourceMetadata: nextMeta,
+                errors: [],
+                warnings: warnings,
+                externalCommands: profile.externalCommands(),
+                allowExternalCommands: allowCmds,
+                lastReloadedAt: Date(),
+                lastNotice: noticeText,
+                lastNoticeIsWarning: noticeWarn,
+                noticeSequence: noticeSequence
+            )
+            callbackPayload = (activeProfile, snapshot)
+            return ConfigSaveResult(
+                succeeded: true,
+                diagnostics: diagnostics,
+                backupFileURL: backupURL
+            )
+        }
+
+        if let (prof, snap) = callbackPayload {
+            onProfileChanged?(prof, snap)
+        }
+        return result
+    }
+
     public func setAllowExternalCommands(_ allowed: Bool) {
         queue.async { [weak self] in
             guard let self else { return }
@@ -372,6 +526,7 @@ public final class ConfigStore: @unchecked Sendable {
                 isCustomFilePresent: self.snapshot.isCustomFilePresent,
                 isUsingBuiltinDefault: self.snapshot.isUsingBuiltinDefault,
                 hasLoadErrors: self.snapshot.hasLoadErrors,
+                sourceMetadata: self.snapshot.sourceMetadata,
                 errors: self.snapshot.errors,
                 warnings: refreshedWarnings,
                 externalCommands: self.activeProfile.externalCommands(),
@@ -396,6 +551,7 @@ public final class ConfigStore: @unchecked Sendable {
                 isCustomFilePresent: self.snapshot.isCustomFilePresent,
                 isUsingBuiltinDefault: self.snapshot.isUsingBuiltinDefault,
                 hasLoadErrors: self.snapshot.hasLoadErrors,
+                sourceMetadata: self.snapshot.sourceMetadata,
                 errors: self.snapshot.errors,
                 warnings: self.snapshot.warnings,
                 externalCommands: self.snapshot.externalCommands,
@@ -494,6 +650,7 @@ public final class ConfigStore: @unchecked Sendable {
             return false
         }
 
+        let sourceMeta = ProfileCodec.inspectSourceMetadata(jsonc: rawText)
         let resolved = ProfileCodec.load(jsonc: rawText, allowExternalCommands: allowCmds)
         if let validProfile = resolved.profile, resolved.errors.isEmpty {
             activeProfile = validProfile
@@ -517,6 +674,7 @@ public final class ConfigStore: @unchecked Sendable {
                 isCustomFilePresent: true,
                 isUsingBuiltinDefault: false,
                 hasLoadErrors: false,
+                sourceMetadata: sourceMeta,
                 errors: [],
                 warnings: warnings,
                 externalCommands: validProfile.externalCommands(),
@@ -542,6 +700,7 @@ public final class ConfigStore: @unchecked Sendable {
                 isCustomFilePresent: true,
                 isUsingBuiltinDefault: snapshot.isUsingBuiltinDefault,
                 hasLoadErrors: true,
+                sourceMetadata: sourceMeta,
                 errors: resolved.errors,
                 warnings: resolved.warnings,
                 externalCommands: activeProfile.externalCommands(),

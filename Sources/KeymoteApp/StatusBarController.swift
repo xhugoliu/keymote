@@ -9,15 +9,21 @@ final class StatusBarController {
     private let statusItem: NSStatusItem
     private let popover: NSPopover
     private let viewModel: AppViewModel
+    private let onOpenSettings: (SettingsTab?) -> Void
     private var cancellable: AnyCancellable?
     private var lastDisplayedConnected: Bool?
 
-    init(viewModel: AppViewModel) {
+    init(viewModel: AppViewModel, onOpenSettings: @escaping (SettingsTab?) -> Void) {
         self.viewModel = viewModel
+        self.onOpenSettings = onOpenSettings
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         self.popover = NSPopover()
         popover.behavior = .transient
-        let hosting = NSHostingController(rootView: MenuBarPopoverView(viewModel: viewModel))
+        let closeAndOpen: (SettingsTab?) -> Void = { [weak popover] tab in
+            popover?.performClose(nil)
+            onOpenSettings(tab)
+        }
+        let hosting = NSHostingController(rootView: MenuBarPopoverView(viewModel: viewModel, onOpenSettings: closeAndOpen))
         hosting.sizingOptions = .preferredContentSize
         popover.contentViewController = hosting
 
@@ -73,6 +79,7 @@ final class StatusBarController {
 
 private struct MenuBarPopoverView: View {
     @ObservedObject var viewModel: AppViewModel
+    let onOpenSettings: (SettingsTab?) -> Void
     @Environment(\.colorScheme) private var colorScheme
 
     private var palette: KM.PopoverPalette {
@@ -422,7 +429,12 @@ private struct MenuBarPopoverView: View {
             }
 
             HStack(spacing: KM.Space.xs) {
-                Button("打开配置") {
+                Button("设置") {
+                    onOpenSettings(cfg.hasLoadErrors ? .configAndSecurity : nil)
+                }
+                .buttonStyle(KMMonochromeButtonStyle(palette: palette, prominent: true, compact: true))
+
+                Button("打开文件") {
                     viewModel.openConfigFile()
                 }
                 .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
@@ -796,37 +808,5 @@ private struct MenuBarPopoverView: View {
                         .strokeBorder(palette.warning.opacity(0.45), lineWidth: KM.Stroke.hairline)
                 )
         )
-    }
-}
-
-private struct KMMonochromeButtonStyle: ButtonStyle {
-    let palette: KM.PopoverPalette
-    var warningHighlight: Bool = false
-    var muted: Bool = false
-    var compact: Bool = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        let radius = compact ? KM.Layout.actionRowInnerRadius : KM.Radius.sm
-        configuration.label
-            .font(compact ? KM.TypeScale.caption(.medium) : KM.TypeScale.label(.medium))
-            .foregroundStyle(
-                warningHighlight
-                    ? palette.warning
-                    : (muted ? palette.inkSecondary : palette.inkPrimary)
-            )
-            .padding(.horizontal, compact ? KM.Space.sm : KM.Space.md)
-            .padding(.vertical, compact ? KM.Space.xxs : KM.Space.xs)
-            .frame(minHeight: compact ? KM.Layout.compactControlHeight : nil)
-            .background(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(configuration.isPressed ? palette.surface : palette.surfaceRaised)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .strokeBorder(
-                                warningHighlight ? palette.warning.opacity(0.60) : palette.line,
-                                lineWidth: KM.Stroke.hairline
-                            )
-                    )
-            )
     }
 }

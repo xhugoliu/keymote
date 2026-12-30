@@ -1,0 +1,445 @@
+import AppKit
+import Combine
+import Foundation
+import KeymoteCore
+import KeymoteMac
+
+enum SettingsTab: String, CaseIterable, Identifiable {
+    case layersAndKeys
+    case appRules
+    case gesturesAndHUD
+    case voice
+    case configAndSecurity
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .layersAndKeys: return "按键与层"
+        case .appRules: return "应用规则"
+        case .gesturesAndHUD: return "手势与外观"
+        case .voice: return "语音"
+        case .configAndSecurity: return "配置与安全"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .layersAndKeys: return "av.remote"
+        case .appRules: return "app.badge"
+        case .gesturesAndHUD: return "slider.horizontal.3"
+        case .voice: return "mic"
+        case .configAndSecurity: return "doc.badge.gearshape"
+        }
+    }
+}
+
+enum AutoSaveStatus: Equatable {
+    case idle
+    case pendingDebounce
+    case saved(Date)
+    case blockedByValidation(Int)
+    case blockedByLoadError
+    case awaitingBackupConsent
+    case externalConflict
+    case failed(String)
+
+    var label: String {
+        switch self {
+        case .idle:
+            return "已同步"
+        case .pendingDebounce:
+            return "正在保存…"
+        case .saved:
+            return "已自动保存"
+        case .blockedByValidation(let count):
+            return "\(count) 处校验错误 · 暂未保存"
+        case .blockedByLoadError:
+            return "磁盘配置有误 · 已暂停保存"
+        case .awaitingBackupConsent:
+            return "待确认备份后写入"
+        case .externalConflict:
+            return "外部文件已更新"
+        case .failed(let msg):
+            return "保存失败：\(msg)"
+        }
+    }
+
+    var isWarning: Bool {
+        switch self {
+        case .idle, .pendingDebounce, .saved:
+            return false
+        case .blockedByValidation, .blockedByLoadError, .awaitingBackupConsent, .externalConflict, .failed:
+            return true
+        }
+    }
+}
+
+/// Central `@MainActor` state store for the Keymote GUI Settings window.
+/// Implements instant debounced auto-save (280 ms) with in-memory Undo/Redo,
+/// Last-Known-Good / hand-authored comment backup guards, external reload reconciliation,
+/// and live RC003 physical-key capture while editing.
+@MainActor
+final class SettingsViewModel: ObservableObject {
+    @Published var selectedTab: SettingsTab = .layersAndKeys
+    @Published var draft: KeymoteProfile
+    @Published var selectedLayerID: LayerID
+    @Published var selectedKeyID: KeyID = .ok
+    @Published var diagnostics: [ProfileDiagnostic] = []
+    @Published var autoSaveStatus: AutoSaveStatus = .idle
+    @Published var livePressedRemoteKey: KeyID?
+    @Published var isRemotePickEnabled: Bool = true
+    @Published var isShortcutRecordingActive: Bool = false
+    @Published var isWindowKey: Bool = false
+    @Published var lastBackupURL: URL?
+    @Published var pendingExternalProfile: KeymoteProfile?
+
+    // Transient UI state (hosted on ObservableObject for CLT-only Swift 6 compatibility without SwiftUIMacros)
+    @Published var showNewLayerSheet: Bool = false
+    @Published var showLayerSettingsPopover: Bool = false
+    @Published var newLayerName: String = ""
+    @Published var newLayerInCycle: Bool = true
+    @Published var pendingDeleteLayerID: LayerID?
+    @Published var pendingDeleteRefs: [String] = []
+    @Published var manualBundleInputs: [Int: String] = [:]
+    @Published var wizardToggleChord: KeyChord = DefaultKeymap.defaultVoiceToggleChord
+    @Published var wizardToggleTapCount: Int = DefaultKeymap.defaultVoiceToggleTapCount
+    @Published var wizardPTTChord: KeyChord = DefaultKeymap.defaultVoicePushToTalkChord
+    @Published var wizardDoubleTapCyclesMic: Bool = true
+    @Published var wizardAppliedFlash: Bool = false
+    @Published var showResetConfirm: Bool = false
+    @Published var copiedPatchToast: Bool = false
+
+    let appViewModel: AppViewModel
+
+    private var lastSyncedProfile: KeymoteProfile
+    private var undoStack: [KeymoteProfile] = []
+    private var redoStack: [KeymoteProfile] = []
+    private var lastCoalesceKey: String?
+    private var lastCoalesceAt: Date = .distantPast
+    private var debounceTask: Task<Void, Never>?
+    private var cancellable: AnyCancellable?
+
+    private var userConfirmedHandAuthoredOverwrite = false
+    private var userConfirmedLoadErrorOverwrite = false
+    private var needsOneTimeBackup = false
+
+    private static let maxUndoDepth = 50
+    private static let debounceNanoseconds: UInt64 = 280_000_000
+
+    init(appViewModel: AppViewModel) {
+        self.appViewModel = appViewModel
+        let initial = appViewModel.runtime.currentProfile
+        self.draft = initial
+        self.lastSyncedProfile = initial
+        self.selectedLayerID = initial.keymap.allOrderedLayerIDs.first ?? initial.keymap.baseLayerID
+        refreshDiagnostics()
+
+        cancellable = appViewModel.$snapshot
+            .receive(on: RunLoop.main)
+            .sink { [weak self] snap in
+                self?.handleRuntimeSnapshotUpdate(snap)
+            }
+    }
+
+    var snapshot: RuntimeStateSnapshot {
+        appViewModel.snapshot
+    }
+
+    var canUndo: Bool { !undoStack.isEmpty }
+    var canRedo: Bool { !redoStack.isEmpty }
+
+    var validationErrors: [ProfileDiagnostic] {
+        diagnostics.filter { $0.severity == .error }
+    }
+
+    var validationWarnings: [ProfileDiagnostic] {
+        diagnostics.filter { $0.severity == .warning }
+    }
+
+    var isDirty: Bool {
+        draft != lastSyncedProfile
+    }
+
+    var currentLayer: Layer? {
+        draft.keymap.layers[selectedLayerID]
+    }
+
+    var patchJSONPreview: String {
+        let useFull = snapshot.config.sourceMetadata.usesExtendsNone
+        return (try? ProfilePatchEncoder.exportPatchJSON(profile: draft, preserveFullExport: useFull))
+            ?? "// 无法生成预览"
+    }
+
+    // MARK: - Window & Hardware Capture Lifecycle
+
+    func setWindowKey(_ isKey: Bool) {
+        isWindowKey = isKey
+        if !isKey {
+            livePressedRemoteKey = nil
+        }
+        syncKeyCaptureHandler()
+    }
+
+    func setRemotePickEnabled(_ enabled: Bool) {
+        isRemotePickEnabled = enabled
+        if !enabled {
+            livePressedRemoteKey = nil
+        }
+        syncKeyCaptureHandler()
+    }
+
+    func setShortcutRecordingActive(_ active: Bool) {
+        isShortcutRecordingActive = active
+        syncKeyCaptureHandler()
+    }
+
+    func syncKeyCaptureHandler() {
+        let shouldCapture = isWindowKey && (isShortcutRecordingActive || (selectedTab == .layersAndKeys && isRemotePickEnabled))
+        guard shouldCapture else {
+            appViewModel.runtime.setKeyCaptureHandler(nil)
+            return
+        }
+        appViewModel.runtime.setKeyCaptureHandler { [weak self] edge in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if edge.kind == .down {
+                    self.livePressedRemoteKey = edge.key
+                    if !self.isShortcutRecordingActive && self.selectedTab == .layersAndKeys {
+                        self.selectedKeyID = edge.key
+                    }
+                } else if self.livePressedRemoteKey == edge.key {
+                    self.livePressedRemoteKey = nil
+                }
+            }
+            return true
+        }
+    }
+
+    func prepareForWindowOpen() {
+        let latest = appViewModel.runtime.currentProfile
+        if !isDirty {
+            draft = latest
+            lastSyncedProfile = latest
+            ensureValidSelectedLayer()
+            refreshDiagnostics()
+            updateBlockedStatusIfNeeded()
+        }
+        setWindowKey(true)
+    }
+
+    func handleWindowWillClose() {
+        setWindowKey(false)
+        appViewModel.runtime.setKeyCaptureHandler(nil)
+        flushPendingSaveImmediately()
+    }
+
+    // MARK: - Profile Mutation, Undo / Redo & Debounced Auto-Save
+
+    func mutate(coalesceKey: String? = nil, _ transform: (inout KeymoteProfile) -> Void) {
+        var next = draft
+        transform(&next)
+        guard next != draft else { return }
+
+        let now = Date()
+        let shouldCoalesce = (coalesceKey != nil && coalesceKey == lastCoalesceKey && now.timeIntervalSince(lastCoalesceAt) < 0.85)
+        if !shouldCoalesce {
+            undoStack.append(draft)
+            if undoStack.count > Self.maxUndoDepth {
+                undoStack.removeFirst(undoStack.count - Self.maxUndoDepth)
+            }
+            redoStack.removeAll()
+        }
+        lastCoalesceKey = coalesceKey
+        lastCoalesceAt = now
+
+        draft = next
+        ensureValidSelectedLayer()
+        refreshDiagnostics()
+        scheduleAutoSave()
+    }
+
+    func undo() {
+        guard let previous = undoStack.popLast() else { return }
+        redoStack.append(draft)
+        lastCoalesceKey = nil
+        draft = previous
+        ensureValidSelectedLayer()
+        refreshDiagnostics()
+        scheduleAutoSave()
+    }
+
+    func redo() {
+        guard let next = redoStack.popLast() else { return }
+        undoStack.append(draft)
+        lastCoalesceKey = nil
+        draft = next
+        ensureValidSelectedLayer()
+        refreshDiagnostics()
+        scheduleAutoSave()
+    }
+
+    /// Confirms first-time overwrite of a hand-commented / templated file (creates `.bak`) and saves immediately.
+    func confirmBackupAndEnableAutoSave() {
+        userConfirmedHandAuthoredOverwrite = true
+        needsOneTimeBackup = true
+        commitSaveNow()
+    }
+
+    /// Confirms overwriting a broken disk file (`hasLoadErrors == true`) with current valid draft (creates `.bak`).
+    func confirmOverwriteBrokenFileWithBackup() {
+        userConfirmedLoadErrorOverwrite = true
+        userConfirmedHandAuthoredOverwrite = true
+        needsOneTimeBackup = true
+        commitSaveNow()
+    }
+
+    /// Discards local unsaved/conflicting draft and reloads the active profile from disk.
+    func adoptExternalProfile() {
+        debounceTask?.cancel()
+        let latest = pendingExternalProfile ?? appViewModel.runtime.currentProfile
+        pendingExternalProfile = nil
+        undoStack.append(draft)
+        redoStack.removeAll()
+        draft = latest
+        lastSyncedProfile = latest
+        ensureValidSelectedLayer()
+        refreshDiagnostics()
+        autoSaveStatus = .idle
+    }
+
+    /// Keeps current GUI draft when external file changed and writes it back to disk immediately.
+    func overwriteExternalWithDraft() {
+        pendingExternalProfile = nil
+        commitSaveNow()
+    }
+
+    func resetToBuiltinDefault() {
+        mutate { profile in
+            profile = KeymoteProfile.builtinDefault()
+        }
+    }
+
+    func flushPendingSaveImmediately() {
+        guard debounceTask != nil else { return }
+        debounceTask?.cancel()
+        debounceTask = nil
+        commitSaveNow()
+    }
+
+    // MARK: - Internal Save Pipeline
+
+    private func scheduleAutoSave() {
+        debounceTask?.cancel()
+
+        if !validationErrors.isEmpty {
+            autoSaveStatus = .blockedByValidation(validationErrors.count)
+            return
+        }
+        if snapshot.config.hasLoadErrors && !userConfirmedLoadErrorOverwrite {
+            autoSaveStatus = .blockedByLoadError
+            return
+        }
+        if snapshot.config.sourceMetadata.requiresOverwriteNotice && !userConfirmedHandAuthoredOverwrite {
+            autoSaveStatus = .awaitingBackupConsent
+            return
+        }
+
+        autoSaveStatus = .pendingDebounce
+        debounceTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(nanoseconds: Self.debounceNanoseconds)
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+            self?.debounceTask = nil
+            self?.commitSaveNow()
+        }
+    }
+
+    private func commitSaveNow() {
+        refreshDiagnostics()
+        if !validationErrors.isEmpty {
+            autoSaveStatus = .blockedByValidation(validationErrors.count)
+            return
+        }
+        if snapshot.config.hasLoadErrors && !userConfirmedLoadErrorOverwrite {
+            autoSaveStatus = .blockedByLoadError
+            return
+        }
+        if snapshot.config.sourceMetadata.requiresOverwriteNotice && !userConfirmedHandAuthoredOverwrite {
+            autoSaveStatus = .awaitingBackupConsent
+            return
+        }
+
+        let previousPillPosition = lastSyncedProfile.hud.pillPosition
+        let result = appViewModel.runtime.saveProfile(
+            draft,
+            announceHUD: false,
+            createBackup: needsOneTimeBackup,
+            forceOverwriteOnLoadError: userConfirmedLoadErrorOverwrite
+        )
+
+        if result.succeeded {
+            if let bak = result.backupFileURL {
+                lastBackupURL = bak
+            }
+            needsOneTimeBackup = false
+            userConfirmedLoadErrorOverwrite = false
+            lastSyncedProfile = draft
+            pendingExternalProfile = nil
+            autoSaveStatus = .saved(Date())
+
+            if draft.hud.pillPosition != previousPillPosition {
+                appViewModel.runtime.flashHUDNotice("状态胶囊 · \(draft.hud.pillPosition.displayLabel)")
+            }
+        } else {
+            autoSaveStatus = .failed(result.errorMessage ?? "保存失败")
+        }
+    }
+
+    private func handleRuntimeSnapshotUpdate(_ snap: RuntimeStateSnapshot) {
+        refreshDiagnostics()
+
+        let runtimeProfile = appViewModel.runtime.currentProfile
+        if runtimeProfile != lastSyncedProfile {
+            if !isDirty {
+                draft = runtimeProfile
+                lastSyncedProfile = runtimeProfile
+                pendingExternalProfile = nil
+                ensureValidSelectedLayer()
+                refreshDiagnostics()
+                autoSaveStatus = .idle
+            } else {
+                pendingExternalProfile = runtimeProfile
+                autoSaveStatus = .externalConflict
+            }
+        } else {
+            updateBlockedStatusIfNeeded()
+        }
+    }
+
+    private func updateBlockedStatusIfNeeded() {
+        if !validationErrors.isEmpty {
+            autoSaveStatus = .blockedByValidation(validationErrors.count)
+        } else if snapshot.config.hasLoadErrors && !userConfirmedLoadErrorOverwrite {
+            autoSaveStatus = .blockedByLoadError
+        } else if isDirty && snapshot.config.sourceMetadata.requiresOverwriteNotice && !userConfirmedHandAuthoredOverwrite {
+            autoSaveStatus = .awaitingBackupConsent
+        }
+    }
+
+    private func refreshDiagnostics() {
+        diagnostics = ProfileValidator.validate(
+            profile: draft,
+            allowExternalCommands: snapshot.config.allowExternalCommands
+        )
+    }
+
+    private func ensureValidSelectedLayer() {
+        if draft.keymap.layers[selectedLayerID] == nil {
+            selectedLayerID = draft.keymap.allOrderedLayerIDs.first ?? draft.keymap.baseLayerID
+        }
+    }
+}

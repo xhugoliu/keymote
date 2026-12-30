@@ -106,12 +106,50 @@ enum RC003Geometry {
 
 // MARK: - 3B Restrained Brushed-Metallic RC003 Illustration View
 
+enum RC003SurfaceStyle: Equatable, Sendable {
+    /// Full-screen dark HUD overlay (`OverviewOverlayView`) with deeper ambient shadow.
+    case darkOverlay
+    /// Adaptive light/dark Settings window paper/graphite canvas (no dark backdrop box required).
+    case adaptiveSurface
+}
+
 /// True-proportion (`3.943 : 1`) RC003 remote body with restrained satin-silver aluminum finish,
 /// matching silver top keys, seamless charcoal 5-way D-pad ring with tactile cardinal micro-dots,
 /// tight lower 3×2 cluster, seamless volume pill, and open lower NFC / grip expanse.
 struct RC003RemoteView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let width: CGFloat
-    let hud: HUDSnapshot
+    let pressedKey: KeyID?
+    let boundKeys: Set<KeyID>
+    let selectedKey: KeyID?
+    let surfaceStyle: RC003SurfaceStyle
+    let onSelectKey: ((KeyID) -> Void)?
+
+    init(
+        width: CGFloat,
+        pressedKey: KeyID? = nil,
+        boundKeys: Set<KeyID> = [],
+        selectedKey: KeyID? = nil,
+        surfaceStyle: RC003SurfaceStyle = .darkOverlay,
+        onSelectKey: ((KeyID) -> Void)? = nil
+    ) {
+        self.width = width
+        self.pressedKey = pressedKey
+        self.boundKeys = boundKeys
+        self.selectedKey = selectedKey
+        self.surfaceStyle = surfaceStyle
+        self.onSelectKey = onSelectKey
+    }
+
+    init(width: CGFloat, hud: HUDSnapshot) {
+        self.width = width
+        self.pressedKey = hud.pressedKey
+        self.boundKeys = Set(hud.keySummaries.keys)
+        self.selectedKey = nil
+        self.surfaceStyle = .darkOverlay
+        self.onSelectKey = nil
+    }
 
     private var bodySize: CGSize { RC003Geometry.bodySize(width: width) }
     private var w: CGFloat { bodySize.width }
@@ -185,17 +223,19 @@ struct RC003RemoteView: View {
                     shellShape
                         .strokeBorder(
                             LinearGradient(
-                                colors: [Color.white.opacity(0.45), Color.black.opacity(0.35)],
+                                colors: isLightPaperSurface
+                                    ? [Color.black.opacity(0.14), Color.black.opacity(0.32)]
+                                    : [Color.white.opacity(0.45), Color.black.opacity(0.35)],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             ),
-                            lineWidth: 1.0
+                            lineWidth: KM.Stroke.regular
                         )
                 )
                 .shadow(
-                    color: KM.Shadow.remoteColor,
-                    radius: KM.Shadow.remoteRadius,
-                    y: KM.Shadow.remoteY
+                    color: isLightPaperSurface ? KM.Shadow.remotePaperColor : KM.Shadow.remoteColor,
+                    radius: isLightPaperSurface ? KM.Shadow.remotePaperRadius : KM.Shadow.remoteRadius,
+                    y: isLightPaperSurface ? KM.Shadow.remotePaperY : KM.Shadow.remoteY
                 )
 
             // 2. Top silver buttons (Power / Voice) — rendered from canonical SVG icons
@@ -241,22 +281,37 @@ struct RC003RemoteView: View {
 
     // MARK: - Subcomponents
 
+    private var isLightPaperSurface: Bool {
+        surfaceStyle == .adaptiveSurface && colorScheme == .light
+    }
+
     private func point(x: CGFloat, y: CGFloat) -> CGPoint {
         CGPoint(x: x * w, y: y * w)
     }
 
     private func isPressed(_ key: KeyID) -> Bool {
-        hud.pressedKey == key
+        pressedKey == key
     }
 
     private func isBound(_ key: KeyID) -> Bool {
-        hud.keySummaries[key] != nil
+        boundKeys.contains(key)
+    }
+
+    private func isSelected(_ key: KeyID) -> Bool {
+        selectedKey == key
+    }
+
+    private func selectIfInteractive(_ key: KeyID) {
+        onSelectKey?(key)
     }
 
     /// Top metallic silver button (Power / Voice) matching real RC003.
+    /// Keeps authentic satin-silver material when selected (framed by crisp dark focus ring);
+    /// inverts to dark ink only on physical key press.
     private func silverRoundKey(_ key: KeyID) -> some View {
         let d = w * RC003Geometry.topButtonDiameter
         let pressed = isPressed(key)
+        let selected = isSelected(key)
         let bound = isBound(key)
 
         return ZStack {
@@ -265,14 +320,16 @@ struct RC003RemoteView: View {
                 .fill(Color(white: 0.12))
                 .frame(width: d + 1.8, height: d + 1.8)
 
-            // Brushed silver keycap (inverts cleanly to dark ink when pressed)
+            // Brushed silver keycap (inverts only when physically pressed)
             Circle()
                 .fill(
                     pressed
                         ? AnyShapeStyle(KM.Overlay.emphasisInk)
                         : AnyShapeStyle(
                             LinearGradient(
-                                colors: [Color(white: 0.86), Color(white: 0.72), Color(white: 0.64)],
+                                colors: selected
+                                    ? [Color(white: 0.94), Color(white: 0.80), Color(white: 0.72)]
+                                    : [Color(white: 0.86), Color(white: 0.72), Color(white: 0.64)],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
@@ -280,8 +337,10 @@ struct RC003RemoteView: View {
                 )
                 .overlay(
                     Circle().strokeBorder(
-                        pressed ? KM.Overlay.emphasisFill : Color.white.opacity(bound ? 0.65 : 0.35),
-                        lineWidth: pressed ? 1.25 : 0.85
+                        pressed
+                            ? KM.Overlay.emphasisFill
+                            : (selected ? KM.Overlay.emphasisInk : Color.white.opacity(bound ? 0.65 : 0.35)),
+                        lineWidth: selected ? KM.Stroke.emphasis : (pressed ? 1.25 : 0.85)
                     )
                 )
                 .frame(width: d, height: d)
@@ -290,12 +349,21 @@ struct RC003RemoteView: View {
                 .foregroundStyle(
                     pressed
                         ? KM.Overlay.emphasisFill
-                        : Color(white: bound ? 0.16 : 0.34)
+                        : Color(white: (bound || selected) ? 0.10 : 0.34)
                 )
+
+            if selected && !pressed {
+                Circle()
+                    .strokeBorder(KM.Overlay.emphasisInk.opacity(0.85), lineWidth: KM.Stroke.emphasis)
+                    .frame(width: d + 7.0, height: d + 7.0)
+            }
         }
+        .contentShape(Circle())
+        .onTapGesture { selectIfInteractive(key) }
     }
 
-    /// Seamless anodized charcoal 5-way D-pad ring with 90° annular press highlights & micro-dots.
+    /// Seamless anodized charcoal 5-way D-pad ring with distinct pressed (solid inversion) vs
+    /// selected (preserves authentic matte-black finish with crisp focus ring & subtle lift).
     private var dpadAssembly: some View {
         let outerD = w * RC003Geometry.dpadOuterDiameter
         let okD = w * RC003Geometry.okDiameter
@@ -304,6 +372,7 @@ struct RC003RemoteView: View {
         let dotOrbit = w * RC003Geometry.dpadDotOrbitRadius
         let dotD = max(2.2, w * RC003Geometry.dpadDotDiameter)
         let okPressed = isPressed(.ok)
+        let okSelected = isSelected(.ok)
         let okBound = isBound(.ok)
 
         return ZStack {
@@ -318,7 +387,7 @@ struct RC003RemoteView: View {
                 .overlay(Circle().strokeBorder(Self.darkRimGradient, lineWidth: 1.0))
                 .frame(width: outerD, height: outerD)
 
-            // Active 90° annular sector highlight when any D-pad direction is pressed
+            // Interactive 90° annular sectors: pressed -> full inversion; selected -> restrained luminance lift + crisp arc
             ForEach(
                 [
                     (KeyID.up, -135.0, -45.0),
@@ -328,37 +397,52 @@ struct RC003RemoteView: View {
                 ],
                 id: \.0
             ) { dirKey, startDeg, endDeg in
-                if isPressed(dirKey) {
-                    AnnularSectorShape(
-                        innerRadius: okR + 1.5,
-                        outerRadius: outerR - 1.0,
-                        startAngle: .degrees(startDeg),
-                        endAngle: .degrees(endDeg)
+                let pressed = isPressed(dirKey)
+                let selected = isSelected(dirKey)
+                let sector = AnnularSectorShape(
+                    innerRadius: okR + 1.5,
+                    outerRadius: outerR - 1.0,
+                    startAngle: .degrees(startDeg),
+                    endAngle: .degrees(endDeg)
+                )
+                sector
+                    .fill(
+                        pressed
+                            ? KM.Overlay.emphasisFill
+                            : (selected ? Color.white.opacity(0.18) : Color.clear)
                     )
-                    .fill(KM.Overlay.emphasisFill)
+                    .overlay(
+                        sector.stroke(
+                            selected && !pressed ? KM.Overlay.emphasisFill.opacity(0.88) : Color.clear,
+                            lineWidth: KM.Stroke.emphasis
+                        )
+                    )
                     .frame(width: outerD, height: outerD)
-                }
+                    .contentShape(sector)
+                    .onTapGesture { selectIfInteractive(dirKey) }
             }
 
             // 4 subtle cardinal tactile micro-dots (authentic RC003 detail)
-            dpadMicroDot(.up, size: dotD).offset(y: -dotOrbit)
-            dpadMicroDot(.down, size: dotD).offset(y: dotOrbit)
-            dpadMicroDot(.left, size: dotD).offset(x: -dotOrbit)
-            dpadMicroDot(.right, size: dotD).offset(x: dotOrbit)
+            dpadMicroDot(.up, size: dotD).offset(y: -dotOrbit).allowsHitTesting(false)
+            dpadMicroDot(.down, size: dotD).offset(y: dotOrbit).allowsHitTesting(false)
+            dpadMicroDot(.left, size: dotD).offset(x: -dotOrbit).allowsHitTesting(false)
+            dpadMicroDot(.right, size: dotD).offset(x: dotOrbit).allowsHitTesting(false)
 
             // Recessed center OK button seam
             Circle()
                 .fill(Color(white: 0.05))
                 .frame(width: okD + 2.0, height: okD + 2.0)
 
-            // Flush matte center OK button (no "OK" text, matching physical RC003)
+            // Flush matte-black center OK button (preserves charcoal finish on select; inverts only when pressed)
             Circle()
                 .fill(
                     okPressed
                         ? AnyShapeStyle(KM.Overlay.emphasisFill)
                         : AnyShapeStyle(
                             LinearGradient(
-                                colors: [Color(white: 0.175), Color(white: 0.235)],
+                                colors: okSelected
+                                    ? [Color(white: 0.24), Color(white: 0.30)]
+                                    : [Color(white: 0.175), Color(white: 0.235)],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
@@ -368,31 +452,43 @@ struct RC003RemoteView: View {
                     Circle().strokeBorder(
                         okPressed
                             ? KM.Overlay.emphasisFill
-                            : (okBound ? Color.white.opacity(0.28) : Color.white.opacity(0.10)),
-                        lineWidth: okPressed ? 1.25 : 0.9
+                            : (okSelected ? KM.Overlay.emphasisFill.opacity(0.92) : (okBound ? Color.white.opacity(0.28) : Color.white.opacity(0.10))),
+                        lineWidth: okSelected ? 1.75 : (okPressed ? 1.25 : 0.9)
                     )
                 )
                 .frame(width: okD, height: okD)
+                .overlay(
+                    // Subtle center focus dot only when selected (never turns OK into a stark white disc)
+                    Circle()
+                        .fill(okSelected && !okPressed ? KM.Overlay.emphasisFill.opacity(0.85) : Color.clear)
+                        .frame(width: max(3.5, okD * 0.10), height: max(3.5, okD * 0.10))
+                )
+                .contentShape(Circle())
+                .onTapGesture { selectIfInteractive(.ok) }
         }
         .frame(width: outerD + 3, height: outerD + 3)
     }
 
     private func dpadMicroDot(_ key: KeyID, size: CGFloat) -> some View {
         let pressed = isPressed(key)
+        let selected = isSelected(key)
         let bound = isBound(key)
+        let dotSize = selected && !pressed ? size * 1.45 : size
         return Circle()
             .fill(
                 pressed
                     ? KM.Overlay.emphasisInk
-                    : Color.white.opacity(bound ? 0.55 : 0.20)
+                    : (selected ? KM.Overlay.emphasisFill : Color.white.opacity(bound ? 0.55 : 0.20))
             )
-            .frame(width: size, height: size)
+            .frame(width: dotSize, height: dotSize)
     }
 
     /// Matte-black circular button for Back, Home, Menu, and TV.
+    /// Keeps charcoal keycap material on selection with a crisp white rim + outer ink focus ring.
     private func darkRoundKey(_ key: KeyID, iconScale: CGFloat) -> some View {
         let d = w * RC003Geometry.lowerButtonDiameter
         let pressed = isPressed(key)
+        let selected = isSelected(key)
         let bound = isBound(key)
 
         return ZStack {
@@ -401,13 +497,23 @@ struct RC003RemoteView: View {
                 .frame(width: d + 2.0, height: d + 2.0)
 
             Circle()
-                .fill(pressed ? AnyShapeStyle(KM.Overlay.emphasisFill) : AnyShapeStyle(Self.darkCapGradient))
+                .fill(
+                    pressed
+                        ? AnyShapeStyle(KM.Overlay.emphasisFill)
+                        : AnyShapeStyle(
+                            selected
+                                ? LinearGradient(colors: [Color(white: 0.24), Color(white: 0.30)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                                : Self.darkCapGradient
+                        )
+                )
                 .overlay(
                     Circle().strokeBorder(
                         pressed
                             ? AnyShapeStyle(KM.Overlay.emphasisFill)
-                            : (bound ? AnyShapeStyle(Self.darkRimGradient) : AnyShapeStyle(Color.white.opacity(0.10))),
-                        lineWidth: pressed ? 1.25 : 0.9
+                            : (selected
+                                ? AnyShapeStyle(KM.Overlay.emphasisFill.opacity(0.92))
+                                : (bound ? AnyShapeStyle(Self.darkRimGradient) : AnyShapeStyle(Color.white.opacity(0.10)))),
+                        lineWidth: selected ? 1.75 : (pressed ? 1.25 : 0.9)
                     )
                 )
                 .frame(width: d, height: d)
@@ -416,17 +522,27 @@ struct RC003RemoteView: View {
                 .foregroundStyle(
                     pressed
                         ? KM.Overlay.emphasisInk
-                        : Color.white.opacity(bound ? 0.88 : 0.34)
+                        : (selected ? KM.Overlay.emphasisFill : Color.white.opacity(bound ? 0.88 : 0.34))
                 )
+
+            if selected && !pressed {
+                Circle()
+                    .strokeBorder(KM.Overlay.emphasisInk.opacity(0.75), lineWidth: KM.Stroke.regular)
+                    .frame(width: d + 5.5, height: d + 5.5)
+            }
         }
+        .contentShape(Circle())
+        .onTapGesture { selectIfInteractive(key) }
     }
 
-    /// Seamless capsule volume rocker with gentle upper/lower dish shading & half-clip press highlight.
+    /// Seamless capsule volume rocker with gentle upper/lower dish shading & distinct pressed vs selected feedback.
     private var volumeRocker: some View {
         let pillW = w * RC003Geometry.lowerButtonDiameter
         let pillH = w * RC003Geometry.volumeHeight
         let upPressed = isPressed(.volUp)
         let downPressed = isPressed(.volDown)
+        let upSelected = isSelected(.volUp)
+        let downSelected = isSelected(.volDown)
         let upBound = isBound(.volUp)
         let downBound = isBound(.volDown)
         let glyphOffset = (RC003Geometry.homeY - RC003Geometry.backY) * w / 2.0
@@ -469,24 +585,26 @@ struct RC003RemoteView: View {
                     .frame(width: pillW, height: pillW)
                     .offset(y: glyphOffset)
 
-                // Crisp inverted press highlight clipped to upper or lower half
-                if upPressed {
-                    VStack(spacing: 0) {
-                        KM.Overlay.emphasisFill
-                        Color.clear
-                    }
-                } else if downPressed {
-                    VStack(spacing: 0) {
-                        Color.clear
-                        KM.Overlay.emphasisFill
-                    }
+                // Pressed -> full half inversion; Selected -> subtle luminous charcoal lift + hairline divider
+                VStack(spacing: 0) {
+                    (upPressed ? KM.Overlay.emphasisFill : (upSelected ? Color.white.opacity(0.18) : Color.clear))
+                        .contentShape(Rectangle())
+                        .onTapGesture { selectIfInteractive(.volUp) }
+                    (downPressed ? KM.Overlay.emphasisFill : (downSelected ? Color.white.opacity(0.18) : Color.clear))
+                        .contentShape(Rectangle())
+                        .onTapGesture { selectIfInteractive(.volDown) }
                 }
             }
             .frame(width: pillW, height: pillH)
             .clipShape(Capsule(style: .continuous))
             .overlay(
                 Capsule(style: .continuous)
-                    .strokeBorder(Self.darkRimGradient, lineWidth: 0.9)
+                    .strokeBorder(
+                        (upSelected || downSelected)
+                            ? AnyShapeStyle(KM.Overlay.emphasisFill.opacity(0.90))
+                            : AnyShapeStyle(Self.darkRimGradient),
+                        lineWidth: (upSelected || downSelected) ? 1.75 : 0.9
+                    )
             )
 
             // Crisp `+` and `−` canonical SVG silkscreen symbols aligned with Back & Home centers
@@ -494,17 +612,19 @@ struct RC003RemoteView: View {
                 .foregroundStyle(
                     upPressed
                         ? KM.Overlay.emphasisInk
-                        : Color.white.opacity(upBound ? 0.88 : 0.34)
+                        : (upSelected ? KM.Overlay.emphasisFill : Color.white.opacity(upBound ? 0.88 : 0.34))
                 )
                 .offset(y: -glyphOffset)
+                .allowsHitTesting(false)
 
             RC003KeyIcon(key: .volDown, size: pillW * 0.40)
                 .foregroundStyle(
                     downPressed
                         ? KM.Overlay.emphasisInk
-                        : Color.white.opacity(downBound ? 0.88 : 0.34)
+                        : (downSelected ? KM.Overlay.emphasisFill : Color.white.opacity(downBound ? 0.88 : 0.34))
                 )
                 .offset(y: glyphOffset)
+                .allowsHitTesting(false)
         }
         .frame(width: pillW + 2.0, height: pillH + 2.0)
     }

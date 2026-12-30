@@ -95,6 +95,7 @@
    - ✅ 内置无焦点 D-Pad 虚拟键盘（`ToolID.virtualKeyboard`，5 页 10×5 正交布局含留白跳空 + 中英文条件标点渲染 + 顶排标准数字 `1–0` + 成对自动置中符号宏 + 独立 `Keypad` 小键盘 + 常用编辑快捷 + `F1–F20` 与原生 macOS 系统合并页 + `p31n` 风格左右可叠加粘滞/锁定修饰键 + `返/主/音±` 长按快切左修饰 + `菜单` 长按 Carbon 中英切换；与物理层彻底共用统一 `Action` 四分类抽象 `EngineAction / InputAction / OSAction / MacroAction`，工具内部控制隔离于 `VirtualKeyboardControl`）；
    - ✅ 多麦源选择与 `RC003` BLE ATVV 无线麦（`CoreAudio` 麦源枚举与会话级临时切麦恢复、`语音` 键双击盲切、自动过滤 `AutoAggregate` 私有设备、`CoreBluetooth` ATVV 16 kHz IMA-ADPCM 与 `2A19`/`2BED` 电量采集、MIT 洁净自研 `KeymoteMic.driver` CoreAudio HAL 驱动，真机验证通过）；
    - ✅ 开放全量外部声明式配置热重载（详见 [config-spec.md](config-spec.md)：顶层 `KeymoteProfile`、零三方依赖 JSONC 扁平 DSL、`builtin:default` 增量覆盖与 `templates`、虚拟键盘 `pages`/`pageOrder` 逐格与整页定制、网格指针 `levels` 拓扑定制、自动导出 `keymote.schema.json`、`--validate-config` CLI、父目录原子保存热重载 + Last-Known-Good 回滚、静动分离与 `runCommand` 安全总开关、3+ 层菜单栏下拉与 App-Aware Bundle ID 辅助复制）；
-   - ⏳ 可视化 GUI 配置页面与方向键快捷工具盘（切 App / 系统控制 / 自定义动作）。
+   - ✅ 原生 CrAnE 极简 GUI 设置窗口（核心 5 页：按键与层 / 应用规则 / 手势与外观 / 语音 / 配置与安全；280ms 防抖自动保存 + 50 步撤销重做 + `ProfilePatchEncoder` 最小增量 Diff 写回与手写注释/模板自动 `.bak` 备份；自适应纸面交互式 `RC003` 画布与物理键防误触拾取；左右纯修饰键录制器；自定义令牌悬浮滚动条；开窗进入 Dock 与 `⌘Tab`、`⌘W` 仅关窗回落菜单栏、`⌘Q` 退出）；
+   - ⏳ GUI 工具基础参数页与方向键快捷工具盘（切 App / 系统控制 / 自定义动作）。
 3. **Phase 3 — 多端延展（macOS / Windows / Linux）**：
    - 待单端交互与 `KeymoteProfile` 配置协议稳定后，按 [v1-architecture-spec.md 第 9 节](v1-architecture-spec.md#9-长期演进边界开放用户配置与多端macos--windows--linux预留) 推进跨平台抽象（`primary` 逻辑主修饰键、`AppMatcher`、`DeviceProfile`、Win/Linux HID 与输入后端）。

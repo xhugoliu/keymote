@@ -4,9 +4,9 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
 
 ## Current Phase (Gate)
 - **Hardware recon complete**: `Tools/HIDProbe` has validated the physical `RC003` unit on macOS 27.
-- **Current stage**: **Phase 1–2 (`v0.9.4`)**: Core 1KRO engine with out-of-the-box 3-layer default preset (`窗口 / 标签 / 影音`), zero-mode one-shot app-entry auto-switching (mainstream browsers → `tab`, mainstream media apps incl. Apple Music → `media`, unmatched apps keep the currently selected layer), configurable 5-position HUD pill (`hud.pillPosition`: `top/bottom/left/right/center`, default `bottom`), Grid Pointer, Virtual Keyboard (dynamic grid sizing + persistent dock position memory defaulting to `bottom`), interactive native `⌘Tab` App Switcher (`ToolID.appSwitcher`), Voice Microphone Source & BLE ATVV (`Drivers/KeymoteMic`), custom RC003+Pointer vector App Icon (`AppIcon.icns`) & monochrome menu bar mark (`keymote-mark.svg`), and **100%-Complete External Declarative JSONC Config + Directory-Level Hot-Reload + JSON Schema + `--validate-config` CLI + External Command Security Gate** (`SwiftPM` package: `KeymoteCore` + `KeymoteMac` + `KeymoteApp` + `Drivers/KeymoteMic` + 78 Swift Testing unit tests).
+- **Current stage**: **Phase 1–2 (`v0.10.0`)**: Core 1KRO engine with out-of-the-box 3-layer default preset (`窗口 / 标签 / 影音`), zero-mode one-shot app-entry auto-switching (mainstream browsers → `tab`, mainstream media apps incl. Apple Music → `media`, unmatched apps keep the currently selected layer), configurable 5-position HUD pill (`hud.pillPosition`: `top/bottom/left/right/center`, default `bottom`), Grid Pointer, Virtual Keyboard (dynamic grid sizing + persistent dock position memory defaulting to `bottom`), interactive native `⌘Tab` App Switcher (`ToolID.appSwitcher`), Voice Microphone Source & BLE ATVV (`Drivers/KeymoteMic`), custom RC003+Pointer vector App Icon (`AppIcon.icns`) & monochrome menu bar mark (`keymote-mark.svg`), **100%-Complete External Declarative JSONC Config + Directory-Level Hot-Reload + JSON Schema + `--validate-config` CLI + External Command Security Gate**, and **Native CrAnE GUI Settings Window (`v0.10.0`)** (Dock & `⌘Tab` visible while open, `⌘W` returns to menu bar background, `⌘Q` quits; custom token-driven floating scrollbar; instant 280ms debounced auto-save; minimal incremental Diff writeback via `ProfilePatchEncoder`; adaptive paper-surface interactive `RC003` canvas with live hardware key pick; left/right pure-modifier shortcut recorder; 50-step Undo/Redo; `SwiftPM` package: `KeymoteCore` + `KeymoteMac` + `KeymoteApp` + `Drivers/KeymoteMic` + 88 Swift Testing unit tests).
 - **Pre-`1.0.0` rapid iteration (breaking changes allowed)**: While in `0.x.y`, prioritize clean, minimal architecture over backward compatibility. Breaking changes to internal APIs, engine semantics, and external config schema/DSL are explicitly allowed — **do NOT add or retain legacy config compatibility shims, deprecated aliases, or migration warnings** unless explicitly requested by the user.
-- Do **not** scaffold remaining unrequested Phase 2/3 features (GUI config window, Tool Palette, Windows/Linux ports) without explicit user confirmation.
+- Do **not** scaffold remaining unrequested Phase 2/3 features (GUI Tools tab / OSK matrix editor, Tool Palette, Windows/Linux ports) without explicit user confirmation.
 
 ## Documentation Truth Hierarchy
 1. **Verified Hardware Ground Truth (DO NOT contradict)**:
@@ -50,22 +50,26 @@ Sources/
 ├── KeymoteCore/                 # Pure Foundation: KeyID/LayerID/ToolID (CodingKeyRepresentable),
 │                                # Action/KeyChord, Keymap (cycleLayerIDs/allOrderedLayerIDs),
 │                                # VoiceSource, DefaultKeymap, Config/{KeymoteProfile, JSONCPreprocessor,
-│                                # KeyChordDSL, ProfileCodec, ProfileValidator, ProfileJSONSchema},
+│                                # KeyChordDSL, ProfileCodec, ProfilePatchEncoder, ProfileEditingHelpers,
+│                                # ProfileValidator, ProfileJSONSchema},
 │                                # RC003ReportParser + HIDEdgeTracker, ATVVProtocol + IMAADPCMDecoder,
 │                                # KeymoteEngine (1KRO state machine), Tools/{GridPointer,VirtualKeyboard,AppSwitcher}Engine
 ├── KeymoteMac/                  # macOS drivers: Permissions (HID/AX/BT), NativeKeyShield (hidutil),
-│                                # RC003HIDSource, FrontmostAppMonitor, CGEventKeySynthesizer,
+│                                # RC003HIDSource, FrontmostAppMonitor, CGEventKeySynthesizer, KeyChordRecorderCodec,
 │                                # ContinuousMotionDriver (120Hz pointer + CGScrollPhase scroll),
-│                                # InputSourceManager (Carbon TIS), Config/ConfigStore (+ ConfigFileWatcher),
+│                                # InputSourceManager (Carbon TIS), Config/ConfigStore (+ ConfigFileWatcher + save),
 │                                # Audio/{AudioInputDeviceManager, VirtualMicOutput, RC003BLEAudioSource,
 │                                # VoiceSessionCoordinator}, ActionExecutor (ToolRouter/command gate), KeymoteRuntime
 └── KeymoteApp/                  # Menu bar app (LSUIElement, 3+ layer dropdown, config/security controls,
                                  # voice mic picker & battery), full-takeover Overview (cycle/on-demand/tools),
+                                 # Settings/{SettingsWindowController,SettingsViewModel,SettingsRootView,
+                                 # SettingsControls,KeyChordRecorderView,ActionEditorView,LayersAndKeysTabView,
+                                 # AppRulesTabView,GesturesAndHUDTabView,VoiceSettingsTabView,ConfigAndSecurityTabView},
                                  # HUDWindowController, ToolCoordinator, GridPointerController, VirtualKeyboardController, AppSwitcherController
 Drivers/KeymoteMic/              # Clean-room MIT CoreAudio HAL virtual mic plugin (KeymoteMic.driver)
 Tests/
-├── KeymoteCoreTests/            # 60 Swift Testing unit tests across 8 suites (CLT-only safe, no XCTest)
-└── KeymoteMacTests/             # 18 Swift Testing unit tests across 4 suites (Config/Audio/Voice/Shield/Glide)
+├── KeymoteCoreTests/            # 66 Swift Testing unit tests across 9 suites (CLT-only safe, no XCTest)
+└── KeymoteMacTests/             # 22 Swift Testing unit tests across 5 suites (Config/Save/Recorder/Audio/Voice/Shield/Glide)
 scripts/
 ├── build-app.sh                 # Tests, builds release KeymoteApp, generates AppIcon.icns, signs & installs /Applications/Keymote.app
 ├── build-icon.sh                # Renders keymote-app-icon.svg -> HIG-padded AppIcon.icns via qlmanage + CoreGraphics + iconutil
@@ -86,7 +90,7 @@ docs/
 ```
 
 ```sh
-swift test --enable-swift-testing --disable-xctest   # Run all 78 unit tests (CLT-only safe)
+swift test --enable-swift-testing --disable-xctest   # Run all 88 unit tests (CLT-only safe)
 ./scripts/setup-codesign.sh                          # One-time local self-signed cert (keeps TCC permissions)
 ./scripts/build-app.sh --install --launch            # Test, build, sign, install /Applications/Keymote.app & launch
 ./scripts/install-mic-driver.sh                      # Build & install clean-room MIT KeymoteMic.driver

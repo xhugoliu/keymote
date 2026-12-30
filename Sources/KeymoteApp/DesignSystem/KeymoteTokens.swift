@@ -74,6 +74,9 @@ enum KM {
         let activeFill: Color
         let activeInk: Color
         let warning: Color
+        let scrollbarThumb: Color
+        let scrollbarThumbHover: Color
+        let scrollbarTrackHover: Color
 
         static let light = PopoverPalette(
             canvas: Color(white: 0.933),                                      // #EEEEEE (CrAnE E)
@@ -86,7 +89,10 @@ enum KM {
             inkMuted: Color(white: 0.533),                                    // #888888
             activeFill: Color(white: 0.090),                                  // #171717
             activeInk: Color(white: 0.933),                                   // #EEEEEE
-            warning: Color(red: 0.70, green: 0.42, blue: 0.18)                // Editorial terracotta
+            warning: Color(red: 0.70, green: 0.42, blue: 0.18),               // Editorial terracotta
+            scrollbarThumb: Color(white: 0.090).opacity(0.22),
+            scrollbarThumbHover: Color(white: 0.090).opacity(0.50),
+            scrollbarTrackHover: Color(white: 0.090).opacity(0.06)
         )
 
         static let dark = PopoverPalette(
@@ -100,7 +106,10 @@ enum KM {
             inkMuted: Color(white: 0.420),                                    // #6B6B6B
             activeFill: Color(white: 0.933),                                  // #EEEEEE
             activeInk: Color(white: 0.090),                                   // #171717
-            warning: Overlay.signalWarning                                    // #D1945C
+            warning: Overlay.signalWarning,                                   // #D1945C
+            scrollbarThumb: Color(white: 0.933).opacity(0.24),
+            scrollbarThumbHover: Color(white: 0.933).opacity(0.52),
+            scrollbarTrackHover: Color(white: 0.933).opacity(0.08)
         )
 
         static func forScheme(_ scheme: ColorScheme) -> PopoverPalette {
@@ -208,6 +217,23 @@ enum KM {
 
         /// Compact button / control canonical minimum height (aligns compact buttons with ellipsis menu trigger).
         static let compactControlHeight: CGFloat = 22
+
+        /// Settings window geometry (strict 2pt/4pt module & exact concentric corners).
+        static let settingsSidebarWidth: CGFloat = 172
+        static let settingsHeaderHeight: CGFloat = 52
+        static let settingsControlHeight: CGFloat = 28
+        static let settingsIconButtonSize: CGFloat = 28
+        static let settingsRemoteStageWidth: CGFloat = 284
+        static let settingsCardInset: CGFloat = Space.md                                              // 12 pt
+        static let settingsCardOuterRadius: CGFloat = Radius.concentric(inner: Radius.xs, inset: Space.md) // 16 pt
+        static let settingsStatusDotSize: CGFloat = 6
+
+        /// Custom CrAnE floating overlay scrollbar metrics (strict 2pt/4pt module, zero classic gutter).
+        static let scrollbarThickness: CGFloat = 4
+        static let scrollbarHoverThickness: CGFloat = 6
+        static let scrollbarInset: CGFloat = Space.xxs        // 4 pt from edge
+        static let scrollbarMinThumbLength: CGFloat = 32
+        static let scrollbarHitWidth: CGFloat = 14
     }
 
     enum Stroke {
@@ -224,6 +250,10 @@ enum KM {
         static let remoteColor = Color.black.opacity(0.48)
         static let remoteRadius: CGFloat = 18
         static let remoteY: CGFloat = 8
+
+        static let remotePaperColor = Color.black.opacity(0.20)
+        static let remotePaperRadius: CGFloat = 14
+        static let remotePaperY: CGFloat = 6
     }
 
     // MARK: - Motion (Reduce-Motion Aware)
@@ -250,5 +280,57 @@ extension Color {
         let g = Double((value >> 8) & 0xFF) / 255.0
         let b = Double(value & 0xFF) / 255.0
         self.init(red: r, green: g, blue: b)
+    }
+}
+
+// MARK: - Shared CrAnE Monochrome Button Style (Menu Bar Popover & Settings Window)
+
+struct KMMonochromeButtonStyle: ButtonStyle {
+    let palette: KM.PopoverPalette
+    var warningHighlight: Bool = false
+    var prominent: Bool = false
+    var muted: Bool = false
+    var compact: Bool = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        let radius = compact ? KM.Layout.actionRowInnerRadius : KM.Radius.sm
+        let fg: Color = if prominent {
+            palette.activeInk
+        } else if warningHighlight {
+            palette.warning
+        } else if muted {
+            palette.inkSecondary
+        } else {
+            palette.inkPrimary
+        }
+
+        let bg: Color = if prominent {
+            configuration.isPressed ? palette.activeFill.opacity(0.82) : palette.activeFill
+        } else {
+            configuration.isPressed ? palette.surface : palette.surfaceRaised
+        }
+
+        let border: Color = if prominent {
+            palette.activeFill
+        } else if warningHighlight {
+            palette.warning.opacity(0.60)
+        } else {
+            palette.line
+        }
+
+        return configuration.label
+            .font(compact ? KM.TypeScale.caption(.medium) : KM.TypeScale.label(.medium))
+            .foregroundStyle(fg)
+            .padding(.horizontal, compact ? KM.Space.sm : KM.Space.md)
+            .padding(.vertical, compact ? KM.Space.xxs : KM.Space.xs)
+            .frame(minHeight: compact ? KM.Layout.compactControlHeight : KM.Layout.settingsControlHeight)
+            .background(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(bg)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: radius, style: .continuous)
+                            .strokeBorder(border, lineWidth: KM.Stroke.hairline)
+                    )
+            )
     }
 }

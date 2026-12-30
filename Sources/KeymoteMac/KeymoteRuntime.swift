@@ -71,6 +71,7 @@ public final class KeymoteRuntime: @unchecked Sendable {
     private var lastShieldVerifyNs: UInt64 = 0
     private var statusMessage: String = "正在初始化…"
     private var onStateChanged: (@Sendable (RuntimeStateSnapshot) -> Void)?
+    private var keyCaptureHandler: (@Sendable (PhysicalKeyEdge) -> Bool)?
 
     private static let shieldVerifyIntervalNs: UInt64 = 30_000_000_000
 
@@ -159,6 +160,9 @@ public final class KeymoteRuntime: @unchecked Sendable {
                     }
                 }
                 for edge in edges {
+                    if let capture = self.keyCaptureHandler, capture(edge) {
+                        continue
+                    }
                     self.processLocked(.keyEdge(edge))
                 }
             }
@@ -453,6 +457,58 @@ public final class KeymoteRuntime: @unchecked Sendable {
 
     public func reloadConfigFromDisk() {
         configStore?.reloadNow(announce: true)
+    }
+
+    /// Saves an edited `KeymoteProfile` through `ConfigStore` (atomic minimal diff write + watcher signature sync)
+    /// or applies directly in memory when running without a `ConfigStore`.
+    @discardableResult
+    public func saveProfile(
+        _ profile: KeymoteProfile,
+        announceHUD: Bool = false,
+        createBackup: Bool = false,
+        forceOverwriteOnLoadError: Bool = false,
+        preserveFullExport: Bool? = nil
+    ) -> ConfigSaveResult {
+        if let configStore {
+            return configStore.save(
+                profile: profile,
+                announceHUD: announceHUD,
+                createBackup: createBackup,
+                forceOverwriteOnLoadError: forceOverwriteOnLoadError,
+                preserveFullExport: preserveFullExport
+            )
+        }
+        let diags = ProfileValidator.validate(profile: profile, allowExternalCommands: executor.allowExternalCommands)
+        let errs = diags.filter { $0.severity == .error }
+        guard errs.isEmpty else {
+            return ConfigSaveResult(succeeded: false, diagnostics: diags, errorMessage: errs.first?.formattedSummary)
+        }
+        reloadProfile(profile)
+        return ConfigSaveResult(succeeded: true, diagnostics: diags)
+    }
+
+    /// Installs or clears a temporary physical-key capture interceptor (used by the Settings GUI so pressing
+    /// RC003 buttons highlights/selects keys safely instead of firing system actions like `Cmd+Q`).
+    public func setKeyCaptureHandler(_ handler: (@Sendable (PhysicalKeyEdge) -> Bool)?) {
+        engineQueue.async { [weak self] in
+            guard let self else { return }
+            if handler != nil && self.keyCaptureHandler == nil {
+                self.cancelAllTimersLocked()
+                self.executor.emergencyReleaseAll()
+            }
+            self.keyCaptureHandler = handler
+        }
+    }
+
+    /// Flashes a short non-activating HUD status pill message (used e.g. to live-preview `hud.pillPosition`).
+    public func flashHUDNotice(_ message: String) {
+        guard !message.isEmpty else { return }
+        engineQueue.async { [weak self] in
+            guard let self else { return }
+            self.lastActionNotice = message
+            self.actionNoticeSequence &+= 1
+            self.emitSnapshotLocked()
+        }
     }
 
     public func ensureStarterConfigFile() throws -> URL {
