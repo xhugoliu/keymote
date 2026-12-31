@@ -1216,4 +1216,81 @@ struct KeymoteEngineTests {
         #expect(reset.hud.activeLayerID == .base)
         #expect(reset.hud.source == .regular)
     }
+
+    @Test("浮窗空闲倒计时检查点严格覆盖 10/5/4/3/2/1 秒并适配自定义超时")
+    func overlayIdleCountdownCheckpointsAcrossTimeouts() {
+        let base = ms(1_000)
+
+        let cp30 = OverlayIdleCountdown.checkpoints(startNs: base, deadlineNs: base + ms(30_000))
+        #expect(cp30.map(\.remainingSeconds) == [10, 5, 4, 3, 2, 1])
+        #expect(cp30.map(\.fireAtNs) == [
+            base + ms(20_000),
+            base + ms(25_000),
+            base + ms(26_000),
+            base + ms(27_000),
+            base + ms(28_000),
+            base + ms(29_000),
+        ])
+
+        let cp60 = OverlayIdleCountdown.checkpoints(startNs: base, deadlineNs: base + ms(60_000))
+        #expect(cp60.map(\.remainingSeconds) == [10, 5, 4, 3, 2, 1])
+        #expect(cp60.first?.fireAtNs == base + ms(50_000))
+
+        // 10s timeout omits 10s so opening the overlay never flashes immediately at t = 0
+        let cp10 = OverlayIdleCountdown.checkpoints(startNs: base, deadlineNs: base + ms(10_000))
+        #expect(cp10.map(\.remainingSeconds) == [5, 4, 3, 2, 1])
+        #expect(cp10.first?.fireAtNs == base + ms(5_000))
+
+        let cp5 = OverlayIdleCountdown.checkpoints(startNs: base, deadlineNs: base + ms(5_000))
+        #expect(cp5.map(\.remainingSeconds) == [4, 3, 2, 1])
+
+        #expect(OverlayIdleCountdown.checkpoints(startNs: base, deadlineNs: base + ms(1_000)).isEmpty)
+        #expect(OverlayIdleCountdown.checkpoints(startNs: base, deadlineNs: base).isEmpty)
+    }
+
+    @Test("工具盘与应用切换纳入统一 30 秒空闲退出，且按住工具内按键时延后退出、松手续期")
+    func overlayIdleCoversPaletteAndAppSwitcherAndDefersToolKeyHold() {
+        var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+
+        // 1. Tool Palette (TV double-tap): holding right arrow defers idle timeout; releasing refreshes 30s; idle closes it
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(100))))
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(130))))
+        let palOpen = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(180))))
+        #expect(palOpen.effects == [.cancelTimer(.doubleTap), .openTool(.toolPalette), .scheduleTimer(.overlayIdle, fireAtNs: ms(30_180))])
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(210))))
+
+        let holdRight = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(5_000))))
+        #expect(holdRight.effects == [
+            .forwardToTool(toolID: .toolPalette, edge: .init(key: .right, kind: .down, timestampNs: ms(5_000))),
+            .scheduleTimer(.overlayIdle, fireAtNs: ms(35_000)),
+        ])
+        #expect(engine.isActivelyHoldingAnyKey)
+
+        // Firing overlayIdle while tool key is still held must defer instead of closing mid-navigation
+        let deferred = engine.handle(.timerFired(.overlayIdle, atNs: ms(35_000)))
+        #expect(deferred.effects == [.scheduleTimer(.overlayIdle, fireAtNs: ms(65_000))])
+        #expect(deferred.hud.activeToolID == .toolPalette)
+
+        // Releasing the deferred tool key restarts a fresh 30s window from release time
+        let releaseRight = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(36_000))))
+        #expect(releaseRight.effects == [
+            .forwardToTool(toolID: .toolPalette, edge: .init(key: .right, kind: .up, timestampNs: ms(36_000))),
+            .scheduleTimer(.overlayIdle, fireAtNs: ms(66_000)),
+        ])
+        #expect(!engine.isActivelyHoldingAnyKey)
+
+        let palIdle = engine.handle(.timerFired(.overlayIdle, atNs: ms(66_000)))
+        #expect(palIdle.effects == [.closeTool(.toolPalette)])
+        #expect(palIdle.hud.activeToolID == nil)
+
+        // 2. App Switcher (TV hold): schedules 30s idle timer and closes cleanly on timeout
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(70_000))))
+        let asOpen = engine.handle(.timerFired(.hold, atNs: ms(70_220)))
+        #expect(asOpen.effects == [.openTool(.appSwitcher), .scheduleTimer(.overlayIdle, fireAtNs: ms(100_220))])
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(70_260))))
+
+        let asIdle = engine.handle(.timerFired(.overlayIdle, atNs: ms(100_220)))
+        #expect(asIdle.effects == [.closeTool(.appSwitcher)])
+        #expect(asIdle.hud.activeToolID == nil)
+    }
 }

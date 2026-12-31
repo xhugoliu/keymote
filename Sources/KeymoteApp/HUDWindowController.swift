@@ -8,6 +8,10 @@ import SwiftUI
 final class HUDPillBannerModel: ObservableObject {
     @Published var text: String?
     @Published var isWarning: Bool = false
+    @Published var countdownOverlayIcon: String?
+    @Published var countdownOverlayTitle: String?
+    @Published var countdownSeconds: Int?
+    @Published var alignmentOverride: HUDPillPosition?
 }
 
 /// Manages two non-activating, click-through overlay panels:
@@ -28,13 +32,18 @@ final class HUDWindowController {
     private var lastVoiceNoticeSequence: UInt64
     private var lastConfigNoticeSequence: UInt64
     private var lastActionNoticeSequence: UInt64
+    private var lastOverlayCountdownSequence: UInt64
     private var bannerClearWorkItem: DispatchWorkItem?
+    private var countdownClearWorkItem: DispatchWorkItem?
     private var latestSnapshot: RuntimeStateSnapshot?
+
+    private static let overlayPillLevel = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1)
 
     init(viewModel: AppViewModel) {
         self.lastVoiceNoticeSequence = viewModel.snapshot.voice.noticeSequence
         self.lastConfigNoticeSequence = viewModel.snapshot.config.noticeSequence
         self.lastActionNoticeSequence = viewModel.snapshot.actionNoticeSequence
+        self.lastOverlayCountdownSequence = viewModel.snapshot.overlayIdleCountdownSequence
         self.pillPanel = Self.makeNonActivatingPanel(
             rootView: LayerPillRootView(viewModel: viewModel, bannerModel: bannerModel),
             level: .statusBar
@@ -125,7 +134,60 @@ final class HUDWindowController {
             }
         }
 
+        let isOverlayActive = (snapshot.hud.activeToolID != nil) || snapshot.hud.isOverviewInteractive
+        if !isOverlayActive || snapshot.overlayIdleCountdownSeconds == nil {
+            clearOverlayCountdown()
+        } else if snapshot.overlayIdleCountdownSequence != lastOverlayCountdownSequence,
+                  let sec = snapshot.overlayIdleCountdownSeconds {
+            lastOverlayCountdownSequence = snapshot.overlayIdleCountdownSequence
+            let (icon, title) = overlayIdentity(for: snapshot)
+            // 10s acts as an early heads-up (1.8s flash, then disappears cleanly until 5s);
+            // 5/4/3/2/1 ticks arrive 1s apart so 1.4s keeps them seamlessly visible without flicker.
+            let duration: TimeInterval = (sec > 5) ? 1.8 : 1.4
+            flashOverlayCountdown(icon: icon, title: title, seconds: sec, duration: duration)
+        }
+
         updatePanels(snapshot: snapshot)
+    }
+
+    private func overlayIdentity(for snapshot: RuntimeStateSnapshot) -> (icon: String, title: String) {
+        if let toolID = snapshot.hud.activeToolID {
+            if let ref = snapshot.hud.availableTools.first(where: { $0.id == toolID }) {
+                return (ref.icon, ref.name)
+            }
+            return (KeymoteIconCatalog.defaultToolIcon(for: toolID), toolID.displayName)
+        }
+        return ("square.grid.2x2", L10n.tr("hud.pill.overviewTitle"))
+    }
+
+    private func flashOverlayCountdown(icon: String, title: String, seconds: Int, duration: TimeInterval) {
+        countdownClearWorkItem?.cancel()
+        bannerModel.countdownOverlayIcon = icon
+        bannerModel.countdownOverlayTitle = title
+        bannerModel.countdownSeconds = seconds
+        let item = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.bannerModel.countdownOverlayIcon = nil
+            self.bannerModel.countdownOverlayTitle = nil
+            self.bannerModel.countdownSeconds = nil
+            self.bannerModel.alignmentOverride = nil
+            if let latest = self.latestSnapshot {
+                self.updatePanels(snapshot: latest)
+            }
+        }
+        countdownClearWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
+    }
+
+    private func clearOverlayCountdown() {
+        countdownClearWorkItem?.cancel()
+        countdownClearWorkItem = nil
+        if bannerModel.countdownSeconds != nil || bannerModel.alignmentOverride != nil {
+            bannerModel.countdownOverlayIcon = nil
+            bannerModel.countdownOverlayTitle = nil
+            bannerModel.countdownSeconds = nil
+            bannerModel.alignmentOverride = nil
+        }
     }
 
     private func flashBanner(text: String, isWarning: Bool, duration: TimeInterval) {
@@ -145,25 +207,37 @@ final class HUDWindowController {
     }
 
     private func updatePanels(snapshot: RuntimeStateSnapshot) {
-        // When an interactive Tool (e.g., Grid Pointer / Virtual Keyboard) has taken over the screen, keep HUD quiet.
+        let screen = activeMouseScreen()
+        let isOverlayActive = (snapshot.hud.activeToolID != nil) || snapshot.hud.isOverviewInteractive
+        let hasOverlayCountdown = isOverlayActive && (bannerModel.countdownSeconds != nil)
+
+        // When an interactive Tool (e.g., Grid Pointer / Virtual Keyboard / Tool Palette / App Switcher)
+        // owns the screen, keep regular HUD banners quiet and only surface the idle countdown pill above it.
         if snapshot.hud.activeToolID != nil {
-            pillPanel.orderOut(nil)
             overlayPanel.orderOut(nil)
+            if hasOverlayCountdown {
+                presentPillPanel(snapshot: snapshot, screen: screen, forOverlayCountdown: true)
+            } else {
+                pillPanel.orderOut(nil)
+            }
             return
         }
 
-        let screen = activeMouseScreen()
-
         if snapshot.hud.showOverview {
-            pillPanel.orderOut(nil)
             if let frame = screen?.frame {
                 overlayPanel.setFrame(frame, display: true)
             }
             overlayPanel.orderFrontRegardless()
+            if hasOverlayCountdown {
+                presentPillPanel(snapshot: snapshot, screen: screen, forOverlayCountdown: true)
+            } else {
+                pillPanel.orderOut(nil)
+            }
             return
         }
 
         overlayPanel.orderOut(nil)
+        bannerModel.alignmentOverride = nil
 
         let isTransient: Bool = if case .transient = snapshot.hud.source { true } else { false }
         let hasVoiceActivity = snapshot.voice.isToggleSessionActive ||
@@ -181,6 +255,21 @@ final class HUDWindowController {
             return
         }
 
+        presentPillPanel(snapshot: snapshot, screen: screen, forOverlayCountdown: false)
+    }
+
+    private func presentPillPanel(
+        snapshot: RuntimeStateSnapshot,
+        screen: NSScreen?,
+        forOverlayCountdown: Bool
+    ) {
+        let (position, extraVerticalOffset) = resolvePillPlacement(
+            snapshot: snapshot,
+            forOverlayCountdown: forOverlayCountdown
+        )
+        bannerModel.alignmentOverride = forOverlayCountdown ? position : nil
+        pillPanel.level = forOverlayCountdown ? Self.overlayPillLevel : .statusBar
+
         if let visibleFrame = screen?.visibleFrame {
             let shadowPad = KM.Layout.shadowCanvasPad
             let edge = KM.Layout.screenEdge
@@ -190,7 +279,7 @@ final class HUDWindowController {
                 width: contentWidth + shadowPad * 2,
                 height: pillHeightBudget + shadowPad * 2
             )
-            let origin: CGPoint = switch snapshot.hudConfig.pillPosition {
+            let origin: CGPoint = switch position {
             case .center:
                 CGPoint(
                     x: visibleFrame.midX - size.width / 2,
@@ -199,12 +288,12 @@ final class HUDWindowController {
             case .top:
                 CGPoint(
                     x: visibleFrame.midX - size.width / 2,
-                    y: visibleFrame.maxY - size.height - edge + shadowPad
+                    y: visibleFrame.maxY - size.height - edge - extraVerticalOffset + shadowPad
                 )
             case .bottom:
                 CGPoint(
                     x: visibleFrame.midX - size.width / 2,
-                    y: visibleFrame.minY + edge - shadowPad
+                    y: visibleFrame.minY + edge + extraVerticalOffset - shadowPad
                 )
             case .left:
                 CGPoint(
@@ -225,6 +314,62 @@ final class HUDWindowController {
         pillPanel.orderFrontRegardless()
     }
 
+    /// Resolves collision-free placement for the idle countdown pill across all 5 overlays while
+    /// respecting the user's configured `hud.pillPosition` wherever it does not overlap active chrome.
+    private func resolvePillPlacement(
+        snapshot: RuntimeStateSnapshot,
+        forOverlayCountdown: Bool
+    ) -> (position: HUDPillPosition, extraVerticalOffset: CGFloat) {
+        let preferred = snapshot.hudConfig.pillPosition
+        guard forOverlayCountdown else { return (preferred, 0) }
+
+        if let toolID = snapshot.hud.activeToolID {
+            switch toolID {
+            case .virtualKeyboard:
+                let rawDock = UserDefaults.standard.string(forKey: VirtualKeyboardController.dockPositionDefaultsKey)
+                let dock = rawDock.flatMap(VirtualKeyboardDockPosition.init(rawValue:)) ?? .bottom
+                switch (preferred, dock) {
+                case (.bottom, .bottom): return (.top, 0)
+                case (.top, .top): return (.bottom, 0)
+                case (.left, .left): return (.right, 0)
+                case (.right, .right): return (.left, 0)
+                default: return (preferred, 0)
+                }
+
+            case .toolPalette:
+                return (preferred == .center ? .top : preferred, 0)
+
+            case .gridPointer:
+                if preferred == .bottom {
+                    return (.bottom, 48)
+                }
+                return (preferred, 0)
+
+            case .appSwitcher:
+                if preferred == .bottom {
+                    return (.bottom, 48)
+                }
+                if preferred == .center {
+                    return (.top, 0)
+                }
+                return (preferred, 0)
+
+            default:
+                return (preferred, 0)
+            }
+        }
+
+        // Full-screen interactive Overview: top tab bar + bottom footer bar + centered RC003 diagram.
+        switch preferred {
+        case .bottom, .center:
+            return (.bottom, 48)
+        case .top:
+            return (.top, 52)
+        case .left, .right:
+            return (preferred, 0)
+        }
+    }
+
     private func activeMouseScreen() -> NSScreen? {
         let mouseLocation = NSEvent.mouseLocation
         return NSScreen.screens.first { NSMouseInRect(mouseLocation, $0.frame, false) }
@@ -238,7 +383,7 @@ struct LayerPillRootView: View {
     @ObservedObject var bannerModel: HUDPillBannerModel
 
     private var pillAlignment: Alignment {
-        switch viewModel.snapshot.hudConfig.pillPosition {
+        switch bannerModel.alignmentOverride ?? viewModel.snapshot.hudConfig.pillPosition {
         case .center: return .center
         case .top: return .top
         case .bottom: return .bottom
@@ -251,7 +396,12 @@ struct LayerPillRootView: View {
         let hud = viewModel.snapshot.hud
         let voice = viewModel.snapshot.voice
         let sourceBadge = hud.source.badgeText
+        let isOverlayActive = (hud.activeToolID != nil) || hud.isOverviewInteractive
+        let countdownSeconds = isOverlayActive ? bannerModel.countdownSeconds : nil
         let pillActivity: (text: String, warning: Bool)? = {
+            if let sec = countdownSeconds {
+                return (L10n.tr("hud.pill.overlayIdleCountdown", sec), sec <= 5)
+            }
             if voice.isPushToTalkActive {
                 if let elapsed = voice.remoteStreamElapsedSec {
                     let remaining = max(0, ATVVProtocol.firmwareSessionCapSeconds - elapsed)
@@ -271,18 +421,25 @@ struct LayerPillRootView: View {
             return nil
         }()
 
+        let leadingIcon = countdownSeconds != nil
+            ? (bannerModel.countdownOverlayIcon ?? "timer")
+            : hud.activeLayerIcon
+        let leadingTitle = countdownSeconds != nil
+            ? (bannerModel.countdownOverlayTitle ?? L10n.tr("hud.pill.overviewTitle"))
+            : hud.activeLayerName
+
         HStack(spacing: KM.Space.sm) {
-            Image(systemName: hud.activeLayerIcon)
+            Image(systemName: leadingIcon)
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(pillActivity?.warning == true ? KM.Overlay.signalWarning : KM.Overlay.inkPrimary)
 
-            Text(hud.activeLayerName)
+            Text(leadingTitle)
                 .font(KM.TypeScale.body(.semibold))
                 .foregroundStyle(KM.Overlay.inkPrimary)
                 .lineLimit(1)
                 .fixedSize()
 
-            if let sourceBadge {
+            if countdownSeconds == nil, let sourceBadge {
                 Text(sourceBadge)
                     .font(KM.TypeScale.caption(.medium, mono: true))
                     .foregroundStyle(KM.Overlay.inkSecondary)
@@ -306,7 +463,7 @@ struct LayerPillRootView: View {
                     .frame(width: KM.Stroke.regular, height: 12)
 
                 Text(activity.text)
-                    .font(KM.TypeScale.label(.medium, mono: true))
+                    .font(KM.TypeScale.label(.medium, mono: true).monospacedDigit())
                     .foregroundStyle(activity.warning ? KM.Overlay.signalWarning : KM.Overlay.inkPrimary)
                     .lineLimit(1)
                     .fixedSize()

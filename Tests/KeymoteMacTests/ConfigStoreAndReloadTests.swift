@@ -467,6 +467,75 @@ struct ConfigStoreAndReloadTests {
         #expect(latestSnap.value?.hud.showOverview == false)
     }
 
+    @Test("KeymoteRuntime 浮窗空闲倒计时胶囊发出提醒、按键立即取消且超时自动关闭浮窗")
+    func runtimeOverlayIdleCountdownEmitsAndCancelsOnInput() async throws {
+        final class MockKeySource: KeyEventSource, @unchecked Sendable {
+            var onKeyEdges: (@Sendable ([PhysicalKeyEdge]) -> Void)?
+            var onConnectionChanged: (@Sendable (RC003DeviceInfo?) -> Void)?
+            var onStatusChanged: (@Sendable (KeySourceStatus) -> Void)?
+            func start() {}
+            func stop() {}
+        }
+
+        var keymap = DefaultKeymap.make()
+        keymap.timing.overlayIdleTimeoutMs = 1_400 // fires 1s countdown warning at +400ms, auto-dismiss at +1400ms
+
+        let keySource = MockKeySource()
+        let runtime = KeymoteRuntime(
+            keymap: keymap,
+            keySource: keySource,
+            shield: NativeKeyShield(commandRunner: { _ in HidutilCommandResult(status: 0, stdout: "", stderr: "") })
+        )
+        let latestSnap = AtomicBox<RuntimeStateSnapshot?>(nil)
+        runtime.setStateObserver { snap in
+            latestSnap.value = snap
+        }
+        runtime.start(enableShield: false)
+        defer { runtime.stop() }
+
+        // 1. Open Overview -> wait for 1s countdown warning -> key press immediately clears countdown & refreshes timer
+        runtime.performAction(.toggleOverview)
+        runtime.flushEngineQueueForTesting()
+        #expect(latestSnap.value?.hud.isOverviewInteractive == true)
+        #expect(latestSnap.value?.overlayIdleCountdownSeconds == nil)
+
+        try await waitUntil(timeoutMs: 1_200) {
+            latestSnap.value?.overlayIdleCountdownSeconds == 1 &&
+                (latestSnap.value?.overlayIdleCountdownSequence ?? 0) >= 1
+        }
+        #expect(latestSnap.value?.hud.isOverviewInteractive == true)
+
+        let pressNs = MonotonicClock.nowNanoseconds()
+        keySource.onKeyEdges?([
+            PhysicalKeyEdge(key: .right, kind: .down, timestampNs: pressNs),
+            PhysicalKeyEdge(key: .right, kind: .up, timestampNs: pressNs + 10_000_000),
+        ])
+        runtime.flushEngineQueueForTesting()
+        #expect(latestSnap.value?.hud.isOverviewInteractive == true)
+        #expect(latestSnap.value?.overlayIdleCountdownSeconds == nil)
+
+        // Close Overview manually
+        keySource.onKeyEdges?([
+            PhysicalKeyEdge(key: .back, kind: .down, timestampNs: pressNs + 20_000_000),
+            PhysicalKeyEdge(key: .back, kind: .up, timestampNs: pressNs + 30_000_000),
+        ])
+        runtime.flushEngineQueueForTesting()
+        #expect(latestSnap.value?.hud.isOverviewInteractive == false)
+
+        // 2. Open Tool Palette -> countdown fires -> idle timeout auto-dismisses tool & clears countdown
+        runtime.performAction(.openTool(.toolPalette))
+        runtime.flushEngineQueueForTesting()
+        #expect(latestSnap.value?.hud.activeToolID == .toolPalette)
+
+        try await waitUntil(timeoutMs: 1_200) {
+            latestSnap.value?.overlayIdleCountdownSeconds == 1
+        }
+        try await waitUntil(timeoutMs: 2_000) {
+            latestSnap.value?.hud.activeToolID == nil &&
+                latestSnap.value?.overlayIdleCountdownSeconds == nil
+        }
+    }
+
     private func waitUntil(timeoutMs: Int, condition: () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(Double(timeoutMs) / 1000.0)
         while !condition() {

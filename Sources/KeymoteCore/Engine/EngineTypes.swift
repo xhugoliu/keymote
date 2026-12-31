@@ -26,6 +26,38 @@ public enum TimerKind: String, CaseIterable, Hashable, Sendable {
     case overlayIdle
 }
 
+/// Computes deterministic HUD pill countdown checkpoints (`10 / 5 / 4 / 3 / 2 / 1` seconds remaining)
+/// before an active overlay (Overview / Grid Pointer / Virtual Keyboard / Tool Palette / App Switcher)
+/// auto-dismisses due to idle timeout.
+public enum OverlayIdleCountdown {
+    /// Countdown checkpoints (seconds remaining) surfaced via the floating HUD pill.
+    public static let warningSeconds: [Int] = [10, 5, 4, 3, 2, 1]
+
+    public struct Checkpoint: Equatable, Sendable {
+        public let remainingSeconds: Int
+        public let fireAtNs: UInt64
+
+        public init(remainingSeconds: Int, fireAtNs: UInt64) {
+            self.remainingSeconds = remainingSeconds
+            self.fireAtNs = fireAtNs
+        }
+    }
+
+    /// Returns ordered countdown checkpoints strictly inside `(startNs, deadlineNs)`.
+    /// Checkpoints `>=` the total timeout are omitted so opening an overlay never flashes at `t = 0`.
+    public static func checkpoints(startNs: UInt64, deadlineNs: UInt64) -> [Checkpoint] {
+        guard deadlineNs > startNs else { return [] }
+        let durationNs = deadlineNs - startNs
+        var result: [Checkpoint] = []
+        for sec in warningSeconds {
+            let leadNs = UInt64(sec) * 1_000_000_000
+            guard durationNs > leadNs else { continue }
+            result.append(Checkpoint(remainingSeconds: sec, fireAtNs: deadlineNs - leadNs))
+        }
+        return result
+    }
+}
+
 public enum EngineInput: Equatable, Sendable {
     case keyEdge(PhysicalKeyEdge)
     case timerFired(TimerKind, atNs: UInt64)

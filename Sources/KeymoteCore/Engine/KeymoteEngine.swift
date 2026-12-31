@@ -35,6 +35,8 @@ public struct KeymoteEngine: Sendable {
     private var pressState: PressState = .idle
     private var pendingDoubleTap: PendingDoubleTap?
     private var overviewTarget: OverviewTarget?
+    private var heldToolKey: KeyID?
+    private var deferredIdleDuringToolHold: Bool = false
 
     public init(
         keymap: Keymap,
@@ -107,6 +109,8 @@ public struct KeymoteEngine: Sendable {
         case .deviceDisconnected:
             cleanupActivePressAndPending(effects: &effects)
             overviewTarget = nil
+            heldToolKey = nil
+            deferredIdleDuringToolHold = false
             if let toolID = activeToolID {
                 activeToolID = nil
                 effects.append(.closeTool(toolID))
@@ -116,6 +120,8 @@ public struct KeymoteEngine: Sendable {
             cleanupActivePressAndPending(effects: &effects)
             clearTransientStack(effects: &effects)
             overviewTarget = nil
+            heldToolKey = nil
+            deferredIdleDuringToolHold = false
             closeActiveToolIfNeeded(effects: &effects)
             keymap = profile.keymap
             toolFallbackKeys = profile.toolFallbackKeys
@@ -132,6 +138,8 @@ public struct KeymoteEngine: Sendable {
             executeEngineAction(engineAction, nowNs: nowNs, effects: &effects)
 
         case .closeTool:
+            heldToolKey = nil
+            deferredIdleDuringToolHold = false
             if let toolID = activeToolID {
                 activeToolID = nil
                 effects.append(.closeTool(toolID))
@@ -169,6 +177,8 @@ public struct KeymoteEngine: Sendable {
             }
             if let stillActiveTool = activeToolID {
                 endCurrentPressIfNeeded(effects: &effects)
+                heldToolKey = edge.key
+                deferredIdleDuringToolHold = false
                 effects.append(.forwardToTool(toolID: stillActiveTool, edge: edge))
                 return
             }
@@ -265,6 +275,9 @@ public struct KeymoteEngine: Sendable {
         if let toolID = activeToolID {
             // Swallow entry-key release or handle active fallback-key gestures (e.g., Power / Voice) in engine.
             if !isPressOwnedByEngine(for: edge.key) && !isToolFallbackKey(edge.key, for: toolID) {
+                if heldToolKey == edge.key {
+                    heldToolKey = nil
+                }
                 effects.append(.forwardToTool(toolID: toolID, edge: edge))
                 return
             }
@@ -375,8 +388,12 @@ public struct KeymoteEngine: Sendable {
 
         case .overlayIdle:
             guard overviewTarget != nil || activeToolID != nil else { return }
-            if isActivelyHoldingEngineKey {
-                // Defer auto-dismiss while user is actively holding a fallback key (e.g., Voice PTT inside OSK).
+            if isActivelyHoldingAnyKey {
+                // Defer auto-dismiss while user is actively holding either a fallback key (e.g., Voice PTT)
+                // or a tool-owned key (e.g., D-pad repeat / modifier hold inside OSK, Palette, or App Switcher).
+                if heldToolKey != nil {
+                    deferredIdleDuringToolHold = true
+                }
                 let timeoutMs = keymap.timing.overlayIdleTimeoutMs
                 if timeoutMs > 0 {
                     effects.append(.scheduleTimer(.overlayIdle, fireAtNs: addMs(nowNs, timeoutMs)))
@@ -384,6 +401,8 @@ public struct KeymoteEngine: Sendable {
                 return
             }
             overviewTarget = nil
+            heldToolKey = nil
+            deferredIdleDuringToolHold = false
             if let toolID = activeToolID {
                 activeToolID = nil
                 effects.append(.closeTool(toolID))
@@ -400,7 +419,13 @@ public struct KeymoteEngine: Sendable {
         }
     }
 
-    private func syncOverlayIdleTimer(
+    /// True while the user is holding either an engine-managed gesture key (e.g., Voice PTT)
+    /// or a tool-owned key forwarded to an active interactive tool.
+    public var isActivelyHoldingAnyKey: Bool {
+        isActivelyHoldingEngineKey || (heldToolKey != nil)
+    }
+
+    private mutating func syncOverlayIdleTimer(
         input: EngineInput,
         wasOverlayActive: Bool,
         prevToolID: ToolID?,
@@ -416,7 +441,14 @@ public struct KeymoteEngine: Sendable {
         let isOverlayActive = (activeToolID != nil) || isOverviewOpen
         let timeoutMs = keymap.timing.overlayIdleTimeoutMs
 
+        if activeToolID != prevToolID {
+            heldToolKey = nil
+            deferredIdleDuringToolHold = false
+        }
+
         if wasOverlayActive && !isOverlayActive {
+            heldToolKey = nil
+            deferredIdleDuringToolHold = false
             effects.append(.cancelTimer(.overlayIdle))
             return
         }
@@ -429,8 +461,12 @@ public struct KeymoteEngine: Sendable {
             if case .endContinuous = effect { return true }
             return false
         }
+        let releasedDeferredToolHold = (deferredIdleDuringToolHold && heldToolKey == nil)
+        if releasedDeferredToolHold {
+            deferredIdleDuringToolHold = false
+        }
 
-        if !wasOverlayActive || overlaySwitched || isUserKeyDown || endedContinuousHold {
+        if !wasOverlayActive || overlaySwitched || isUserKeyDown || endedContinuousHold || releasedDeferredToolHold {
             effects.append(.scheduleTimer(.overlayIdle, fireAtNs: addMs(timestampNs(of: input), timeoutMs)))
         }
     }

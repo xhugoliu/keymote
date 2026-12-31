@@ -58,7 +58,7 @@ enum VKMetrics {
 /// Manages the built-in non-activating D-Pad Virtual Keyboard interactive tool (`ToolID.virtualKeyboard`).
 /// Uses `.statusBar` panel level so it stays above full-screen apps without obscuring IME candidate popups.
 final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
-    private static let dockPositionDefaultsKey = "keymote.virtualKeyboard.dockPosition.v1"
+    static let dockPositionDefaultsKey = "keymote.virtualKeyboard.dockPosition.v1"
 
     private let runtime: KeymoteRuntime
     private let defaults: UserDefaults

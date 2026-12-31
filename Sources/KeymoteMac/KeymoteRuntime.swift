@@ -15,6 +15,8 @@ public struct RuntimeStateSnapshot: Equatable, Sendable {
     public let frontmostBundleID: String?
     public let actionNotice: String?
     public let actionNoticeSequence: UInt64
+    public let overlayIdleCountdownSeconds: Int?
+    public let overlayIdleCountdownSequence: UInt64
 
     public init(
         device: RC003DeviceInfo?,
@@ -28,7 +30,9 @@ public struct RuntimeStateSnapshot: Equatable, Sendable {
         config: ConfigStateSnapshot = ConfigStateSnapshot(),
         frontmostBundleID: String? = nil,
         actionNotice: String? = nil,
-        actionNoticeSequence: UInt64 = 0
+        actionNoticeSequence: UInt64 = 0,
+        overlayIdleCountdownSeconds: Int? = nil,
+        overlayIdleCountdownSequence: UInt64 = 0
     ) {
         self.device = device
         self.permissions = permissions
@@ -42,6 +46,8 @@ public struct RuntimeStateSnapshot: Equatable, Sendable {
         self.frontmostBundleID = frontmostBundleID
         self.actionNotice = actionNotice
         self.actionNoticeSequence = actionNoticeSequence
+        self.overlayIdleCountdownSeconds = overlayIdleCountdownSeconds
+        self.overlayIdleCountdownSequence = overlayIdleCountdownSequence
     }
 }
 
@@ -71,6 +77,10 @@ public final class KeymoteRuntime: @unchecked Sendable {
     private var lastExternalFrontmostBundleID: String?
     private var lastActionNotice: String?
     private var actionNoticeSequence: UInt64 = 0
+    private var overlayIdleWarningTimer: DispatchSourceTimer?
+    private var pendingOverlayIdleWarnings: [OverlayIdleCountdown.Checkpoint] = []
+    private var overlayIdleCountdownSeconds: Int?
+    private var overlayIdleCountdownSequence: UInt64 = 0
     private enum RuntimeStatusState {
         case initializing
         case hid(KeySourceStatus)
@@ -724,15 +734,25 @@ public final class KeymoteRuntime: @unchecked Sendable {
         timer.setEventHandler { [weak self] in
             guard let self else { return }
             self.timers.removeValue(forKey: kind)
+            if kind == .overlayIdle {
+                self.cancelOverlayIdleWarningsLocked()
+            }
             self.processLocked(.timerFired(kind, atNs: MonotonicClock.nowNanoseconds()))
         }
         timers[kind] = timer
         timer.resume()
+
+        if kind == .overlayIdle {
+            scheduleOverlayIdleWarningsLocked(deadlineNs: fireAtNs)
+        }
     }
 
     private func cancelTimerLocked(kind: TimerKind) {
         if let existing = timers.removeValue(forKey: kind) {
             existing.cancel()
+        }
+        if kind == .overlayIdle {
+            cancelOverlayIdleWarningsLocked()
         }
     }
 
@@ -741,6 +761,54 @@ public final class KeymoteRuntime: @unchecked Sendable {
             timer.cancel()
         }
         timers.removeAll()
+        cancelOverlayIdleWarningsLocked()
+    }
+
+    private func scheduleOverlayIdleWarningsLocked(deadlineNs: UInt64) {
+        cancelOverlayIdleWarningsLocked()
+        let nowNs = MonotonicClock.nowNanoseconds()
+        pendingOverlayIdleWarnings = OverlayIdleCountdown.checkpoints(startNs: nowNs, deadlineNs: deadlineNs)
+        armNextOverlayIdleWarningLocked()
+    }
+
+    private func cancelOverlayIdleWarningsLocked() {
+        overlayIdleWarningTimer?.cancel()
+        overlayIdleWarningTimer = nil
+        pendingOverlayIdleWarnings.removeAll()
+        overlayIdleCountdownSeconds = nil
+    }
+
+    private func armNextOverlayIdleWarningLocked() {
+        overlayIdleWarningTimer?.cancel()
+        overlayIdleWarningTimer = nil
+        guard let next = pendingOverlayIdleWarnings.first else { return }
+
+        let timer = DispatchSource.makeTimerSource(flags: .strict, queue: engineQueue)
+        timer.schedule(deadline: DispatchTime(uptimeNanoseconds: next.fireAtNs), leeway: .milliseconds(5))
+        timer.setEventHandler { [weak self] in
+            guard let self else { return }
+            self.overlayIdleWarningTimer = nil
+            guard !self.pendingOverlayIdleWarnings.isEmpty else { return }
+            let fired = self.pendingOverlayIdleWarnings.removeFirst()
+
+            let hud = self.engine.hudSnapshot
+            guard hud.activeToolID != nil || hud.isOverviewInteractive else {
+                self.cancelOverlayIdleWarningsLocked()
+                return
+            }
+            if self.engine.isActivelyHoldingAnyKey {
+                // Suppress countdown pill while the user is actively holding a key (e.g., Voice PTT / tool repeat).
+                self.armNextOverlayIdleWarningLocked()
+                return
+            }
+
+            self.overlayIdleCountdownSeconds = fired.remainingSeconds
+            self.overlayIdleCountdownSequence &+= 1
+            self.armNextOverlayIdleWarningLocked()
+            self.emitSnapshotLocked(hudOverride: hud)
+        }
+        overlayIdleWarningTimer = timer
+        timer.resume()
     }
 
     private func applyProfileLocked(_ profile: KeymoteProfile, configSnapshot newConfigSnap: ConfigStateSnapshot) {
@@ -775,7 +843,9 @@ public final class KeymoteRuntime: @unchecked Sendable {
             config: configSnapshot,
             frontmostBundleID: lastExternalFrontmostBundleID,
             actionNotice: lastActionNotice,
-            actionNoticeSequence: actionNoticeSequence
+            actionNoticeSequence: actionNoticeSequence,
+            overlayIdleCountdownSeconds: overlayIdleCountdownSeconds,
+            overlayIdleCountdownSequence: overlayIdleCountdownSequence
         )
         observer(snap)
     }
