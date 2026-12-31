@@ -83,6 +83,7 @@ struct SettingsRootView: View {
                             Text(tab.title)
                                 .font(KM.TypeScale.body(selected ? .semibold : .medium))
                                 .foregroundStyle(selected ? palette.activeInk : palette.inkPrimary)
+                                .lineLimit(1)
 
                             Spacer(minLength: 0)
 

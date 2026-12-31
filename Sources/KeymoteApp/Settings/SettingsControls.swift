@@ -72,6 +72,7 @@ struct KMCheckboxRow: View {
                     .font(font)
                     .foregroundStyle(disabled ? palette.inkMuted : palette.inkPrimary)
                     .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .contentShape(Rectangle())
             .opacity(disabled ? 0.55 : 1.0)

@@ -917,6 +917,7 @@ struct HoldActionEditorView: View {
                             Text(L10n.tr("actionEditor.repeat.delay"))
                                 .font(KM.TypeScale.caption(.medium))
                                 .foregroundStyle(palette.inkSecondary)
+                                .fixedSize(horizontal: true, vertical: false)
                             KMStepperPill(
                                 value: Binding<Int>(
                                     get: { delayMs ?? 240 },
@@ -933,6 +934,7 @@ struct HoldActionEditorView: View {
                             Text(L10n.tr("actionEditor.repeat.interval"))
                                 .font(KM.TypeScale.caption(.medium))
                                 .foregroundStyle(palette.inkSecondary)
+                                .fixedSize(horizontal: true, vertical: false)
                             KMStepperPill(
                                 value: Binding<Int>(
                                     get: { intervalMs ?? 80 },

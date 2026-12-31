@@ -382,10 +382,12 @@ struct LayersAndKeysTabView: View {
                         Text(keyID.localizedFullName)
                             .font(KM.TypeScale.title(.semibold))
                             .foregroundStyle(palette.inkPrimary)
+                            .fixedSize(horizontal: true, vertical: false)
 
                         Text(keyID.rawValue)
                             .font(KM.TypeScale.caption(.regular, mono: true))
                             .foregroundStyle(palette.inkMuted)
+                            .fixedSize(horizontal: true, vertical: false)
 
                         Spacer(minLength: KM.Space.sm)
 
@@ -563,78 +565,84 @@ struct LayersAndKeysTabView: View {
                             )
                         }
 
-                        HStack(spacing: KM.Space.xl) {
-                            HStack(spacing: KM.Space.sm) {
-                                KMCheckboxRow(
-                                    title: L10n.tr("layersTab.tuning.holdThreshold"),
-                                    isOn: Binding<Bool>(
-                                        get: { behavior.timing?.holdMs != nil },
-                                        set: { enabled in
-                                            updateBehavior { b in
+                        HStack(spacing: KM.Space.md) {
+                            KMCheckboxRow(
+                                title: L10n.tr("layersTab.tuning.holdThreshold"),
+                                isOn: Binding<Bool>(
+                                    get: { behavior.timing?.holdMs != nil },
+                                    set: { enabled in
+                                        updateBehavior { b in
+                                            var t = b.timing ?? TimingOverride()
+                                            t.holdMs = enabled ? viewModel.draft.keymap.timing.holdMs : nil
+                                            b.timing = (t.holdMs == nil && t.doubleTapWindowMs == nil) ? nil : t
+                                        }
+                                    }
+                                ),
+                                palette: palette
+                            )
+                            .fixedSize(horizontal: true, vertical: false)
+                            .frame(minWidth: 148, alignment: .leading)
+
+                            if let hMs = behavior.timing?.holdMs {
+                                KMStepperPill(
+                                    value: Binding<Int>(
+                                        get: { hMs },
+                                        set: { val in
+                                            updateBehavior(coalesceKey: "key.holdMs.\(layerID.rawValue).\(keyID.rawValue)") { b in
                                                 var t = b.timing ?? TimingOverride()
-                                                t.holdMs = enabled ? viewModel.draft.keymap.timing.holdMs : nil
-                                                b.timing = (t.holdMs == nil && t.doubleTapWindowMs == nil) ? nil : t
+                                                t.holdMs = val
+                                                b.timing = t
                                             }
                                         }
                                     ),
+                                    range: 50...2000,
+                                    step: 10,
+                                    unit: "ms",
                                     palette: palette
                                 )
-
-                                if let hMs = behavior.timing?.holdMs {
-                                    KMStepperPill(
-                                        value: Binding<Int>(
-                                            get: { hMs },
-                                            set: { val in
-                                                updateBehavior(coalesceKey: "key.holdMs.\(layerID.rawValue).\(keyID.rawValue)") { b in
-                                                    var t = b.timing ?? TimingOverride()
-                                                    t.holdMs = val
-                                                    b.timing = t
-                                                }
-                                            }
-                                        ),
-                                        range: 50...2000,
-                                        step: 10,
-                                        unit: "ms",
-                                        palette: palette
-                                    )
-                                }
                             }
 
-                            HStack(spacing: KM.Space.sm) {
-                                KMCheckboxRow(
-                                    title: L10n.tr("layersTab.tuning.doubleTapWindow"),
-                                    isOn: Binding<Bool>(
-                                        get: { behavior.timing?.doubleTapWindowMs != nil },
-                                        set: { enabled in
-                                            updateBehavior { b in
+                            Spacer(minLength: 0)
+                        }
+
+                        HStack(spacing: KM.Space.md) {
+                            KMCheckboxRow(
+                                title: L10n.tr("layersTab.tuning.doubleTapWindow"),
+                                isOn: Binding<Bool>(
+                                    get: { behavior.timing?.doubleTapWindowMs != nil },
+                                    set: { enabled in
+                                        updateBehavior { b in
+                                            var t = b.timing ?? TimingOverride()
+                                            t.doubleTapWindowMs = enabled ? viewModel.draft.keymap.timing.doubleTapWindowMs : nil
+                                            b.timing = (t.holdMs == nil && t.doubleTapWindowMs == nil) ? nil : t
+                                        }
+                                    }
+                                ),
+                                palette: palette
+                            )
+                            .fixedSize(horizontal: true, vertical: false)
+                            .frame(minWidth: 148, alignment: .leading)
+
+                            if let dtMs = behavior.timing?.doubleTapWindowMs {
+                                KMStepperPill(
+                                    value: Binding<Int>(
+                                        get: { dtMs },
+                                        set: { val in
+                                            updateBehavior(coalesceKey: "key.dtMs.\(layerID.rawValue).\(keyID.rawValue)") { b in
                                                 var t = b.timing ?? TimingOverride()
-                                                t.doubleTapWindowMs = enabled ? viewModel.draft.keymap.timing.doubleTapWindowMs : nil
-                                                b.timing = (t.holdMs == nil && t.doubleTapWindowMs == nil) ? nil : t
+                                                t.doubleTapWindowMs = val
+                                                b.timing = t
                                             }
                                         }
                                     ),
+                                    range: 50...1000,
+                                    step: 10,
+                                    unit: "ms",
                                     palette: palette
                                 )
-
-                                if let dtMs = behavior.timing?.doubleTapWindowMs {
-                                    KMStepperPill(
-                                        value: Binding<Int>(
-                                            get: { dtMs },
-                                            set: { val in
-                                                updateBehavior(coalesceKey: "key.dtMs.\(layerID.rawValue).\(keyID.rawValue)") { b in
-                                                    var t = b.timing ?? TimingOverride()
-                                                    t.doubleTapWindowMs = val
-                                                    b.timing = t
-                                                }
-                                            }
-                                        ),
-                                        range: 50...1000,
-                                        step: 10,
-                                        unit: "ms",
-                                        palette: palette
-                                    )
-                                }
                             }
+
+                            Spacer(minLength: 0)
                         }
                     }
                 }

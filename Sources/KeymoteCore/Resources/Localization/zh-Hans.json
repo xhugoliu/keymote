@@ -620,7 +620,7 @@
   "appRulesTab.needOneApp": "请至少添加一个应用（否则校验无法通过）",
   "appRulesTab.noRunningApps": "暂无其他运行中应用",
   "appRulesTab.pickRunning": "+ 从运行中应用选择",
-  "appRulesTab.pickBundle": "+ 选择 .app…",
+  "appRulesTab.pickBundle": "+ 选择 .app",
   "appRulesTab.manualPlaceholder": "手动输入 Bundle ID",
   "appRulesTab.add": "添加",
 

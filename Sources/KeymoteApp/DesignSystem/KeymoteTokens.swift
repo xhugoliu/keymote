@@ -219,7 +219,7 @@ enum KM {
         static let compactControlHeight: CGFloat = 22
 
         /// Settings window geometry (strict 2pt/4pt module & exact concentric corners).
-        static let settingsSidebarWidth: CGFloat = 172
+        static let settingsSidebarWidth: CGFloat = 188
         static let settingsHeaderHeight: CGFloat = 52
         static let settingsControlHeight: CGFloat = 28
         static let settingsIconButtonSize: CGFloat = 28
