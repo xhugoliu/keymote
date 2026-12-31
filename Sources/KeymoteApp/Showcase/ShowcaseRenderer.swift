@@ -424,7 +424,10 @@ enum KeymoteShowcaseCLI {
         pillBanner.isWarning = false
 
         let canvasSize = CGSize(width: 960, height: 628)
-        let popoverCenterX: CGFloat = canvasSize.width - 216
+        let menuIconCenterX = ShowcasePaperDesktopBackdrop.defaultMenuIconCenterX(forCanvasWidth: canvasSize.width)
+        let popoverRightMargin: CGFloat = 24
+        let popoverCenterX: CGFloat = canvasSize.width - popoverRightMargin - popoverSize.width / 2
+        let caretOffsetX: CGFloat = menuIconCenterX - popoverCenterX
         let popoverTopY: CGFloat = 40
 
         let scene = ZStack(alignment: .topLeading) {
@@ -433,7 +436,7 @@ enum KeymoteShowcaseCLI {
                 language: language,
                 showBackgroundWindows: true,
                 highlightMenuBarIcon: true,
-                keymoteMenuIconCenterX: popoverCenterX
+                keymoteMenuIconCenterX: menuIconCenterX
             )
 
             // Bottom-center floating HUD pill preview (real LayerPillRootView at default `bottom` alignment)
@@ -467,6 +470,7 @@ enum KeymoteShowcaseCLI {
                         .stroke(Color.black.opacity(0.15), style: StrokeStyle(lineWidth: 0.85, lineCap: .round, lineJoin: .round))
                 }
                 .frame(width: 22, height: 11.5)
+                .offset(x: caretOffsetX)
             }
             .position(
                 x: popoverCenterX,
@@ -750,9 +754,13 @@ struct ShowcasePaperDesktopBackdrop: View {
         .frame(width: size.width, height: size.height)
     }
 
+    static func defaultMenuIconCenterX(forCanvasWidth width: CGFloat) -> CGFloat {
+        width - 162
+    }
+
     private var macMenuBar: some View {
         let barHeight: CGFloat = 28
-        let rightIconX = keymoteMenuIconCenterX ?? (size.width - 142)
+        let rightIconX = keymoteMenuIconCenterX ?? Self.defaultMenuIconCenterX(forCanvasWidth: size.width)
 
         return ZStack(alignment: .leading) {
             Rectangle()
@@ -787,7 +795,7 @@ struct ShowcasePaperDesktopBackdrop: View {
                 if highlightMenuBarIcon {
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
                         .fill(Color.black.opacity(0.11))
-                        .frame(width: 30, height: 22)
+                        .frame(width: 28, height: 22)
                 }
                 KeymoteMarkIcon(size: 15, connected: true)
                     .foregroundStyle(Color(white: 0.10))
@@ -798,12 +806,17 @@ struct ShowcasePaperDesktopBackdrop: View {
                 Image(systemName: "wifi")
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(Color(white: 0.22))
+                    .frame(width: 16)
                 Image(systemName: "switch.2")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Color(white: 0.22))
+                    .frame(width: 16)
                 Text(isZH ? "周五 10:24" : "Fri 10:24")
                     .font(.system(size: 11.5, weight: .medium).monospacedDigit())
                     .foregroundStyle(Color(white: 0.18))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .frame(width: 66, alignment: .trailing)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.trailing, 16)
