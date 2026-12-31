@@ -5,7 +5,7 @@ import KeymoteMac
 import SwiftUI
 
 @MainActor
-private final class HUDPillBannerModel: ObservableObject {
+final class HUDPillBannerModel: ObservableObject {
     @Published var text: String?
     @Published var isWarning: Bool = false
 }
@@ -233,7 +233,7 @@ final class HUDWindowController {
     }
 }
 
-private struct LayerPillRootView: View {
+struct LayerPillRootView: View {
     @ObservedObject var viewModel: AppViewModel
     @ObservedObject var bannerModel: HUDPillBannerModel
 

@@ -18,7 +18,7 @@ final class ToolPaletteViewModel: ObservableObject {
 }
 
 /// Shared geometry metrics for the floating non-activating D-Pad Tool Palette panel.
-private enum ToolPaletteMetrics {
+enum ToolPaletteMetrics {
     static let cardWidth: CGFloat = 156
     static let cardHeight: CGFloat = 58
     static let gridSpacing: CGFloat = KM.Space.sm           // 8 pt
@@ -290,7 +290,7 @@ final class ToolPaletteController: ToolRouter, @unchecked Sendable {
 
 // MARK: - Unified Monochrome CrAnE Floating Tool Palette View
 
-private struct ToolPaletteOverlayView: View {
+struct ToolPaletteOverlayView: View {
     @ObservedObject var viewModel: ToolPaletteViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

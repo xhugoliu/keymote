@@ -358,11 +358,6 @@ struct LayersAndKeysTabView: View {
                             .foregroundStyle(palette.inkPrimary)
                             .fixedSize(horizontal: true, vertical: false)
 
-                        Text(keyID.rawValue)
-                            .font(KM.TypeScale.caption(.regular, mono: true))
-                            .foregroundStyle(palette.inkMuted)
-                            .fixedSize(horizontal: true, vertical: false)
-
                         Spacer(minLength: KM.Space.sm)
 
                         if !otherLayers.isEmpty {
@@ -627,9 +622,11 @@ struct LayersAndKeysTabView: View {
                     Text(title)
                         .font(KM.TypeScale.body(.semibold))
                         .foregroundStyle(palette.inkPrimary)
-                    Text(codeTag)
-                        .font(KM.TypeScale.micro(.regular, mono: true))
-                        .foregroundStyle(palette.inkMuted)
+                    if title.caseInsensitiveCompare(codeTag) != .orderedSame {
+                        Text(codeTag)
+                            .font(KM.TypeScale.micro(.regular, mono: true))
+                            .foregroundStyle(palette.inkMuted)
+                    }
                 }
 
                 Spacer(minLength: KM.Space.xs)

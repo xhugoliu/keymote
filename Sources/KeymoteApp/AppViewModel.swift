@@ -46,6 +46,22 @@ final class AppViewModel: ObservableObject {
         }
     }
 
+    /// Isolated initializer used solely by headless `--render-showcase` so offscreen rendering never
+    /// starts HID/BT/CoreAudio or touches the user's real `~/.config/keymote` or `UserDefaults`.
+    init(
+        showcaseSnapshot: RuntimeStateSnapshot,
+        profile: KeymoteProfile,
+        language: ResolvedLanguage
+    ) {
+        self.appLanguage = language == .zhHans ? .zhHans : .en
+        self.resolvedLanguage = language
+        let dummyURL = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("keymote-showcase-\(UUID().uuidString)/config.jsonc")
+        let dummyStore = ConfigStore(configFileURL: dummyURL)
+        self.runtime = KeymoteRuntime(configStore: dummyStore)
+        self.snapshot = showcaseSnapshot
+    }
+
     func setAppLanguage(_ language: AppLanguage) {
         let resolved = L10n.saveAndApplyPreference(language)
         appLanguage = language

@@ -20,7 +20,7 @@ final class VirtualKeyboardViewModel: ObservableObject {
 }
 
 /// Single-source geometry constants shared between `VirtualKeyboardController.panelSize` and `VirtualKeyboardOverlayView`.
-private enum VKMetrics {
+enum VKMetrics {
     static let keyWidth: CGFloat = 51
     static let keyHeight: CGFloat = 39
     static let gridSpacing: CGFloat = KM.Space.xs           // 6 pt (matches divider channel margin)
@@ -407,7 +407,7 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
 
 // MARK: - Compact Non-Activating Orthographic Virtual Keyboard View (Plan A: Right Vertical Page Rail)
 
-private struct VirtualKeyboardOverlayView: View {
+struct VirtualKeyboardOverlayView: View {
     @ObservedObject var viewModel: VirtualKeyboardViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

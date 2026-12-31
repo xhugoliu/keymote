@@ -81,7 +81,7 @@ final class StatusBarController {
 
 // MARK: - Adaptive CrAnE Paper-and-Ink Menu Bar Popover (4A, Zero Redundancy)
 
-private struct MenuBarPopoverView: View {
+struct MenuBarPopoverView: View {
     @ObservedObject var viewModel: AppViewModel
     let onOpenSettings: (SettingsTab?) -> Void
     @Environment(\.colorScheme) private var colorScheme

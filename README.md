@@ -17,26 +17,53 @@
   <code>macOS 14+</code> · <code>Swift 6</code> · <code>MIT</code>
 </p>
 
-> **当前状态（`v0.16.0` · 正式版前打磨期）**：macOS 全量核心能力（1KRO 3 层默认预设、应用自动切层、全屏总览、四大内置交互工具、多麦源与 MIT 遥控器无线麦驱动、原生 CrAnE 设置窗口、分类图标自定义、中英双语界面、全量外部 JSONC 配置热重载与 102 项 Swift Testing 单测）均已完成并可作为日常主力安装使用。当前聚焦 macOS 单端体验打磨，跨平台适配（Phase 3）暂不推进。
+> **当前状态（`v0.16.1` · 正式版前打磨期）**：macOS 全量核心能力（1KRO 3 层默认预设、应用自动切层、全屏总览、四大内置交互工具、多麦源与 MIT 遥控器无线麦驱动、原生 CrAnE 设置窗口、分类图标自定义、中英双语界面、全量外部 JSONC 配置热重载与 102 项 Swift Testing 单测）均已完成并可作为日常主力安装使用。当前聚焦 macOS 单端体验打磨，跨平台适配（Phase 3）暂不推进。
 
 ---
 
 ## 功能展示
 
-> [!NOTE]
-> **功能展示图占位**：以下 6 组展示位已预留至 [docs/assets/](docs/assets/README.md)。将对应截图或动图放入 `docs/assets/` 并取消下方图片标签注释即可直接展示。
+### 全屏总览 (`Overview`)
+长按 `电源键` 展开全屏 13 键三手势贝塞尔图谱，浏览全部层与工具，`OK` 直切/直启，`菜单` 直达对应设置页。
 
-| 全屏总览 (`Overview`) | 网格指针 (`Grid Pointer`) |
-| :---: | :---: |
-| *展示图占位 · `docs/assets/overview.png`*<br />长按 `电源键` 展开全屏 13 键三手势贝塞尔图谱，浏览全部层与工具，`OK` 直切/直启，`菜单` 直达对应设置页<!-- <br /><img src="docs/assets/overview.png" alt="Keymote 全屏总览" width="460" /> --> | *展示图占位 · `docs/assets/grid-pointer.gif`*<br />`OK` 长按进入 6 级 `2×2` 四叉树与 `3+2+1` 矢量箭头裁剪，3 眼直达屏幕任意按钮并支持 5 态点击与拖拽<!-- <br /><img src="docs/assets/grid-pointer.gif" alt="Keymote 网格指针" width="460" /> --> |
+<p align="center">
+  <img src="docs/assets/overview.webp" alt="Keymote 全屏总览" width="840" />
+</p>
 
-| 无焦点虚拟键盘 (`Virtual Keyboard`) | D-Pad 快捷工具盘 (`Tool Palette`) |
-| :---: | :---: |
-| *展示图占位 · `docs/assets/virtual-keyboard.png`*<br />`TV` 单击呼出 5 页 10×5 正交键帽面板，支持中英文标点实时渲染、成对符号自动置中与左右粘滞/锁定修饰键<!-- <br /><img src="docs/assets/virtual-keyboard.png" alt="Keymote 虚拟键盘" width="460" /> --> | *展示图占位 · `docs/assets/tool-palette.png`*<br />`TV` 双击呼出分组卡片面板（系统 / 窗口 / 常用应用 / 音画与输入），支持十字盘导航、保持打开连发与自定义动作<!-- <br /><img src="docs/assets/tool-palette.png" alt="Keymote 快捷工具盘" width="460" /> --> |
+### 网格指针 (`Grid Pointer`)
+`OK` 长按进入 6 级 `2×2` 四叉树与 `3+2+1` 矢量箭头裁剪；大目标 2 步即可按 `OK` 提前直达，小目标逐级精准命中，支持右键菜单与两段式平滑拖拽。
 
-| 原生 CrAnE 设置窗口 (`Settings`) | 菜单栏控制中心与多麦源 (`Menu Bar & Voice`) |
-| :---: | :---: |
-| *展示图占位 · `docs/assets/settings.png`*<br />三组可展开树状侧栏、纸面交互式 `RC003` 展台、物理键直选防误触、四大工具可视化编辑与 6 分类图标/名称自定义<!-- <br /><img src="docs/assets/settings.png" alt="Keymote 设置窗口" width="460" /> --> | *展示图占位 · `docs/assets/menubar-voice.png`*<br />实时切层、跟随系统 / 物理麦 / RC003 无线麦切换、BLE 电量与充电状态、外部命令安全总开关<!-- <br /><img src="docs/assets/menubar-voice.png" alt="Keymote 菜单栏与语音" width="460" /> --> |
+<p align="center">
+  <img src="docs/assets/grid-pointer.webp" alt="Keymote 网格指针交互演示" width="840" />
+</p>
+
+### 无焦点虚拟键盘 (`Virtual Keyboard`)
+`TV` 单击呼出 5 页 10×5 正交键帽面板，不抢焦点直接发组合键：支持物理长按直出左右粘滞/锁定/叠加修饰键（`⌘A` / `⌘C` / `⌘V` / `⇧⌘Z`）、中英标点实时切换、成对符号自动置中与 `F1–F20` 系统控制。
+
+<p align="center">
+  <img src="docs/assets/virtual-keyboard.webp" alt="Keymote 虚拟键盘交互演示" width="840" />
+</p>
+
+### D-Pad 快捷工具盘 (`Tool Palette`)
+`TV` 双击呼出分组卡片面板（系统 / 窗口 / 常用应用 / 音画与输入），支持十字盘导航、翻组与保持打开连发。
+
+<p align="center">
+  <img src="docs/assets/tool-palette.webp" alt="Keymote 快捷工具盘交互演示" width="840" />
+</p>
+
+### 原生 CrAnE 设置窗口 (`Settings`)
+三组可展开树状侧栏、纸面交互式 `RC003` 展台、物理键直选防误触、四大工具可视化编辑与 6 分类图标/名称自定义。
+
+<p align="center">
+  <img src="docs/assets/settings.webp" alt="Keymote 原生 CrAnE 设置窗口" width="840" />
+</p>
+
+### 菜单栏控制中心与多麦源 (`Menu Bar & Voice`)
+实时切层、跟随系统 / 物理麦 / RC003 无线麦切换、BLE 电量与充电状态、悬浮状态胶囊与配置热重载。
+
+<p align="center">
+  <img src="docs/assets/menubar-voice.webp" alt="Keymote 菜单栏控制中心与多麦源" width="840" />
+</p>
 
 ---
 
@@ -100,6 +127,9 @@
 
 # 仅运行单元测试（KeymoteCoreTests 79 项 + KeymoteMacTests 23 项）
 swift test --enable-swift-testing --disable-xctest
+
+# 重新程序合成全部中英双语展示图与动图（需 `brew install webp`）
+./scripts/generate-showcase.sh
 ```
 
 > **首次权限引导**：启动后点击菜单栏遥控器图标，按提示为 `/Applications/Keymote.app` 授予 **输入监控** 和 **辅助功能** 权限并重启一次；如需使用遥控器内置麦克风或读取 BLE 电量，在选择「遥控器麦」时授予 **蓝牙** 权限。后续使用同一本地证书重装不会丢失权限。
@@ -133,7 +163,7 @@ swift test --enable-swift-testing --disable-xctest
 ## 路线图
 
 - **macOS 正式版打磨（当前）**：Phase 1–2 全部核心能力已落地；持续根据真实日常使用打磨细节、完善示例与展示素材，按节奏准备 `v1.0.0` 发布。
-- **跨平台扩展（远期暂缓）**：`KeymoteCore` 保持纯 `Foundation` 零平台依赖与 `primary` 逻辑主修饰键预留；Windows / Linux 宿主适配及多设备 `DeviceProfile` 留待后续条件成熟时再评估。
+- **跨平台与多设备扩展（欢迎外部贡献）**：`KeymoteCore` 保持纯 `Foundation` 零平台依赖并已预留 `primary` 逻辑主修饰键；因当前开发环境仅限 macOS，Windows / Linux 宿主适配及更多设备的 `DeviceProfile` 暂不主动推进，欢迎社区通过 Issue / PR 参与贡献。
 
 ## 许可证
 
@@ -160,26 +190,53 @@ swift test --enable-swift-testing --disable-xctest
   <code>macOS 14+</code> · <code>Swift 6</code> · <code>MIT</code>
 </p>
 
-> **Current Status (`v0.16.0` · Pre-1.0 Release Polish)**: All core macOS capabilities (1KRO 3-layer preset, one-shot app auto-switching, full-screen Overview, 4 built-in interactive tools, multi-source & MIT BLE wireless mic driver, native CrAnE GUI Settings, categorized icon customization, full bilingual i18n, external JSONC hot-reload, and 102 Swift Testing unit tests) are complete and ready for daily use. Focus is currently on polishing the macOS release; cross-platform expansion (Phase 3) is deferred.
+> **Current Status (`v0.16.1` · Pre-1.0 Release Polish)**: All core macOS capabilities (1KRO 3-layer preset, one-shot app auto-switching, full-screen Overview, 4 built-in interactive tools, multi-source & MIT BLE wireless mic driver, native CrAnE GUI Settings, categorized icon customization, full bilingual i18n, external JSONC hot-reload, and 102 Swift Testing unit tests) are complete and ready for daily use. Focus is currently on polishing the macOS release; cross-platform expansion (Phase 3) is deferred.
 
 ---
 
 ## Screenshots & Demos
 
-> [!NOTE]
-> **Showcase Image Placeholders**: The 6 media slots below are reserved in [docs/assets/](docs/assets/README.md). Drop the matching screenshots/GIFs into `docs/assets/` and uncomment the `<img>` tags to render them directly.
+### Full-Screen Overview
+Hold `Power` for the full-screen 13-key 3-gesture Bézier map across all Layers & Tools; `OK` activates or launches, and `Menu` jumps straight to that item in Settings.
 
-| Full-Screen Overview | Grid Pointer |
-| :---: | :---: |
-| *Image Placeholder · `docs/assets/overview.png`*<br />Hold `Power` for the full-screen 13-key 3-gesture Bézier map across all Layers & Tools; `OK` activates/launches, `Menu` jumps straight to that item in Settings<!-- <br /><img src="docs/assets/overview.png" alt="Keymote Overview" width="460" /> --> | *Image Placeholder · `docs/assets/grid-pointer.gif`*<br />Hold `OK` for the 6-level `2×2` quadtree with `3+2+1` vector arrows — pinpoint any screen target in 3 glances with 5 click/drag modes<!-- <br /><img src="docs/assets/grid-pointer.gif" alt="Keymote Grid Pointer" width="460" /> --> |
+<p align="center">
+  <img src="docs/assets/overview-en.webp" alt="Keymote Full-Screen Overview" width="840" />
+</p>
 
-| Non-Activating Virtual Keyboard | D-Pad Tool Palette |
-| :---: | :---: |
-| *Image Placeholder · `docs/assets/virtual-keyboard.png`*<br />Tap `TV` for a 5-page 10×5 orthographic panel with live CN/EN punctuation, auto-centering pair macros, and stackable left/right sticky & locked modifiers<!-- <br /><img src="docs/assets/virtual-keyboard.png" alt="Keymote Virtual Keyboard" width="460" /> --> | *Image Placeholder · `docs/assets/tool-palette.png`*<br />Double-tap `TV` for categorized action cards (System / Window / Apps / Audio & IME) with stay-open hold-repeat and custom apps/CLIs<!-- <br /><img src="docs/assets/tool-palette.png" alt="Keymote Tool Palette" width="460" /> --> |
+### Grid Pointer
+Hold `OK` for the 6-level `2×2` quadtree with `3+2+1` vector arrows — direct-click large targets in 2 steps with `OK`, zoom in for pixel-accurate clicks, right-click menus, and smooth two-stage drag & drop.
 
-| Native CrAnE Settings Window | Menu Bar & Voice Mic Routing |
-| :---: | :---: |
-| *Image Placeholder · `docs/assets/settings.png`*<br />3-group expandable sidebar, interactive paper-surface `RC003` stage, live hardware key-pick, visual editors for all 4 tools, and 6-category custom icons & names<!-- <br /><img src="docs/assets/settings.png" alt="Keymote Settings" width="460" /> --> | *Image Placeholder · `docs/assets/menubar-voice.png`*<br />Quick layer switcher, System / physical / RC003 wireless mic routing, BLE battery status, and fail-closed external command security switch<!-- <br /><img src="docs/assets/menubar-voice.png" alt="Keymote Menu Bar & Voice" width="460" /> --> |
+<p align="center">
+  <img src="docs/assets/grid-pointer-en.webp" alt="Keymote Grid Pointer Demo" width="840" />
+</p>
+
+### Non-Activating Virtual Keyboard
+Tap `TV` for a 5-page 10×5 orthographic panel that keeps editor focus — trigger sticky, locked, and stackable L/R modifier chords (`⌘A`, chained `⌘C`/`⌘V`, `⇧⌘Z`), live CN/EN punctuation, auto-centering pair macros, and `F1–F20` system controls.
+
+<p align="center">
+  <img src="docs/assets/virtual-keyboard-en.webp" alt="Keymote Virtual Keyboard Demo" width="840" />
+</p>
+
+### D-Pad Tool Palette
+Double-tap `TV` for categorized action cards (System / Window / Apps / Audio & IME) with D-Pad navigation, group paging, and stay-open hold-repeat.
+
+<p align="center">
+  <img src="docs/assets/tool-palette-en.webp" alt="Keymote Tool Palette Demo" width="840" />
+</p>
+
+### Native CrAnE Settings Window
+3-group expandable sidebar, interactive paper-surface `RC003` stage, live hardware key-pick, visual editors for all 4 tools, and 6-category custom icons & names.
+
+<p align="center">
+  <img src="docs/assets/settings-en.webp" alt="Keymote Settings Window" width="840" />
+</p>
+
+### Menu Bar & Voice Mic Routing
+Quick layer switcher, System / physical / RC003 wireless mic routing, BLE battery status, floating HUD pill, and live config hot-reload.
+
+<p align="center">
+  <img src="docs/assets/menubar-voice-en.webp" alt="Keymote Menu Bar & Voice" width="840" />
+</p>
 
 ---
 
@@ -243,6 +300,9 @@ All overlays share a unified **30-second idle auto-dismiss** (refreshed on any r
 
 # Run unit tests only (79 KeymoteCoreTests + 23 KeymoteMacTests)
 swift test --enable-swift-testing --disable-xctest
+
+# Regenerate all 12 bilingual showcase WebP images & animations (requires `brew install webp`)
+./scripts/generate-showcase.sh
 ```
 
 > **First-Launch Permissions**: Click the menu bar remote icon to grant **Input Monitoring** and **Accessibility** to `/Applications/Keymote.app`, then restart once. Grant **Bluetooth** when selecting Remote Mic to enable ATVV audio and battery readout. Rebuilds signed with the same local certificate keep permissions intact.
@@ -276,7 +336,7 @@ swift test --enable-swift-testing --disable-xctest
 ## Roadmap
 
 - **macOS Release Polish (Current)**: All Phase 1–2 capabilities are complete; refining daily-driver ergonomics, visual showcase assets, and documentation ahead of `v1.0.0`.
-- **Cross-Platform Expansion (Deferred)**: `KeymoteCore` stays pure `Foundation` with zero platform coupling and `primary` logical modifiers reserved; Windows / Linux host backends and multi-device `DeviceProfile` remain deferred for now.
+- **Cross-Platform & Multi-Device (Contributions Welcome)**: `KeymoteCore` stays pure `Foundation` with zero platform coupling and `primary` logical modifiers reserved. Since active development is macOS-only for now, Windows / Linux host backends and additional `DeviceProfile` hardware adapters are not actively developed here — community Issues and PRs are warmly welcome.
 
 ## License
 

@@ -608,6 +608,13 @@ enum KeymoteMain {
         if args.contains("--validate-config") {
             exit(KeymoteCLI.runValidateConfig(arguments: args))
         }
+        if args.contains("--render-showcase") {
+            MainActor.assumeIsolated {
+                let app = NSApplication.shared
+                app.setActivationPolicy(.prohibited)
+                exit(KeymoteShowcaseCLI.run(arguments: args))
+            }
+        }
         MainActor.assumeIsolated {
             let app = NSApplication.shared
             let delegate = KeymoteAppDelegate()

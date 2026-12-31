@@ -290,7 +290,7 @@ final class GridPointerController: ToolRouter, @unchecked Sendable {
 
 // MARK: - Unified Monochrome Full-Screen Grid Pointer Overlay View
 
-private struct GridPointerOverlayView: View {
+struct GridPointerOverlayView: View {
     @ObservedObject var viewModel: GridPointerViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
