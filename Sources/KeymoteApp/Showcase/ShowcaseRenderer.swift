@@ -436,16 +436,12 @@ enum KeymoteShowcaseCLI {
                 keymoteMenuIconCenterX: popoverCenterX
             )
 
-            // Left-bottom subtle floating HUD pill preview (real LayerPillRootView!)
+            // Bottom-center floating HUD pill preview (real LayerPillRootView at default `bottom` alignment)
             VStack {
                 Spacer()
-                HStack {
-                    LayerPillRootView(viewModel: appVM, bannerModel: pillBanner)
-                        .frame(width: 420, height: 116)
-                        .padding(.leading, 8)
-                        .padding(.bottom, 4)
-                    Spacer()
-                }
+                LayerPillRootView(viewModel: appVM, bannerModel: pillBanner)
+                    .frame(width: canvasSize.width, height: 116)
+                    .padding(.bottom, 4)
             }
 
             // macOS NSPopover arrow + real MenuBarPopoverView aligned directly under Keymote menu bar mark

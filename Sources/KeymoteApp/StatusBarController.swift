@@ -98,18 +98,10 @@ struct MenuBarPopoverView: View {
 
         VStack(alignment: .leading, spacing: KM.Space.md) {
             // 1. Identity & Connection Header
-            HStack(alignment: .center, spacing: KM.Space.sm) {
-                KeymoteMarkIcon(size: 15, connected: connected)
-                    .foregroundStyle(connected ? palette.inkPrimary : palette.inkMuted)
-                    .frame(width: 24, height: 24)
-                    .background(
-                        RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
-                            .fill(palette.surface)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
-                                    .strokeBorder(palette.line, lineWidth: KM.Stroke.hairline)
-                            )
-                    )
+            HStack(alignment: .center, spacing: KM.Space.xs) {
+                KeymoteAppIconView(size: 48)
+                    .padding(.leading, -4)
+                    .padding(.vertical, -4)
 
                 VStack(alignment: .leading, spacing: KM.Space.xxxs) {
                     Text("Keymote")

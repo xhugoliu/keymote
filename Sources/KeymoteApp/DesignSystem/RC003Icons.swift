@@ -184,7 +184,18 @@ enum KeymoteBrandIcons {
         let resolved: NSImage?
         if let icnsURL = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
            let icnsImg = NSImage(contentsOf: icnsURL) {
-            resolved = icnsImg
+            // Pin explicitly to the highest-resolution 1024x1024 representation so SwiftUI's
+            // `.resizable().interpolation(.high)` always downsamples cleanly at Retina DPI
+            // instead of selecting a lower-resolution .icns bitmap.
+            if let hiResRep = icnsImg.representations.max(by: { $0.pixelsWide < $1.pixelsWide }),
+               let cgImage = hiResRep.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+                resolved = NSImage(
+                    cgImage: cgImage,
+                    size: NSSize(width: CGFloat(hiResRep.pixelsWide) / 2.0, height: CGFloat(hiResRep.pixelsHigh) / 2.0)
+                )
+            } else {
+                resolved = icnsImg
+            }
         } else if let svgData = RC003IconLibrary.loadNamedSVGData(name: appIconResourceName),
                   let svgImg = NSImage(data: svgData) {
             resolved = svgImg
