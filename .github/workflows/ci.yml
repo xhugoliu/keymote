@@ -1,0 +1,141 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Test, Bundle & Smoke Check (macOS arm64)
+    runs-on: macos-26
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Show toolchain environment
+        run: |
+          uname -a
+          sw_vers
+          xcode-select -p
+          xcodebuild -version || true
+          swift --version
+          clang --version
+
+      - name: Check repository invariants
+        run: |
+          set -euo pipefail
+          if [[ -f Package.resolved ]]; then
+            echo "Error: Package.resolved should not exist (zero external dependencies invariant)" >&2
+            exit 1
+          fi
+          if grep -Eq '\.package[[:space:]]*\(' Package.swift; then
+            echo "Error: Package.swift must not declare external package dependencies" >&2
+            exit 1
+          fi
+          if git grep -n -E '/Users/[A-Za-z0-9._-]+' -- ':!.github/workflows/ci.yml' ':!Tests/**'; then
+            echo "Error: found hardcoded macOS user home path in tracked files" >&2
+            exit 1
+          fi
+          echo "Repository invariants OK"
+
+      - name: Run unit tests (Swift Testing)
+        run: swift test --enable-swift-testing --disable-xctest -Xswiftc -warnings-as-errors
+
+      - name: Build & sign Keymote.app + KeymoteMic.driver (Release, arm64, ad-hoc)
+        env:
+          BUILD_ARCHS: arm64
+          CODESIGN_IDENTITY: "-"
+          SWIFT_WARNINGS_AS_ERRORS: "1"
+          KEYMOTE_BUILD_NUMBER: ${{ github.run_number }}
+        run: ./scripts/build-app.sh release --skip-tests
+
+      - name: Verify app bundle & run headless CLI smoke tests
+        run: |
+          set -euo pipefail
+          APP="dist/Keymote.app"
+          BIN="$APP/Contents/MacOS/Keymote"
+          DRIVER="$APP/Contents/Resources/Drivers/KeymoteMic.driver"
+
+          plutil -lint "$APP/Contents/Info.plist"
+          plutil -lint "$DRIVER/Contents/Info.plist"
+
+          for required in \
+            "$BIN" \
+            "$APP/Contents/Resources/AppIcon.icns" \
+            "$APP/Contents/Resources/LICENSE" \
+            "$APP/Contents/Resources/Icons/rc003-ok.svg" \
+            "$APP/Contents/Resources/Icons/keymote-mark.svg" \
+            "$APP/Contents/Resources/Icons/keymote-mark-outline.svg" \
+            "$APP/Contents/Resources/Localization/en.json" \
+            "$APP/Contents/Resources/Localization/zh-Hans.json" \
+            "$APP/Contents/Resources/en.lproj/InfoPlist.strings" \
+            "$APP/Contents/Resources/zh-Hans.lproj/InfoPlist.strings" \
+            "$DRIVER/Contents/MacOS/KeymoteMic" \
+            "$APP/Contents/Resources/Drivers/install-mic-driver.sh" \
+            "$APP/Contents/Resources/Drivers/uninstall-mic-driver.sh"; do
+            if [[ ! -f "$required" ]]; then
+              echo "Error: missing bundle file: $required" >&2
+              exit 1
+            fi
+          done
+
+          EXPECTED_VERSION="$(sed -nE 's/^[[:space:]]*public static let current = "([^"]+)"/\1/p' Sources/KeymoteCore/Model/KeymoteVersion.swift | head -n 1)"
+          PLIST_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
+          CLI_VERSION="$("$BIN" --version)"
+
+          [[ "$PLIST_VERSION" == "$EXPECTED_VERSION" ]] || { echo "Info.plist version mismatch: $PLIST_VERSION != $EXPECTED_VERSION" >&2; exit 1; }
+          [[ "$CLI_VERSION" == "keymote $EXPECTED_VERSION" ]] || { echo "CLI version mismatch: $CLI_VERSION != keymote $EXPECTED_VERSION" >&2; exit 1; }
+
+          [[ "$(lipo -archs "$BIN")" == "arm64" ]] || { echo "Unexpected Keymote arch: $(lipo -archs "$BIN")" >&2; exit 1; }
+          [[ "$(lipo -archs "$DRIVER/Contents/MacOS/KeymoteMic")" == "arm64" ]] || { echo "Unexpected driver arch: $(lipo -archs "$DRIVER/Contents/MacOS/KeymoteMic")" >&2; exit 1; }
+
+          codesign --verify --deep --strict --verbose=2 "$APP"
+
+          "$BIN" --help > /dev/null
+          "$BIN" --self-test
+          "$BIN" --print-schema | python3 -c "import json,sys; d=json.load(sys.stdin); assert 'properties' in d"
+          "$BIN" --validate-config --json | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['valid'] is True"
+
+          echo "Bundle & headless smoke checks passed (v$EXPECTED_VERSION)"
+
+      - name: Verify ZIP, DMG, Driver archive & latest.json manifest
+        id: package
+        env:
+          RELEASE_REPO: ${{ github.repository }}
+          NOTARIZED: "false"
+          WRITE_GITHUB_OUTPUT: "1"
+        run: |
+          set -euo pipefail
+          ./scripts/package-release.sh
+          python3 -c "import json,sys; d=json.load(open('dist/release/latest.json')); assert d['version'] and 'macos-arm64' in d['platforms'] and len(d['platforms']['macos-arm64']['sha256']) == 64"
+
+      - name: Validate Homebrew Cask syntax
+        run: |
+          set -euo pipefail
+          ./scripts/render-homebrew-cask.sh \
+            --version "${{ steps.package.outputs.version }}" \
+            --tag "${{ steps.package.outputs.tag }}" \
+            --repo "${{ github.repository }}" \
+            --artifact "${{ steps.package.outputs.dmg_name }}" \
+            --sha256 "${{ steps.package.outputs.dmg_sha256 }}" \
+            --notarized "false" \
+            --output "$RUNNER_TEMP/keymote.rb"
+          ruby -c "$RUNNER_TEMP/keymote.rb"
+
+      - name: Upload Keymote.app archive artifact
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.package.outputs.zip_path }}
+          archive: false
+          retention-days: 7

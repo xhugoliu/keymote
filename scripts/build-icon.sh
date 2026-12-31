@@ -15,33 +15,21 @@ fi
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/keymote-icon.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-# 1. Rasterize canonical 512x512 SVG at 1024x1024 RGBA via built-in macOS QuickLook
-qlmanage -t -s 1024 -o "$TMP_DIR" "$SRC_SVG" >/dev/null 2>&1
-RAW_PNG="$TMP_DIR/$(basename "$SRC_SVG").png"
-if [[ ! -f "$RAW_PNG" ]]; then
-    echo "Error: qlmanage failed to render $SRC_SVG" >&2
-    exit 1
-fi
-
 ICONSET_DIR="$TMP_DIR/AppIcon.iconset"
 mkdir -p "$ICONSET_DIR"
 
-# 2. Composite onto Apple macOS HIG 1024x1024 App Icon grid (824x824 squircle + native drop shadow)
-#    and emit all 10 standard .iconset PNG resolutions via headless CoreGraphics + ImageIO.
-swift - "$RAW_PNG" "$ICONSET_DIR" <<'SWIFT'
+# Rasterize canonical 512x512 SVG natively via headless AppKit + CoreGraphics (no qlmanage daemon,
+# 100% CI-safe), composite onto Apple's HIG 1024x1024 grid (824x824 squircle + drop shadow),
+# and emit all 10 standard .iconset PNG resolutions.
+swift - "$SRC_SVG" "$ICONSET_DIR" <<'SWIFT'
+import AppKit
 import CoreGraphics
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-let rawPath = CommandLine.arguments[1]
+let svgPath = CommandLine.arguments[1]
 let iconsetDir = CommandLine.arguments[2]
-
-guard let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: rawPath) as CFURL, nil),
-      let rawImage = CGImageSourceCreateImageAtIndex(src, 0, nil) else {
-    fputs("Error: failed to load rasterized SVG PNG\n", stderr)
-    exit(1)
-}
 
 let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
 let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue
@@ -63,17 +51,34 @@ func makeContext(size: Int) -> CGContext {
     return ctx
 }
 
-// Master 1024x1024 HIG canvas:
-// 1) qlmanage renders SVGs onto an opaque white background, so first clip the rasterized
-//    image to the exact continuous squircle contour (in 512x512 SVG coords -> 1024x1024)
-//    so every pixel outside the squircle is strictly transparent (alpha = 0).
-// 2) Scale the [24..488] (464px) squircle cleanly onto Apple's HIG [100..924] (824x824)
-//    grid and cast a soft macOS drop shadow along the curved squircle contour.
+guard let svgData = try? Data(contentsOf: URL(fileURLWithPath: svgPath)),
+      let svgImage = NSImage(data: svgData) else {
+    fputs("Error: failed to load SVG via NSImage: \(svgPath)\n", stderr)
+    exit(1)
+}
+
 let masterSize = 1024
+let rawCtx = makeContext(size: masterSize)
+NSGraphicsContext.saveGraphicsState()
+NSGraphicsContext.current = NSGraphicsContext(cgContext: rawCtx, flipped: false)
+svgImage.draw(
+    in: NSRect(x: 0, y: 0, width: masterSize, height: masterSize),
+    from: .zero,
+    operation: .sourceOver,
+    fraction: 1.0
+)
+NSGraphicsContext.restoreGraphicsState()
+
+guard let rawImage = rawCtx.makeImage() else {
+    fputs("Error: failed to rasterize SVG into CGImage\n", stderr)
+    exit(1)
+}
+
+// Clip strictly to the continuous squircle contour (512x512 SVG coords -> 1024x1024)
+// so every pixel outside the squircle is strictly transparent (alpha = 0).
 let scaleToRaw = Double(rawImage.width) / 512.0
 
 func makeSquirclePath(scale s: Double, offsetX ox: Double = 0, offsetY oy: Double = 0) -> CGPath {
-    // Note: squircle is vertically symmetric around y = 256, so SVG y-down == CG y-up.
     func p(_ x: Double, _ y: Double) -> CGPoint {
         CGPoint(x: ox + x * s, y: oy + y * s)
     }
@@ -105,6 +110,7 @@ guard let clippedSquircle = clippedCtx.makeImage() else {
     exit(1)
 }
 
+// Scale [24..488] (464px) onto Apple's HIG [100..924] (824x824) grid with soft drop shadow.
 let masterCtx = makeContext(size: masterSize)
 let drawSide = 824.0 / (464.0 / 512.0)
 let drawOrigin = (Double(masterSize) - drawSide) / 2.0

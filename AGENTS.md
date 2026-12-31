@@ -4,8 +4,8 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
 
 ## Current Phase (Gate)
 - **Hardware recon complete**: `Tools/HIDProbe` has validated the physical `RC003` unit on macOS 27.
-- **Current stage**: **Phase 1–2 Complete (`v0.16.1`)**: Core 1KRO engine with out-of-the-box 3-layer default preset (`Window / Tab / Media` / `窗口 / 标签 / 影音`), zero-mode one-shot app-entry auto-switching (mainstream browsers → `tab`, mainstream media apps incl. Apple Music → `media`, unmatched apps keep the currently selected layer), configurable 5-position HUD pill (`hud.pillPosition`: `top/bottom/left/right/center`, default `bottom`), 4 built-in interactive tools: Grid Pointer (`ToolID.gridPointer`), Virtual Keyboard (`ToolID.virtualKeyboard`, dynamic grid sizing + persistent dock position memory defaulting to `bottom`), **D-Pad Tool Palette (`ToolID.toolPalette`, 4-group categorized action cards for System / Window / Apps / Audio & IME on `TV` double-tap with stay-open repeat & live overlay preview)**, and interactive native `⌘Tab` App Switcher (`ToolID.appSwitcher`), Voice Microphone Source & BLE ATVV (`Drivers/KeymoteMic`), custom RC003+Pointer vector App Icon (`AppIcon.icns`) & monochrome menu bar mark (`keymote-mark.svg`), **Centralized Icon Catalog (`KeymoteIconCatalog`) + User-Customizable Layer & Tool Names & Icons** (6-category × 12-symbol monochrome SF Symbol picker shared across Layers, Tools, and Tool Palette cards, zero-collision chrome icons, lossless JSONC/Schema/Diff support, live projection into Settings sidebar/headers, Overview, HUD pill, menu bar, and App Switcher pill), **100%-Complete External Declarative JSONC Config + Directory-Level Hot-Reload + JSON Schema + `--validate-config` CLI + External Command Security Gate**, **Native CrAnE GUI Settings Window** (3-group sidebar with expandable **Layers & Keys** and **Tools** submenus, plus App Rules, Feel & Timing, Voice, General & Appearance, Config & Security; Overview `Menu` key deep-links straight to the highlighted Layer or Tool in Settings; single-row 52pt content headers; monochrome `bolt.fill` battery readout & unified 13 canonical `rc003-*.svg` icons incl. solid D-pad triangles; Dock & `⌘Tab` visible while open, `⌘W` returns to menu bar background, `⌘Q` quits; custom token-driven floating scrollbar; instant 280ms debounced auto-save; minimal incremental Diff writeback via `ProfilePatchEncoder`; 50-step Undo/Redo), and **Full Internationalization (i18n)** (`System Default / 简体中文 / English` with strict English fallback, zero-dependency pure-Swift `L10n` engine + centralized JSON catalogs `en.json`/`zh-Hans.json` + `{en,zh-Hans}.lproj/InfoPlist.strings`, `UserDefaults`-persisted instant live switching without touching `config.jsonc`, and language-independent canonical built-in presets; `SwiftPM` package: `KeymoteCore` + `KeymoteMac` + `KeymoteApp` + `Drivers/KeymoteMic` + 102 Swift Testing unit tests).
-- **Pre-`1.0.0` rapid iteration (breaking changes allowed)**: While in `0.x.y`, prioritize clean, minimal architecture over backward compatibility. Breaking changes to internal APIs, engine semantics, and external config schema/DSL are explicitly allowed — **do NOT add or retain legacy config compatibility shims, deprecated aliases, or migration warnings** unless explicitly requested by the user.
+- **Current stage**: **`v1.0.0` Release Ready (Phase 1–2 Complete)**: Core 1KRO engine with out-of-the-box 3-layer default preset (`Window / Tab / Media` / `窗口 / 标签 / 影音`), zero-mode one-shot app-entry auto-switching (mainstream browsers → `tab`, mainstream media apps incl. Apple Music → `media`, unmatched apps keep the currently selected layer), configurable 5-position HUD pill (`hud.pillPosition`: `top/bottom/left/right/center`, default `bottom`), 4 built-in interactive tools: Grid Pointer (`ToolID.gridPointer`), Virtual Keyboard (`ToolID.virtualKeyboard`, dynamic grid sizing + persistent dock position memory defaulting to `bottom`), **D-Pad Tool Palette (`ToolID.toolPalette`, 4-group categorized action cards for System / Window / Apps / Audio & IME on `TV` double-tap with stay-open repeat & live overlay preview)**, and interactive native `⌘Tab` App Switcher (`ToolID.appSwitcher`), Voice Microphone Source & BLE ATVV (`Drivers/KeymoteMic`, pre-built & bundled inside `Keymote.app/Contents/Resources/Drivers/`), custom RC003+Pointer vector App Icon (`AppIcon.icns`) & monochrome menu bar mark (`keymote-mark.svg`), **Centralized Icon Catalog (`KeymoteIconCatalog`) + User-Customizable Layer & Tool Names & Icons** (6-category × 12-symbol monochrome SF Symbol picker shared across Layers, Tools, and Tool Palette cards, zero-collision chrome icons, lossless JSONC/Schema/Diff support, live projection into Settings sidebar/headers, Overview, HUD pill, menu bar, and App Switcher pill), **100%-Complete External Declarative JSONC Config + Directory-Level Hot-Reload + JSON Schema + `--validate-config` / `--print-schema` / `--version` CLI + External Command Security Gate**, **Native CrAnE GUI Settings Window** (3-group sidebar with expandable **Layers & Keys** and **Tools** submenus, plus App Rules, Feel & Timing, Voice, General & Appearance, Config & Security; Overview `Menu` key deep-links straight to the highlighted Layer or Tool in Settings; single-row 52pt content headers; monochrome `bolt.fill` battery readout & unified 13 canonical `rc003-*.svg` icons incl. solid D-pad triangles; Dock & `⌘Tab` visible while open, `⌘W` returns to menu bar background, `⌘Q` quits; custom token-driven floating scrollbar; instant 280ms debounced auto-save; minimal incremental Diff writeback via `ProfilePatchEncoder`; 50-step Undo/Redo), **Full Internationalization (i18n)** (`System Default / 简体中文 / English` with strict English fallback, zero-dependency pure-Swift `L10n` engine + centralized JSON catalogs `en.json`/`zh-Hans.json` + `{en,zh-Hans}.lproj/InfoPlist.strings`, `UserDefaults`-persisted instant live switching without touching `config.jsonc`, and language-independent canonical built-in presets), **Programmatic Bilingual WebP Showcase Pipeline** (`--render-showcase` + `scripts/generate-showcase.sh`), and **GitHub Actions CI/CD + Release + Homebrew Tap** (`.github/workflows/{ci,release}.yml`, `scripts/{package-release,render-homebrew-cask}.sh`; `SwiftPM` package: `KeymoteCore` + `KeymoteMac` + `KeymoteApp` + `Drivers/KeymoteMic` + 102 Swift Testing unit tests).
+- **Post-`1.0.0` stability policy**: Preserve backward compatibility for external `config.jsonc` schema and CLI flags within `1.x.y`; any breaking external schema/CLI change requires explicit user confirmation and a MAJOR bump (`2.0.0`).
 - Do **not** scaffold remaining unrequested Phase 3 features (Windows/Linux ports) without explicit user confirmation.
 
 ## Documentation Truth Hierarchy
@@ -47,7 +47,7 @@ macOS native host engine turning a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** i
 ```text
 Package.swift                    # SwiftPM manifest (Swift 6, macOS 14+, Swift Testing)
 Sources/
-├── KeymoteCore/                 # Pure Foundation: Localization/L10n + Resources/Localization/{en,zh-Hans}.json,
+├── KeymoteCore/                 # Pure Foundation: KeymoteVersion, AppUpdateModel, Localization/L10n + Resources/Localization/{en,zh-Hans}.json,
 │                                # KeyID/LayerID/ToolID (CodingKeyRepresentable),
 │                                # Action/KeyChord, Keymap (cycleLayerIDs/allOrderedLayerIDs),
 │                                # VoiceSource, DefaultKeymap, Config/{KeymoteProfile, JSONCPreprocessor,
@@ -60,7 +60,7 @@ Sources/
 │                                # ContinuousMotionDriver (120Hz pointer + CGScrollPhase scroll),
 │                                # InputSourceManager (Carbon TIS), Config/ConfigStore (+ ConfigFileWatcher + save),
 │                                # Audio/{AudioInputDeviceManager, VirtualMicOutput, RC003BLEAudioSource,
-│                                # VoiceSessionCoordinator}, ActionExecutor (ToolRouter/command gate), KeymoteRuntime
+│                                # VoiceSessionCoordinator}, ActionExecutor (ToolRouter/command gate), AppUpdater, KeymoteRuntime
 └── KeymoteApp/                  # Menu bar app (LSUIElement, 3+ layer dropdown, config/security controls,
                                  # voice mic picker & battery), full-takeover Overview (cycle/on-demand/tools),
                                  # Settings/{SettingsWindowController,SettingsViewModel,SettingsRootView,
@@ -72,14 +72,19 @@ Sources/
                                  # ToolPaletteController, AppSwitcherController
 Drivers/KeymoteMic/              # Clean-room MIT CoreAudio HAL virtual mic plugin (KeymoteMic.driver)
 Tests/
-├── KeymoteCoreTests/            # 79 Swift Testing unit tests across 11 suites (CLT-only safe, no XCTest)
+├── KeymoteCoreTests/            # 81 Swift Testing unit tests across 12 suites (CLT-only safe, no XCTest)
 └── KeymoteMacTests/             # 23 Swift Testing unit tests across 5 suites (Config/Save/Recorder/Audio/Voice/Shield/Glide)
+.github/workflows/
+├── ci.yml                       # PR/main CI: invariants, 102 tests (-warnings-as-errors), bundle/smoke checks, DMG/ZIP & Cask lint
+└── release.yml                  # Tag v*.*.* Release: version sync, optional Developer ID/notary, GitHub Release & xhugoliu/tap Cask push
 scripts/
-├── build-app.sh                 # Tests, builds release KeymoteApp, bundles l10n & InfoPlist.strings, generates AppIcon.icns, signs & installs /Applications/Keymote.app
-├── build-icon.sh                # Renders keymote-app-icon.svg -> HIG-padded AppIcon.icns via qlmanage + CoreGraphics + iconutil
+├── build-app.sh                 # Tests, builds release KeymoteApp + KeymoteMic.driver, bundles l10n/Drivers, generates AppIcon.icns, signs & installs
+├── build-icon.sh                # Headlessly renders keymote-app-icon.svg -> HIG-padded AppIcon.icns via AppKit + CoreGraphics + iconutil
+├── package-release.sh           # Packages Keymote DMG, ZIP, standalone KeymoteMic ZIP & SHA256SUMS.txt (+ optional DMG signing/notary)
+├── render-homebrew-cask.sh      # Generates Casks/keymote.rb for xhugoliu/homebrew-tap
 ├── generate-showcase.sh         # Headlessly renders all 12 bilingual README WebP showcases via Keymote --render-showcase + cwebp/img2webp
 ├── build-mic-driver.sh          # Compiles & signs dist/KeymoteMic.driver (-Wall -Wextra -Werror)
-├── install-mic-driver.sh        # Installs KeymoteMic.driver to /Library/Audio/Plug-Ins/HAL/ & restarts coreaudiod
+├── install-mic-driver.sh        # Installs KeymoteMic.driver (bundled or built) to /Library/Audio/Plug-Ins/HAL/ & restarts coreaudiod
 ├── uninstall-mic-driver.sh      # Removes KeymoteMic.driver & restarts coreaudiod
 └── setup-codesign.sh            # One-time local self-signed Code Signing cert ("Keymote Local Dev")
 Tools/HIDProbe/                  # Standalone RC003 1KRO/ghosting hardware probe
@@ -95,7 +100,7 @@ docs/
 ```
 
 ```sh
-swift test --enable-swift-testing --disable-xctest   # Run all 102 unit tests (CLT-only safe)
+swift test --enable-swift-testing --disable-xctest   # Run all 104 unit tests (CLT-only safe)
 ./scripts/setup-codesign.sh                          # One-time local self-signed cert (keeps TCC permissions)
 ./scripts/build-app.sh --install --launch            # Test, build, sign, install /Applications/Keymote.app & launch
 ./scripts/generate-showcase.sh                       # Regenerate all 12 bilingual README WebP images & animations (needs webp)
@@ -104,13 +109,13 @@ swift test --enable-swift-testing --disable-xctest   # Run all 102 unit tests (C
 ```
 
 ## Automatic Versioning (SemVer)
-After substantive code changes, automatically update the app version in `scripts/build-app.sh` (`CFBundleShortVersionString` and integer `CFBundleVersion`) without waiting for the user to ask:
+After substantive code changes, automatically update the app version in `Sources/KeymoteCore/Model/KeymoteVersion.swift` (`KeymoteVersion.current`) and default build number in `scripts/build-app.sh` (`KEYMOTE_BUILD_NUMBER`) without waiting for the user to ask:
 - **PATCH (`x.y.Z` +1)**: Bug fixes, HID/mapping fixes, UI/HUD polish, or internal refactors.
-- **MINOR (`x.Y.0` +1, `Z` → `0`)**: New features, layers, tools, actions, or config options (and breaking changes while in `0.x.y`).
-- **MAJOR (`X.0.0` +1, `Y`/`Z` → `0`)**: Promoting from `0.x.y` to `1.0.0` or breaking changes after `1.0.0` — **ask the user to confirm first**.
-- **Build number**: Increment `CFBundleVersion` by `+1` (as a numeric string, e.g., `"1"` → `"2"`) whenever `CFBundleShortVersionString` is bumped.
+- **MINOR (`x.Y.0` +1, `Z` → `0`)**: New backward-compatible features, layers, tools, actions, or config options.
+- **MAJOR (`X.0.0` +1, `Y`/`Z` → `0`)**: Breaking changes to external config schema or CLI after `1.0.0` — **ask the user to confirm first**.
+- **Build number**: Increment default `KEYMOTE_BUILD_NUMBER` in `scripts/build-app.sh` by `+1` whenever `KeymoteVersion.current` is bumped.
 - **No bump**: Docs-only (`README.md`, `AGENTS.md`, `docs/`), comments, formatting, probe archives, or test-only changes.
 - **Deduplication**:
   - Once `vX.Y.Z` Git tags exist, compare against the latest tag (`git describe --tags --abbrev=0`): do not increment again while already ahead of the latest tag; if change severity upgrades (e.g., `PATCH` → `MINOR`), recompute from the latest tag instead of stacking.
-  - Before the first `v*` tag exists, compare against `HEAD` (`git diff HEAD -- scripts/build-app.sh`): do not stack multiple bumps within uncommitted edits; recompute from `HEAD` if severity upgrades.
+  - Before the first `v*` tag exists, compare against `HEAD` (`git diff HEAD -- Sources/KeymoteCore/Model/KeymoteVersion.swift`): do not stack multiple bumps within uncommitted edits; recompute from `HEAD` if severity upgrades.
 - **Safety & reporting**: Never run `git tag` unless explicitly requested. Whenever the version changes, report `Version: v<old> (build <oldB>) -> v<new> (build <newB>) (<level>: <reason>)` in your final response.

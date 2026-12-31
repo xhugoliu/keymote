@@ -63,6 +63,7 @@ final class KeymoteAppDelegate: NSObject, NSApplicationDelegate {
         installSignalHandlers()
 
         viewModel.start()
+        viewModel.scheduleStartupUpdateCheckIfEnabled()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -598,6 +599,24 @@ enum KeymoteMain {
     static func main() {
         _ = L10n.loadSavedPreference()
         let args = CommandLine.arguments
+        if args.contains("--version") || args.contains("-v") {
+            print("keymote \(KeymoteVersion.current)")
+            exit(0)
+        }
+        if args.contains("--help") || args.contains("-h") {
+            print("""
+            keymote \(KeymoteVersion.current) — macOS host controller for Xiaomi Bluetooth Remote 2 Pro (RC003)
+
+            Usage:
+              keymote                               Launch menu bar app
+              keymote --version                     Print version
+              keymote --validate-config [path] [--json]
+                                                    Validate ~/.config/keymote/config.jsonc or a custom path
+              keymote --print-schema                Print keymote.schema.json to stdout
+              keymote --self-test                   Run headless packaging self-test
+            """)
+            exit(0)
+        }
         if args.contains("--self-test") {
             exit(KeymoteSelfTest.run())
         }

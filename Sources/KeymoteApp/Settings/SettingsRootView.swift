@@ -58,7 +58,10 @@ struct SettingsRootView: View {
 
                     // Group 3: General & Config
                     sidebarGroup(L10n.tr("settings.group.system")) {
-                        sidebarLeafRow(tab: .generalAndAppearance)
+                        sidebarLeafRow(
+                            tab: .generalAndAppearance,
+                            countBadge: viewModel.appViewModel.updatePhase.availableUpdate != nil ? "●" : nil
+                        )
                         sidebarLeafRow(tab: .configAndSecurity, warningDot: hasConfigIssues)
                     }
                 }

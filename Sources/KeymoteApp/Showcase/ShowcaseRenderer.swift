@@ -251,7 +251,8 @@ enum KeymoteShowcaseCLI {
             battery: RC003BatteryStatus(levelPercent: 90, powerState: .charging)
         )
 
-        let fakeConfigURL = URL(fileURLWithPath: "/Users/keymote/.config/keymote/config.jsonc")
+        let fakeConfigURL = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("keymote-showcase/config.jsonc")
         let configSnap = ConfigStateSnapshot(
             configFileURL: fakeConfigURL,
             isCustomFilePresent: true,

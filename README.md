@@ -17,7 +17,7 @@
   <code>macOS 14+</code> · <code>Swift 6</code> · <code>MIT</code>
 </p>
 
-> **当前状态（`v0.16.1` · 正式版前打磨期）**：macOS 全量核心能力（1KRO 3 层默认预设、应用自动切层、全屏总览、四大内置交互工具、多麦源与 MIT 遥控器无线麦驱动、原生 CrAnE 设置窗口、分类图标自定义、中英双语界面、全量外部 JSONC 配置热重载与 102 项 Swift Testing 单测）均已完成并可作为日常主力安装使用。当前聚焦 macOS 单端体验打磨，跨平台适配（Phase 3）暂不推进。
+> **当前状态（`v1.0.0`）**：macOS 全量核心能力（1KRO 3 层默认预设、应用自动切层、全屏总览、四大内置交互工具、多麦源与 MIT 遥控器无线麦驱动、原生 CrAnE 设置窗口、分类图标自定义、中英双语界面、全量外部 JSONC 配置热重载、102 项 Swift Testing 单测与 GitHub Releases / Homebrew 分发）均已完备。当前聚焦 macOS 体验维护，跨平台适配欢迎社区贡献。
 
 ---
 
@@ -109,21 +109,46 @@
 
 ---
 
-## 环境要求与快速安装
+## 安装与快速开始
 
-- **系统**：macOS 14.0+（仅需 Apple Command Line Tools，无需安装完整 Xcode）
+- **系统**：macOS 14.0+（Apple Silicon / `arm64`）
 - **硬件**：小米蓝牙遥控器 2 Pro（`RC003`，通过系统蓝牙常规配对即可）
 
-```sh
+### Homebrew（推荐）
+
+```bash
+brew tap xhugoliu/tap
+brew trust xhugoliu/tap
+brew install --cask --no-quarantine xhugoliu/tap/keymote
+```
+
+该命令会安装 `/Applications/Keymote.app` 并自动将 `keymote` CLI 软链接至 `/opt/homebrew/bin/keymote`（可用于 `keymote --validate-config`、`keymote --print-schema`、`keymote --version`）。后续升级可执行 `brew upgrade --cask keymote`。
+
+### GitHub Releases（DMG / ZIP）
+
+从 [GitHub Releases](https://github.com/xhugoliu/keymote/releases/latest) 下载 `Keymote-v*-arm64.dmg`（或 `.zip`），将 `Keymote.app` 拖入 `/Applications`，并按需清除 ad-hoc 签名版本的 Gatekeeper 隔离属性：
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Keymote.app
+```
+
+### 可选：安装遥控器无线麦驱动（`KeymoteMic.driver`，MIT）
+
+如需使用 `RC003` 内置麦克风（ATVV 无线麦），直接运行 `Keymote.app` 内置的免编译安装脚本即可（也可在设置 → 语音中一键复制）：
+
+```bash
+/Applications/Keymote.app/Contents/Resources/Drivers/install-mic-driver.sh
+# 卸载驱动：/Applications/Keymote.app/Contents/Resources/Drivers/uninstall-mic-driver.sh
+```
+
+### 从源码构建（仅需 Apple Command Line Tools，无需完整 Xcode）
+
+```bash
 # 1. 首次运行：在登录钥匙串创建本地自签证书（"Keymote Local Dev"），避免重编掉系统权限
 ./scripts/setup-codesign.sh
 
-# 2. 运行 102 项单测、Release 编译、签名并安装拉起 /Applications/Keymote.app
+# 2. 运行 102 项单测、Release 编译、内嵌驱动、签名并安装拉起 /Applications/Keymote.app
 ./scripts/build-app.sh --install --launch
-
-# 3. （可选）编译并安装 MIT 虚拟麦驱动 KeymoteMic.driver，以启用 RC003 遥控器内置麦克风
-./scripts/install-mic-driver.sh
-# 卸载虚拟麦驱动：./scripts/uninstall-mic-driver.sh
 
 # 仅运行单元测试（KeymoteCoreTests 79 项 + KeymoteMacTests 23 项）
 swift test --enable-swift-testing --disable-xctest
@@ -133,6 +158,10 @@ swift test --enable-swift-testing --disable-xctest
 ```
 
 > **首次权限引导**：启动后点击菜单栏遥控器图标，按提示为 `/Applications/Keymote.app` 授予 **输入监控** 和 **辅助功能** 权限并重启一次；如需使用遥控器内置麦克风或读取 BLE 电量，在选择「遥控器麦」时授予 **蓝牙** 权限。后续使用同一本地证书重装不会丢失权限。
+
+### 应用内更新
+
+**设置 → 通用与外观** 提供「检查更新」与每日静默自动检查（基于 GitHub Releases 上的 `latest.json`，遵循 macOS 系统代理设置，网络抖动自动重试一次）。确认更新后自动下载、校验 SHA256 与代码签名并完成原地替换重启。ad-hoc 签名版本更新后如权限失效，在「系统设置 → 隐私与安全性」重新勾选即可。
 
 ---
 
@@ -162,7 +191,7 @@ swift test --enable-swift-testing --disable-xctest
 
 ## 路线图
 
-- **macOS 正式版打磨（当前）**：Phase 1–2 全部核心能力已落地；持续根据真实日常使用打磨细节、完善示例与展示素材，按节奏准备 `v1.0.0` 发布。
+- **macOS 持续打磨（`v1.0.0` 已就绪）**：Phase 1–2 全部核心能力与 CI/CD、Homebrew 分发均已落地，后续围绕日常体验细节与稳定性持续演进，并保持配置 Schema 向下兼容。
 - **跨平台与多设备扩展（欢迎外部贡献）**：`KeymoteCore` 保持纯 `Foundation` 零平台依赖并已预留 `primary` 逻辑主修饰键；因当前开发环境仅限 macOS，Windows / Linux 宿主适配及更多设备的 `DeviceProfile` 暂不主动推进，欢迎社区通过 Issue / PR 参与贡献。
 
 ## 许可证
@@ -190,7 +219,7 @@ swift test --enable-swift-testing --disable-xctest
   <code>macOS 14+</code> · <code>Swift 6</code> · <code>MIT</code>
 </p>
 
-> **Current Status (`v0.16.1` · Pre-1.0 Release Polish)**: All core macOS capabilities (1KRO 3-layer preset, one-shot app auto-switching, full-screen Overview, 4 built-in interactive tools, multi-source & MIT BLE wireless mic driver, native CrAnE GUI Settings, categorized icon customization, full bilingual i18n, external JSONC hot-reload, and 102 Swift Testing unit tests) are complete and ready for daily use. Focus is currently on polishing the macOS release; cross-platform expansion (Phase 3) is deferred.
+> **Current Status (`v1.0.0`)**: All core macOS capabilities (1KRO 3-layer preset, one-shot app auto-switching, full-screen Overview, 4 built-in interactive tools, multi-source & MIT BLE wireless mic driver, native CrAnE GUI Settings, categorized icon customization, full bilingual i18n, external JSONC hot-reload, 102 Swift Testing unit tests, and automated GitHub Releases / Homebrew distribution) are complete and ready for daily use. Cross-platform contributions are welcome.
 
 ---
 
@@ -282,21 +311,46 @@ All overlays share a unified **30-second idle auto-dismiss** (refreshed on any r
 
 ---
 
-## Requirements & Quick Start
+## Installation & Quick Start
 
-- **OS**: macOS 14.0+ (Apple Command Line Tools only — no full Xcode required)
+- **OS**: macOS 14.0+ (Apple Silicon / `arm64`)
 - **Hardware**: Xiaomi Bluetooth Remote 2 Pro (`RC003`, paired via macOS Bluetooth settings)
 
-```sh
+### Homebrew (Recommended)
+
+```bash
+brew tap xhugoliu/tap
+brew trust xhugoliu/tap
+brew install --cask --no-quarantine xhugoliu/tap/keymote
+```
+
+This installs `/Applications/Keymote.app` and symlinks the `keymote` CLI to `/opt/homebrew/bin/keymote` (`keymote --validate-config`, `keymote --print-schema`, `keymote --version`). Upgrade later with `brew upgrade --cask keymote`.
+
+### GitHub Releases (DMG / ZIP)
+
+Download `Keymote-v*-arm64.dmg` (or `.zip`) from [GitHub Releases](https://github.com/xhugoliu/keymote/releases/latest), drag `Keymote.app` into `/Applications`, and remove Gatekeeper quarantine once for ad-hoc builds:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Keymote.app
+```
+
+### Optional: RC003 Wireless Microphone Driver (`KeymoteMic.driver`, MIT)
+
+To use `RC003`'s built-in ATVV wireless microphone, run the pre-built installer bundled inside `Keymote.app` (no compiler or source checkout required; also copyable from Settings → Voice):
+
+```bash
+/Applications/Keymote.app/Contents/Resources/Drivers/install-mic-driver.sh
+# Uninstall: /Applications/Keymote.app/Contents/Resources/Drivers/uninstall-mic-driver.sh
+```
+
+### Build from Source (Apple Command Line Tools only — no full Xcode required)
+
+```bash
 # 1. One-time: create a local self-signed Code Signing cert ("Keymote Local Dev") to preserve TCC permissions
 ./scripts/setup-codesign.sh
 
-# 2. Run all 102 unit tests, build release, sign, install to /Applications/Keymote.app, and launch
+# 2. Run all 102 unit tests, build release + bundled driver, sign, install to /Applications/Keymote.app, and launch
 ./scripts/build-app.sh --install --launch
-
-# 3. Optional: build & install the clean-room MIT virtual mic driver to use RC003's built-in mic
-./scripts/install-mic-driver.sh
-# Uninstall virtual mic driver: ./scripts/uninstall-mic-driver.sh
 
 # Run unit tests only (79 KeymoteCoreTests + 23 KeymoteMacTests)
 swift test --enable-swift-testing --disable-xctest
@@ -306,6 +360,10 @@ swift test --enable-swift-testing --disable-xctest
 ```
 
 > **First-Launch Permissions**: Click the menu bar remote icon to grant **Input Monitoring** and **Accessibility** to `/Applications/Keymote.app`, then restart once. Grant **Bluetooth** when selecting Remote Mic to enable ATVV audio and battery readout. Rebuilds signed with the same local certificate keep permissions intact.
+
+### In-App Updates
+
+**Settings → General & Appearance** includes a native zero-dependency updater powered by GitHub Releases `latest.json` (honors macOS system proxy, retries once on transient network errors, verifies SHA256 + code signature + `--self-test`, and performs an atomic swap + relaunch). Ad-hoc signed updates may prompt you to re-toggle Input Monitoring or Accessibility in System Settings.
 
 ---
 
@@ -335,7 +393,7 @@ swift test --enable-swift-testing --disable-xctest
 
 ## Roadmap
 
-- **macOS Release Polish (Current)**: All Phase 1–2 capabilities are complete; refining daily-driver ergonomics, visual showcase assets, and documentation ahead of `v1.0.0`.
+- **macOS Maintenance (`v1.0.0`)**: All Phase 1–2 capabilities, CI/CD pipelines, and Homebrew Cask distribution are complete; future updates focus on ergonomics, reliability, and backward-compatible config evolution.
 - **Cross-Platform & Multi-Device (Contributions Welcome)**: `KeymoteCore` stays pure `Foundation` with zero platform coupling and `primary` logical modifiers reserved. Since active development is macOS-only for now, Windows / Linux host backends and additional `DeviceProfile` hardware adapters are not actively developed here — community Issues and PRs are warmly welcome.
 
 ## License

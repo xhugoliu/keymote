@@ -1,7 +1,7 @@
 # Keymote 外部声明式配置与热重载规范
 
-> 状态：**活跃设计规范（2026-12-31 同步，`v0.16.0` 3 层默认预设 + 四大内置交互工具 + 内置浏览器/影音一次性自动切层 + 5 方位 HUD 胶囊 + 层与四大工具自定义名称/图标 + 原生 CrAnE 三组可展开设置窗口与增量 Diff 写回 + 中英双语国际化）**，作为 Keymote 外部声明式 JSONC 配置文件、增量预设合并与差分写回、JSON Schema 校验、父目录级热重载、CLI 校验与外部命令安全边界的唯一技术规范。  
-> **1.0.0 前打磨策略**：当前处于 `0.x.y` 正式版前打磨期，优先保持 Schema 与扁平 DSL 简洁一致，不保留历史配置兼容别名或迁移提示，始终以最新 `keymote.schema.json` 与本文档为准。  
+> 状态：**活跃设计规范（2026-12-31 同步，`v1.0.0` 3 层默认预设 + 四大内置交互工具 + 内置浏览器/影音一次性自动切层 + 5 方位 HUD 胶囊 + 层与四大工具自定义名称/图标 + 原生 CrAnE 三组可展开设置窗口与增量 Diff 写回 + 中英双语国际化）**，作为 Keymote 外部声明式 JSONC 配置文件、增量预设合并与差分写回、JSON Schema 校验、父目录级热重载、CLI 校验与外部命令安全边界的唯一技术规范。  
+> **1.0.0 稳定策略**：自 `v1.0.0` 起，所有 `1.x.y` 更新严格保持外部 `config.jsonc` Schema 与扁平 DSL 向下兼容；始终以最新 `keymote.schema.json` 与本文档为准。  
 > 配套架构基线见 [v1-architecture-spec.md](v1-architecture-spec.md) 与 [voice-mic-spec.md](voice-mic-spec.md)；硬件边界严格遵循 [hardware-dossier.md](hardware-dossier.md)（严格 `1KRO`、`RC003` 13 键、ATVV HTT-only）。
 
 ---
@@ -525,7 +525,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
 
 ---
 
-## 8. 落地与验收状态（`v0.16.0` 全量完成）
+## 8. 落地与验收状态（`v1.0.0` 正式版就绪）
 
 1. **阶段 1（`KeymoteCore` 全量配置内核、增量差分编码、分类图标库、国际化引擎与单测 · ✅ 已落地）**：
    - `Localization/L10n.swift` + `Resources/Localization/{en,zh-Hans}.json`（零依赖集中词典、`system / zh-Hans / en` 严格英文兜底、语言无关规范内置模型与动态展示本地化）；
@@ -539,4 +539,4 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
    - `ActionExecutor` 外部命令默认关闭总开关拦截 + 非阻塞并发子进程回收 + 离散动作胶囊反馈白名单；
    - **原生 CrAnE GUI 设置窗口**（三组可展开树状侧栏共 7 入口：可展开「按键与层」与「工具」直达四大工具全量可视化编辑器、应用规则、手感与时序、语音、通用与外观、配置与安全；支持 6 分类图标与自定义名称、总览 `菜单` 键深链定位、`系统默认 / 简体中文 / English` 实时热切换与 `{en,zh-Hans}.lproj/InfoPlist.strings` 系统权限弹窗本地化、280ms 防抖自动保存 + 50 步 `⌘Z/⇧⌘Z` 撤销重做、开窗显示于 Dock 与 `⌘Tab`、`⌘W` 仅关窗回落菜单栏后台、`⌘Q` 退出、自定义令牌悬浮滚动条 `KMScrollView`）；
    - `StatusBarController`、`OverviewOverlayView`、`HUDWindowController`、`GridPointerController`、`VirtualKeyboardController`、`ToolPaletteController`、`AppSwitcherController` 与 `--validate-config [path] [--json]` / `--print-schema` CLI；
-   - `KeymoteMacTests` 共 23 项 macOS 单测全绿（合计 **102 项**），当前版本 `v0.16.0 (build 28)` 已通过 `./scripts/build-app.sh --install --launch` 全链路验收。
+   - `KeymoteMacTests` 共 23 项 macOS 单测全绿（合计 **102 项**），当前版本 `v1.0.0 (build 30)` 已通过完整 CI/CD 打包、Homebrew Cask 校验与 `./scripts/build-app.sh --install --launch` 全链路验收。

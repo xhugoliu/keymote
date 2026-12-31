@@ -1,7 +1,7 @@
 # Keymote v1 架构与数据结构规范
 
-> 状态：**活跃设计基线（2026-12-31 同步，`v0.16.0`）**，作为 Keymote 模块边界、数据模型、工具解耦、国际化架构、图标体系及远期多端演进约束的设计规范；语音麦克风源与 BLE ATVV 管线详见 [voice-mic-spec.md](voice-mic-spec.md)，外部声明式 JSONC 配置、热重载与 GUI 增量写回详见 [config-spec.md](config-spec.md)。  
-> **1.0.0 前打磨策略**：当前处于 `0.x.y` 正式版前打磨期，优先保证架构、Schema 与交互口径简洁纯粹，不背负历史配置兼容包袱；当前聚焦 macOS 单端正式版，跨平台（Phase 3）暂不推进。  
+> 状态：**活跃设计基线（2026-12-31 同步，`v1.0.0`）**，作为 Keymote 模块边界、数据模型、工具解耦、国际化架构、图标体系及远期多端演进约束的设计规范；语音麦克风源与 BLE ATVV 管线详见 [voice-mic-spec.md](voice-mic-spec.md)，外部声明式 JSONC 配置、热重载与 GUI 增量写回详见 [config-spec.md](config-spec.md)。  
+> **1.0.0 稳定策略**：自 `v1.0.0` 起，保持外部 `config.jsonc` Schema 与 CLI 接口在 `1.x.y` 周期向下兼容；当前聚焦 macOS 单端正式版，跨平台适配欢迎社区贡献。  
 > 硬件真值边界遵循 [hardware-dossier.md](hardware-dossier.md) 与 [2026-12-21-hid-matrix-report.md](experiments/2026-12-21-hid-matrix-report.md)（严格 `1KRO`、`VID=0x2717 / PID=0x32B8`、`hidutil` 屏蔽与退出恢复、`AB5E0001` ATVV 16 kHz ADPCM HTT-only）。
 
 ---
@@ -288,7 +288,7 @@ flowchart TD
 
 ### 9.2 多端（macOS / Windows / Linux）演进预留（Phase 3 远期暂缓）
 
-| 维度 | 当前 v0.16.0 (macOS) | 跨端抽象演进方向 |
+| 维度 | 当前 v1.0.0 (macOS) | 跨端抽象演进方向 |
 | --- | --- | --- |
 | **核心引擎与协议** | `KeymoteCore`（纯 Swift `Foundation`，含纯 JSON 国际化引擎、集中分类图标库与 79 项核心单测） | 死守零平台依赖与单向 `Input → (Effects, Snapshot)` 协议；未来既可「共享配置协议与词典 + 各端原生薄宿主」，也可将纯逻辑内核按单测一比一迁至 Rust |
 | **修饰键语义** | 底层显式区分左右 `leftCommand / leftOption / ...`；`KeyChordDSL` 已支持逻辑主修饰键 **`primary`**（macOS → `⌘`）与 `super/meta/alt` 别名 | Win/Linux 宿主直接将配置中的 `primary` 映射至 `leftControl`，实现同一份快捷键配置跨系统复用 |

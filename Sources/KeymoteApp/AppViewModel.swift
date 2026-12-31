@@ -12,15 +12,20 @@ final class AppViewModel: ObservableObject {
     @Published var copiedToast: Bool = false
     @Published var copiedBundleIDToast: Bool = false
     @Published var copiedDriverInstallToast: Bool = false
+    @Published var updatePhase: AppUpdatePhase = .idle
+    @Published var autoCheckForUpdates: Bool
 
     let runtime: KeymoteRuntime
+    let updater: AppUpdater
     var onLanguageChanged: (() -> Void)?
     private var permissionPollTimer: Timer?
 
-    init(configStore: ConfigStore = ConfigStore()) {
+    init(configStore: ConfigStore = ConfigStore(), updater: AppUpdater = AppUpdater()) {
         let initialPref = L10n.loadSavedPreference()
         self.appLanguage = initialPref
         self.resolvedLanguage = L10n.resolvedLanguage
+        self.updater = updater
+        self.autoCheckForUpdates = updater.autoCheckEnabled
 
         let rt = KeymoteRuntime(configStore: configStore)
         self.runtime = rt
@@ -44,6 +49,12 @@ final class AppViewModel: ObservableObject {
                 self?.snapshot = newSnapshot
             }
         }
+
+        updater.setPhaseObserver { [weak self] phase in
+            Task { @MainActor [weak self] in
+                self?.updatePhase = phase
+            }
+        }
     }
 
     /// Isolated initializer used solely by headless `--render-showcase` so offscreen rendering never
@@ -55,6 +66,9 @@ final class AppViewModel: ObservableObject {
     ) {
         self.appLanguage = language == .zhHans ? .zhHans : .en
         self.resolvedLanguage = language
+        let dummySuite = UserDefaults(suiteName: "com.xhugoliu.keymote.showcase.\(UUID().uuidString)") ?? .standard
+        self.updater = AppUpdater(defaults: dummySuite)
+        self.autoCheckForUpdates = true
         let dummyURL = URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("keymote-showcase-\(UUID().uuidString)/config.jsonc")
         let dummyStore = ConfigStore(configFileURL: dummyURL)
@@ -176,11 +190,50 @@ final class AppViewModel: ObservableObject {
     }
 
     func copyDriverInstallCommand() {
+        let command: String
+        if let bundledScript = Bundle.main.resourceURL?
+            .appendingPathComponent("Drivers/install-mic-driver.sh"),
+           FileManager.default.isExecutableFile(atPath: bundledScript.path) {
+            let path = bundledScript.path
+            command = path.contains(" ") ? "\"\(path)\"" : path
+        } else {
+            command = "./scripts/install-mic-driver.sh"
+        }
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString("./scripts/install-mic-driver.sh", forType: .string)
+        NSPasteboard.general.setString(command, forType: .string)
         copiedDriverInstallToast = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
             self?.copiedDriverInstallToast = false
         }
+    }
+
+    // MARK: - In-App Software Updates
+
+    func setAutoCheckForUpdates(_ enabled: Bool) {
+        autoCheckForUpdates = enabled
+        updater.setAutoCheckEnabled(enabled)
+    }
+
+    func scheduleStartupUpdateCheckIfEnabled() {
+        updater.scheduleStartupAutoCheckIfNeeded()
+    }
+
+    func checkForUpdates() {
+        updater.checkForUpdates(silentOnFailure: false)
+    }
+
+    func downloadAndInstallUpdate() {
+        guard let update = updatePhase.availableUpdate else { return }
+        updater.downloadAndInstall(update) {
+            Task { @MainActor in
+                NSApp.terminate(nil)
+            }
+        }
+    }
+
+    func openUpdateReleasePage() {
+        let targetURL = updatePhase.availableUpdate?.releasePageURL
+            ?? UpdateManifestEvaluator.defaultReleasesPageURL
+        NSWorkspace.shared.open(targetURL)
     }
 }
