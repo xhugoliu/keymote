@@ -634,6 +634,11 @@ public struct KeymoteEngine: Sendable {
             }
             pressState = .holdingConsumed(key: key)
 
+        case .menu:
+            overviewTarget = nil
+            effects.append(.openSettings(currentTarget))
+            pressState = .holdingConsumed(key: key)
+
         case .back, .power:
             overviewTarget = nil
             pressState = .holdingConsumed(key: key)

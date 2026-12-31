@@ -406,6 +406,7 @@
   "overview.footer.group": "Group",
   "overview.footer.launchTool": "Open \"{0}\"",
   "overview.footer.switchLayer": "Use \"{0}\"",
+  "overview.footer.editSettings": "Edit Settings",
   "overview.footer.close": "Close",
   "overview.footer.transientHint": "Press target key to trigger · Unbound key or timeout exits",
   "overview.footer.holdPrefix": "Hold",

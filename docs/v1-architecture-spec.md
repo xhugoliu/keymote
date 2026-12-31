@@ -87,7 +87,7 @@ GridPointer · VirtualKeyboard 悬浮窗"]
   - **工具内专有控制与全局 `Action` 严格解耦**：例如虚拟键盘格子分为通用 `.action(Action, absorbsModifiers:)`（与物理层共享同一套 `Action` 与 `ActionExecutor`）与工具私有 `.control(VirtualKeyboardControl)`（留白、修饰键三态、清饰、移位、切屏、退出，不进入全局动作词典）；
   - 网格指针内的四叉树递归深度统一称为 **级 (`Level` / `GridLevelSpec`)**（共 6 级，不再称“层”）；
   - 虚拟键盘内的字符分组统一称为 **页 (`Page` / `VirtualKeyboardPageSpec`)**（共 5 页，不再称“层”）。
-- **总览 (`Overview` / `Action.toggleOverview`)**：长按 `Power` 主动打开的全屏接管视图（`OverviewOverlayView`），统一展示全部 **层**（默认内置 `窗口 / 标签 / 影音` 三层）与 **工具**（`网格指针 / 虚拟键盘 / 应用切换`）的 13 键三手势说明；打开后全量接管物理按键，支持 `←/→`（或 `音±`）切换、`↑/↓` 在层组与工具组间快跳、`OK` 直接切入该层或启动该工具、`返回/电源` 纯关闭不漏键。
+- **总览 (`Overview` / `Action.toggleOverview`)**：长按 `Power` 主动打开的全屏接管视图（`OverviewOverlayView`），统一展示全部 **层**（默认内置 `窗口 / 标签 / 影音` 三层）与 **工具**（`网格指针 / 虚拟键盘 / 工具盘 / 应用切换`）的 13 键三手势说明；打开后全量接管物理按键，支持 `←/→`（或 `音±`）切换、`↑/↓` 在层组与工具组间快跳、`OK` 直接切入该层或启动该工具、`菜单` 直达设置窗口对应层/工具编辑页、`返回/电源` 纯关闭不漏键。
 - **键位组合 (`KeyChord`)**：由 `modifiers: [ModifierKey]`（严格区分左右修饰键 `leftControl/rightControl/...` 及 `fn`）与可选 `key: KeyboardKey?` 组成；当 `key == nil` 时表示**纯修饰键组合**（支持 `fn` 以及左右区分的纯修饰键热键）。
 
 ```mermaid

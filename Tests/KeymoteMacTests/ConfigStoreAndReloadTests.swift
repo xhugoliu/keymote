@@ -412,6 +412,62 @@ struct ConfigStoreAndReloadTests {
         #expect(latestSnap.value?.actionNoticeSequence == seqBeforeTool)
     }
 
+    @Test("KeymoteRuntime 总览按菜单键直达对应层/工具设置回调并关闭总览")
+    func runtimeOverviewMenuDispatchesOpenSettingsTarget() {
+        final class MockKeySource: KeyEventSource, @unchecked Sendable {
+            var onKeyEdges: (@Sendable ([PhysicalKeyEdge]) -> Void)?
+            var onConnectionChanged: (@Sendable (RC003DeviceInfo?) -> Void)?
+            var onStatusMessage: (@Sendable (String) -> Void)?
+            func start() {}
+            func stop() {}
+        }
+
+        let keySource = MockKeySource()
+        let runtime = KeymoteRuntime(
+            keymap: DefaultKeymap.make(),
+            keySource: keySource,
+            shield: NativeKeyShield(commandRunner: { _ in HidutilCommandResult(status: 0, stdout: "", stderr: "") })
+        )
+        let receivedTargets = AtomicBox<[OverviewTarget]>([])
+        let latestSnap = AtomicBox<RuntimeStateSnapshot?>(nil)
+        runtime.setOpenSettingsHandler { target in
+            receivedTargets.mutate { $0.append(target) }
+        }
+        runtime.setStateObserver { snap in
+            latestSnap.value = snap
+        }
+        runtime.start(enableShield: false)
+        defer { runtime.stop() }
+
+        runtime.selectLayer(.window)
+        runtime.performAction(.toggleOverview)
+        runtime.flushEngineQueueForTesting()
+        #expect(latestSnap.value?.hud.showOverview == true)
+
+        let baseNs = MonotonicClock.nowNanoseconds()
+        keySource.onKeyEdges?([
+            PhysicalKeyEdge(key: .right, kind: .down, timestampNs: baseNs),
+            PhysicalKeyEdge(key: .right, kind: .up, timestampNs: baseNs + 20_000_000),
+            PhysicalKeyEdge(key: .menu, kind: .down, timestampNs: baseNs + 40_000_000),
+            PhysicalKeyEdge(key: .menu, kind: .up, timestampNs: baseNs + 60_000_000),
+        ])
+        runtime.flushEngineQueueForTesting()
+        #expect(receivedTargets.value == [.layer(.tab)])
+        #expect(latestSnap.value?.hud.showOverview == false)
+
+        runtime.performAction(.toggleOverview)
+        runtime.flushEngineQueueForTesting()
+        keySource.onKeyEdges?([
+            PhysicalKeyEdge(key: .down, kind: .down, timestampNs: baseNs + 100_000_000),
+            PhysicalKeyEdge(key: .down, kind: .up, timestampNs: baseNs + 120_000_000),
+            PhysicalKeyEdge(key: .menu, kind: .down, timestampNs: baseNs + 140_000_000),
+            PhysicalKeyEdge(key: .menu, kind: .up, timestampNs: baseNs + 160_000_000),
+        ])
+        runtime.flushEngineQueueForTesting()
+        #expect(receivedTargets.value == [.layer(.tab), .tool(.gridPointer)])
+        #expect(latestSnap.value?.hud.showOverview == false)
+    }
+
     private func waitUntil(timeoutMs: Int, condition: () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(Double(timeoutMs) / 1000.0)
         while !condition() {

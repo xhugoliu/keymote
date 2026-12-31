@@ -122,7 +122,7 @@ public final class ActionExecutor: VoiceChordSynthesizing, @unchecked Sendable {
         case .forwardToTool(let toolID, let edge):
             toolRouter?.handleToolKeyEdge(toolID: toolID, edge: edge)
 
-        case .scheduleTimer, .cancelTimer:
+        case .scheduleTimer, .cancelTimer, .openSettings:
             break
         }
     }

@@ -23,11 +23,14 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         return window.isVisible || window.isMiniaturized
     }
 
-    func show(initialTab: SettingsTab? = nil) {
-        if let initialTab {
-            settingsViewModel.selectedTab = initialTab
-        }
+    func show(initialTab: SettingsTab? = nil, overviewTarget: OverviewTarget? = nil) {
         settingsViewModel.prepareForWindowOpen()
+        if let overviewTarget {
+            settingsViewModel.navigate(to: overviewTarget)
+        } else if let initialTab {
+            settingsViewModel.selectedTab = initialTab
+            settingsViewModel.syncKeyCaptureHandler()
+        }
 
         // Promote to regular app while Settings is open so it appears in Dock and ⌘Tab App Switcher.
         if NSApp.activationPolicy() != .regular {

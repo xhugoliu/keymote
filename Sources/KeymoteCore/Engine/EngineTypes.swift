@@ -49,6 +49,7 @@ public enum EngineEffect: Equatable, Sendable {
     case openTool(ToolID)
     case closeTool(ToolID)
     case forwardToTool(toolID: ToolID, edge: PhysicalKeyEdge)
+    case openSettings(OverviewTarget)
 }
 
 public enum ActiveLayerSource: Equatable, Sendable {

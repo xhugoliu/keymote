@@ -30,6 +30,12 @@ final class KeymoteAppDelegate: NSObject, NSApplicationDelegate {
         statusBarController = statusBar
         hudController = HUDWindowController(viewModel: viewModel)
 
+        viewModel.runtime.setOpenSettingsHandler { [weak settings] target in
+            Task { @MainActor [weak settings] in
+                settings?.show(overviewTarget: target)
+            }
+        }
+
         viewModel.onLanguageChanged = { [weak self, weak settings, weak statusBar] in
             self?.installMinimalMainMenu()
             settings?.refreshLocalization()

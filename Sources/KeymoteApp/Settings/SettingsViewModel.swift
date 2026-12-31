@@ -65,6 +65,16 @@ enum ToolsSubtab: String, CaseIterable, Identifiable {
         case .appSwitcher: return "rectangle.stack"
         }
     }
+
+    init?(toolID: ToolID) {
+        switch toolID {
+        case .gridPointer: self = .gridPointer
+        case .virtualKeyboard: self = .virtualKeyboard
+        case .toolPalette: self = .toolPalette
+        case .appSwitcher: self = .appSwitcher
+        default: return nil
+        }
+    }
 }
 
 enum PaletteEditorMode: String, CaseIterable, Identifiable {
@@ -378,6 +388,26 @@ final class SettingsViewModel: ObservableObject {
             updateBlockedStatusIfNeeded()
         }
         setWindowKey(true)
+    }
+
+    func navigate(to target: OverviewTarget) {
+        switch target {
+        case .layer(let layerID):
+            selectedTab = .layersAndKeys
+            isLayersSectionExpanded = true
+            if draft.keymap.layers[layerID] != nil {
+                selectedLayerID = layerID
+            } else {
+                ensureValidSelectedLayer()
+            }
+        case .tool(let toolID):
+            selectedTab = .tools
+            isToolsSectionExpanded = true
+            if let subtab = ToolsSubtab(toolID: toolID) {
+                selectedToolsSubtab = subtab
+            }
+        }
+        syncKeyCaptureHandler()
     }
 
     func handleWindowWillClose() {

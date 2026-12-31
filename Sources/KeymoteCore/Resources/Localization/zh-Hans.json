@@ -406,6 +406,7 @@
   "overview.footer.group": "切组",
   "overview.footer.launchTool": "启动「{0}」",
   "overview.footer.switchLayer": "切至「{0}」",
+  "overview.footer.editSettings": "编辑设置",
   "overview.footer.close": "关闭",
   "overview.footer.transientHint": "按下目标键执行命令 · 未绑定键或超时自动关闭",
   "overview.footer.holdPrefix": "长按",

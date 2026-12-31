@@ -910,11 +910,11 @@ struct KeymoteEngineTests {
             #expect(upOn.effects.isEmpty)
             #expect(upOn.hud.showOverview)
 
-            // 2. Non-navigation keys (e.g. Menu / Home / Voice) are intercepted with zero OS effects (only refreshes idle timer)
-            let strayMenu = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(600))))
-            #expect(strayMenu.effects == [.scheduleTimer(.overlayIdle, fireAtNs: ms(30_600))])
-            #expect(strayMenu.hud.pressedKey == .menu)
-            _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(640))))
+            // 2. Non-navigation keys (e.g. Home / Voice / TV) are intercepted with zero OS effects (only refreshes idle timer)
+            let strayHome = engine.handle(.keyEdge(.init(key: .home, kind: .down, timestampNs: ms(600))))
+            #expect(strayHome.effects == [.scheduleTimer(.overlayIdle, fireAtNs: ms(30_600))])
+            #expect(strayHome.hud.pressedKey == .home)
+            _ = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(640))))
 
             // 3. Right / Vol- cycles through layers -> tools (Window -> Tab -> Media -> GridPointer -> VirtualKeyboard -> AppSwitcher)
             let toTab = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(660))))
@@ -1017,6 +1017,34 @@ struct KeymoteEngineTests {
             // Releasing OK must NOT leak into the newly opened VirtualKeyboard tool
             let okToolUp = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(2640))))
             #expect(okToolUp.effects.isEmpty)
+
+            // 8. Menu inside Overview closes Overview and emits .openSettings for the highlighted Layer or Tool without mutating activeLayerID
+            _ = engine.handle(.closeTool(atNs: ms(2700)))
+            _ = engine.handle(.performEngineAction(.toggleOverview, atNs: ms(2750)))
+            // Active layer is .media; navigate right -> .gridPointer tool -> left -> .media -> left -> .tab layer
+            _ = engine.handle(.keyEdge(.init(key: .left, kind: .down, timestampNs: ms(2800))))
+            _ = engine.handle(.keyEdge(.init(key: .left, kind: .up, timestampNs: ms(2820))))
+            let editLayer = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(2850))))
+            #expect(editLayer.effects == [.openSettings(.layer(.tab)), .cancelTimer(.overlayIdle)])
+            #expect(!editLayer.hud.showOverview)
+            #expect(editLayer.hud.activeLayerID == .media)
+            let editLayerUp = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(2890))))
+            #expect(editLayerUp.effects.isEmpty)
+
+            // Reopen Overview -> jump to Tools -> navigate to ToolPalette -> Menu opens Settings directly on ToolPalette
+            _ = engine.handle(.performEngineAction(.toggleOverview, atNs: ms(2950)))
+            _ = engine.handle(.keyEdge(.init(key: .down, kind: .down, timestampNs: ms(3000))))
+            _ = engine.handle(.keyEdge(.init(key: .down, kind: .up, timestampNs: ms(3020))))
+            _ = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(3050))))
+            _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(3070))))
+            _ = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(3100))))
+            _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(3120))))
+            let editTool = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(3160))))
+            #expect(editTool.effects == [.openSettings(.tool(.toolPalette)), .cancelTimer(.overlayIdle)])
+            #expect(!editTool.hud.showOverview)
+            #expect(editTool.hud.activeToolID == nil)
+            let editToolUp = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(3200))))
+            #expect(editToolUp.effects.isEmpty)
         }
     }
 

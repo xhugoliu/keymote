@@ -106,6 +106,7 @@ public final class KeymoteRuntime: @unchecked Sendable {
     private var lastShieldVerifyNs: UInt64 = 0
     private var statusState: RuntimeStatusState = .initializing
     private var onStateChanged: (@Sendable (RuntimeStateSnapshot) -> Void)?
+    private var onOpenSettingsRequested: (@Sendable (OverviewTarget) -> Void)?
     private var keyCaptureHandler: (@Sendable (PhysicalKeyEdge) -> Bool)?
 
     private static let shieldVerifyIntervalNs: UInt64 = 30_000_000_000
@@ -163,6 +164,13 @@ public final class KeymoteRuntime: @unchecked Sendable {
             guard let self else { return }
             self.onStateChanged = observer
             self.emitSnapshotLocked()
+        }
+    }
+
+    public func setOpenSettingsHandler(_ handler: (@Sendable (OverviewTarget) -> Void)?) {
+        engineQueue.async { [weak self] in
+            guard let self else { return }
+            self.onOpenSettingsRequested = handler
         }
     }
 
@@ -709,6 +717,10 @@ public final class KeymoteRuntime: @unchecked Sendable {
                 scheduleTimerLocked(kind: kind, fireAtNs: fireAtNs)
             case .cancelTimer(let kind):
                 cancelTimerLocked(kind: kind)
+            case .openSettings(let target):
+                if let handler = onOpenSettingsRequested {
+                    handler(target)
+                }
             default:
                 executor.execute(effect)
             }

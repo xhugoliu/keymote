@@ -221,6 +221,14 @@ struct OverviewOverlayView: View {
 
                     RC003LegendDot()
                     RC003LegendSegment(
+                        [.menu],
+                        label: L10n.tr("overview.footer.editSettings"),
+                        iconSize: 13,
+                        font: KM.TypeScale.label(.regular)
+                    )
+
+                    RC003LegendDot()
+                    RC003LegendSegment(
                         alternatives: [[.back], [.power]],
                         label: L10n.tr("overview.footer.close"),
                         iconSize: 13,
