@@ -13,12 +13,7 @@ struct VirtualKeyboardToolEditorView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            vkSubToolbar
-            Rectangle()
-                .fill(palette.line)
-                .frame(height: KM.Stroke.hairline)
-
+        Group {
             switch viewModel.vkEditorMode {
             case .matrix:
                 matrixWorkspace
@@ -50,24 +45,7 @@ struct VirtualKeyboardToolEditorView: View {
         }
     }
 
-    // MARK: - Sub-Toolbar (Clean Mode Switcher Only; Page Strip Lives Full-Width Below)
-
-    private var vkSubToolbar: some View {
-        HStack(spacing: KM.Space.md) {
-            KMSegmentedControl(
-                options: VKEditorMode.allCases,
-                selection: $viewModel.vkEditorMode,
-                palette: palette,
-                title: \.title
-            )
-            .frame(width: 240)
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, KM.Space.xl)
-        .padding(.vertical, KM.Space.sm)
-        .background(palette.canvas)
-    }
+    // MARK: - Page Strip
 
     private var vkPageStrip: some View {
         HStack(spacing: KM.Space.sm) {

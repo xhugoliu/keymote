@@ -28,46 +28,46 @@ struct ToolsTabView: View {
         }
     }
 
-    // MARK: - Unified 52pt Top Bar
+    // MARK: - Single Unified 52pt Tool Header (Tool List Lives in Sidebar Submenu)
 
     private var topToolBar: some View {
+        let currentTool = viewModel.selectedToolsSubtab
         let canReset = canResetSelectedTool
         let isPalettePreviewOpen = (viewModel.snapshot.hud.activeToolID == .toolPalette)
 
         return HStack(spacing: KM.Space.md) {
-            HStack(spacing: KM.Space.xxs) {
-                ForEach(ToolsSubtab.allCases) { subtab in
-                    let selected = (viewModel.selectedToolsSubtab == subtab)
-                    Button {
-                        viewModel.selectedToolsSubtab = subtab
-                    } label: {
-                        Text(subtab.title)
-                            .font(KM.TypeScale.label(selected ? .semibold : .medium))
-                            .foregroundStyle(selected ? palette.activeInk : palette.inkPrimary)
-                            .padding(.horizontal, KM.Space.md)
-                            .padding(.vertical, KM.Space.xs)
-                            .background(
-                                RoundedRectangle(cornerRadius: KM.Layout.tabBarInnerRadius, style: .continuous)
-                                    .fill(selected ? palette.activeFill : Color.clear)
-                            )
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
+            HStack(spacing: KM.Space.sm) {
+                Image(systemName: currentTool.symbolName)
+                    .font(KM.TypeScale.body(.semibold))
+                    .foregroundStyle(palette.inkPrimary)
+
+                Text(currentTool.title)
+                    .font(KM.TypeScale.title(.semibold))
+                    .foregroundStyle(palette.inkPrimary)
+                    .lineLimit(1)
             }
-            .padding(KM.Layout.tabBarInset)
-            .background(
-                RoundedRectangle(cornerRadius: KM.Layout.tabBarOuterRadius, style: .continuous)
-                    .fill(palette.surface)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: KM.Layout.tabBarOuterRadius, style: .continuous)
-                            .strokeBorder(palette.line, lineWidth: KM.Stroke.hairline)
-                    )
-            )
+
+            if currentTool == .virtualKeyboard {
+                KMSegmentedControl(
+                    options: VKEditorMode.allCases,
+                    selection: $viewModel.vkEditorMode,
+                    palette: palette,
+                    title: \.title
+                )
+                .frame(width: 232)
+            } else if currentTool == .toolPalette {
+                KMSegmentedControl(
+                    options: PaletteEditorMode.allCases,
+                    selection: $viewModel.paletteEditorMode,
+                    palette: palette,
+                    title: \.title
+                )
+                .frame(width: 232)
+            }
 
             Spacer(minLength: KM.Space.sm)
 
-            if viewModel.selectedToolsSubtab == .toolPalette {
+            if currentTool == .toolPalette {
                 Button(isPalettePreviewOpen ? L10n.tr("paletteEditor.closePreview") : L10n.tr("paletteEditor.previewOverlay")) {
                     if isPalettePreviewOpen {
                         viewModel.appViewModel.runtime.closeActiveTool()

@@ -61,44 +61,53 @@ struct LayersAndKeysTabView: View {
             .frame(height: KM.Stroke.hairline)
     }
 
-    // MARK: - Unified 52pt Top Horizontal Layer Bar
+    // MARK: - Unified 52pt Current-Layer Header (Layer List Lives in Sidebar Submenu)
 
     private var topLayerBar: some View {
         let keymap = viewModel.draft.keymap
-        let cycleIDs = keymap.cycleLayerIDs
-        let onDemandIDs = keymap.allOrderedLayerIDs.filter { !cycleIDs.contains($0) }
+        let current = viewModel.currentLayer
+        let roleBadge: String? = {
+            guard let current else { return nil }
+            if current.id == keymap.baseLayerID {
+                return L10n.tr("layer.badge.base")
+            }
+            return keymap.onDemandRoleBadge(for: current.id)
+        }()
 
         return HStack(spacing: KM.Space.md) {
-            KMHorizontalTabStrip(palette: palette) {
-                ForEach(cycleIDs, id: \.self) { layerID in
-                    if let layer = keymap.layers[layerID] {
-                        layerTabChip(
-                            layer: layer,
-                            badge: layerID == keymap.baseLayerID ? L10n.tr("layer.badge.base") : nil
-                        )
-                    }
-                }
+            if let current {
+                HStack(spacing: KM.Space.sm) {
+                    Text(current.displayName)
+                        .font(KM.TypeScale.title(.semibold))
+                        .foregroundStyle(palette.inkPrimary)
+                        .lineLimit(1)
 
-                if !onDemandIDs.isEmpty {
-                    Rectangle()
-                        .fill(palette.lineStrong)
-                        .frame(width: KM.Stroke.regular, height: 14)
-                        .padding(.horizontal, KM.Space.xxs)
-
-                    ForEach(onDemandIDs, id: \.self) { layerID in
-                        if let layer = keymap.layers[layerID] {
-                            layerTabChip(
-                                layer: layer,
-                                badge: keymap.onDemandRoleBadge(for: layerID)
+                    if let roleBadge {
+                        Text(roleBadge)
+                            .font(KM.TypeScale.micro(.medium, mono: true))
+                            .foregroundStyle(palette.inkSecondary)
+                            .padding(.horizontal, KM.Space.xs)
+                            .padding(.vertical, KM.Space.xxxs)
+                            .background(
+                                RoundedRectangle(cornerRadius: KM.Radius.xs, style: .continuous)
+                                    .fill(palette.surface)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: KM.Radius.xs, style: .continuous)
+                                            .strokeBorder(palette.line, lineWidth: KM.Stroke.hairline)
+                                    )
                             )
-                        }
                     }
+
+                    Text(current.id.rawValue)
+                        .font(KM.TypeScale.caption(.regular, mono: true))
+                        .foregroundStyle(palette.inkMuted)
+                        .lineLimit(1)
                 }
             }
 
             Spacer(minLength: KM.Space.xs)
 
-            if let current = viewModel.currentLayer {
+            if let current {
                 Button(L10n.tr("layersTab.layerSettings")) {
                     viewModel.showLayerSettingsPopover.toggle()
                 }
@@ -119,54 +128,6 @@ struct LayersAndKeysTabView: View {
         }
         .padding(.horizontal, KM.Space.xl)
         .frame(height: KM.Layout.settingsHeaderHeight)
-    }
-
-    private func layerTabChip(layer: Layer, badge: String?) -> some View {
-        let selected = (viewModel.selectedLayerID == layer.id)
-
-        return Button {
-            viewModel.selectedLayerID = layer.id
-        } label: {
-            HStack(spacing: KM.Space.xxs) {
-                Text(layer.displayName)
-                    .font(KM.TypeScale.label(selected ? .semibold : .medium))
-                    .foregroundStyle(selected ? palette.activeInk : palette.inkPrimary)
-                    .lineLimit(1)
-
-                if let badge {
-                    Text(badge)
-                        .font(KM.TypeScale.micro(.medium, mono: true))
-                        .foregroundStyle(selected ? palette.activeInk.opacity(0.72) : palette.inkMuted)
-                }
-            }
-            .padding(.horizontal, KM.Space.md)
-            .padding(.vertical, KM.Space.xs)
-            .background(
-                RoundedRectangle(cornerRadius: KM.Layout.tabBarInnerRadius, style: .continuous)
-                    .fill(selected ? palette.activeFill : Color.clear)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .contextMenu {
-            Button(L10n.tr("layersTab.ctx.edit")) {
-                viewModel.selectedLayerID = layer.id
-                viewModel.showLayerSettingsPopover = true
-            }
-            Button(L10n.tr("layersTab.ctx.duplicate")) {
-                duplicateLayer(layer)
-            }
-            if layer.id != viewModel.draft.keymap.baseLayerID {
-                Button(L10n.tr("layersTab.ctx.setBase")) {
-                    viewModel.mutate { $0.keymap.baseLayerID = layer.id }
-                }
-                Divider()
-                Button(L10n.tr("layersTab.ctx.delete"), role: .destructive) {
-                    viewModel.pendingDeleteRefs = viewModel.draft.referencesToLayer(layer.id)
-                    viewModel.pendingDeleteLayerID = layer.id
-                }
-            }
-        }
     }
 
     private func layerSettingsPopover(_ layer: Layer) -> some View {

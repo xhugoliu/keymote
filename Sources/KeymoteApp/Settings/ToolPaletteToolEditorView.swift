@@ -20,12 +20,7 @@ struct ToolPaletteToolEditorView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            paletteSubToolbar
-            Rectangle()
-                .fill(palette.line)
-                .frame(height: KM.Stroke.hairline)
-
+        Group {
             switch viewModel.paletteEditorMode {
             case .pages:
                 pagesWorkspace
@@ -57,24 +52,7 @@ struct ToolPaletteToolEditorView: View {
         }
     }
 
-    // MARK: - Sub-Toolbar (Clean Mode Switcher Only; Group Strip Lives Full-Width Below)
-
-    private var paletteSubToolbar: some View {
-        HStack(spacing: KM.Space.md) {
-            KMSegmentedControl(
-                options: PaletteEditorMode.allCases,
-                selection: $viewModel.paletteEditorMode,
-                palette: palette,
-                title: \.title
-            )
-            .frame(width: 240)
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, KM.Space.xl)
-        .padding(.vertical, KM.Space.sm)
-        .background(palette.canvas)
-    }
+    // MARK: - Group Strip
 
     private var paletteGroupStrip: some View {
         HStack(spacing: KM.Space.sm) {

@@ -6,10 +6,11 @@ import KeymoteMac
 
 enum SettingsTab: String, CaseIterable, Identifiable {
     case layersAndKeys
-    case appRules
     case tools
-    case gesturesAndHUD
+    case appRules
+    case inputAndTiming
     case voice
+    case generalAndAppearance
     case configAndSecurity
 
     var id: String { rawValue }
@@ -17,10 +18,11 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .layersAndKeys: return L10n.tr("settings.tab.layersAndKeys")
-        case .appRules: return L10n.tr("settings.tab.appRules")
         case .tools: return L10n.tr("settings.tab.tools")
-        case .gesturesAndHUD: return L10n.tr("settings.tab.gesturesAndHUD")
+        case .appRules: return L10n.tr("settings.tab.appRules")
+        case .inputAndTiming: return L10n.tr("settings.tab.inputAndTiming")
         case .voice: return L10n.tr("settings.tab.voice")
+        case .generalAndAppearance: return L10n.tr("settings.tab.generalAndAppearance")
         case .configAndSecurity: return L10n.tr("settings.tab.configAndSecurity")
         }
     }
@@ -28,10 +30,11 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var symbolName: String {
         switch self {
         case .layersAndKeys: return "av.remote"
-        case .appRules: return "app.badge"
         case .tools: return "square.grid.2x2"
-        case .gesturesAndHUD: return "slider.horizontal.3"
+        case .appRules: return "app.badge"
+        case .inputAndTiming: return "slider.horizontal.3"
         case .voice: return "mic"
+        case .generalAndAppearance: return "gearshape"
         case .configAndSecurity: return "doc.badge.gearshape"
         }
     }
@@ -51,6 +54,15 @@ enum ToolsSubtab: String, CaseIterable, Identifiable {
         case .virtualKeyboard: return L10n.tr("toolsTab.subtab.virtualKeyboard")
         case .toolPalette: return L10n.tr("toolsTab.subtab.toolPalette")
         case .appSwitcher: return L10n.tr("toolsTab.subtab.appSwitcher")
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .gridPointer: return "viewfinder"
+        case .virtualKeyboard: return "keyboard"
+        case .toolPalette: return "square.grid.2x2"
+        case .appSwitcher: return "rectangle.stack"
         }
     }
 }
@@ -147,6 +159,8 @@ enum AutoSaveStatus: Equatable {
 @MainActor
 final class SettingsViewModel: ObservableObject {
     @Published var selectedTab: SettingsTab = .layersAndKeys
+    @Published var isLayersSectionExpanded: Bool = true
+    @Published var isToolsSectionExpanded: Bool = true
     @Published var draft: KeymoteProfile
     @Published var selectedLayerID: LayerID
     @Published var selectedKeyID: KeyID = .ok

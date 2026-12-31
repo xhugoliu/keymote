@@ -112,12 +112,12 @@ private struct MenuBarPopoverView: View {
                     )
 
                 VStack(alignment: .leading, spacing: KM.Space.xxxs) {
-                    HStack(spacing: KM.Space.xs) {
-                        Text("Keymote")
-                            .font(KM.TypeScale.title(.semibold))
-                            .tracking(-0.3)
-                            .foregroundStyle(palette.inkPrimary)
+                    Text("Keymote")
+                        .font(KM.TypeScale.title(.semibold))
+                        .tracking(-0.3)
+                        .foregroundStyle(palette.inkPrimary)
 
+                    HStack(spacing: KM.Space.xxs) {
                         Circle()
                             .fill(connected ? palette.inkPrimary : Color.clear)
                             .overlay(
@@ -125,12 +125,18 @@ private struct MenuBarPopoverView: View {
                                     .strokeBorder(connected ? palette.inkPrimary : palette.lineStrong, lineWidth: KM.Stroke.regular)
                             )
                             .frame(width: 5, height: 5)
-                    }
 
-                    Text(deviceSummary(snap))
-                        .font(KM.TypeScale.caption(.regular, mono: true))
-                        .foregroundStyle(palette.inkSecondary)
-                        .lineLimit(1)
+                        Text(deviceSummaryText(snap))
+                            .font(KM.TypeScale.caption(.regular, mono: true))
+                            .foregroundStyle(palette.inkSecondary)
+                            .lineLimit(1)
+
+                        if snap.voice.battery.powerState == .charging || snap.voice.battery.powerState == .externalPowerNotCharging {
+                            Image(systemName: "bolt.fill")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(palette.inkSecondary)
+                        }
+                    }
                 }
 
                 Spacer(minLength: 0)
@@ -214,15 +220,15 @@ private struct MenuBarPopoverView: View {
             .frame(height: KM.Stroke.hairline)
     }
 
-    private func deviceSummary(_ snap: RuntimeStateSnapshot) -> String {
+    private func deviceSummaryText(_ snap: RuntimeStateSnapshot) -> String {
         var parts: [String] = []
         if let dev = snap.device {
             parts.append("\(dev.modelNumber) · FW \(dev.firmwareRevision)")
         } else {
             parts.append(L10n.tr("popover.disconnected"))
         }
-        if let batteryLabel = snap.voice.battery.compactLabel {
-            parts.append(batteryLabel)
+        if let level = snap.voice.battery.levelPercent {
+            parts.append("\(level)%")
         }
         return parts.joined(separator: " · ")
     }

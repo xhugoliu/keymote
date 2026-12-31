@@ -1,15 +1,16 @@
 import KeymoteCore
 import SwiftUI
 
-struct GesturesAndHUDTabView: View {
+/// Dedicated 「通用与外观」 tab: live UI language preference & 5-position HUD pill preview.
+struct GeneralAndAppearanceTabView: View {
     @ObservedObject var viewModel: SettingsViewModel
     let palette: KM.PopoverPalette
 
     var body: some View {
         VStack(spacing: 0) {
             KMPageHeader(
-                title: L10n.tr("gesturesTab.title"),
-                subtitle: L10n.tr("gesturesTab.subtitle"),
+                title: L10n.tr("generalTab.title"),
+                subtitle: L10n.tr("generalTab.subtitle"),
                 palette: palette
             )
 
@@ -17,8 +18,6 @@ struct GesturesAndHUDTabView: View {
                 VStack(alignment: .leading, spacing: KM.Space.lg) {
                     languageCard
                     hudPlacementCard
-                    timingCard
-                    motionCurvesCard
                 }
                 .padding(.horizontal, KM.Space.xl)
                 .padding(.vertical, KM.Space.lg)
@@ -136,7 +135,32 @@ struct GesturesAndHUDTabView: View {
         .padding(KM.Space.sm)
     }
 
-    // MARK: - 2. Global 1KRO Timing Config
+    // MARK: - 2. Global 1KRO Timing & Motion Curves Tab
+}
+
+/// Dedicated 「手感与时序」 tab: global 1KRO gesture timing thresholds and pointer/scroll speed curves.
+struct InputAndTimingTabView: View {
+    @ObservedObject var viewModel: SettingsViewModel
+    let palette: KM.PopoverPalette
+
+    var body: some View {
+        VStack(spacing: 0) {
+            KMPageHeader(
+                title: L10n.tr("inputTab.title"),
+                subtitle: L10n.tr("inputTab.subtitle"),
+                palette: palette
+            )
+
+            KMScrollView(palette: palette) {
+                VStack(alignment: .leading, spacing: KM.Space.lg) {
+                    timingCard
+                    motionCurvesCard
+                }
+                .padding(.horizontal, KM.Space.xl)
+                .padding(.vertical, KM.Space.lg)
+            }
+        }
+    }
 
     private var timingCard: some View {
         let timing = viewModel.draft.keymap.timing
