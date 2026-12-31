@@ -78,15 +78,15 @@ public struct ConfigStateSnapshot: Equatable, Sendable {
 
     public var shortStatusTag: String {
         if hasLoadErrors {
-            return "配置有误（已保留旧版）"
+            return L10n.tr("config.status.loadError")
         }
         if isCustomFilePresent && !isUsingBuiltinDefault {
             if !warnings.isEmpty {
-                return "\(displayFilename) · \(warnings.count) 提示"
+                return L10n.tr("config.status.withWarnings", displayFilename, warnings.count)
             }
             return displayFilename
         }
-        return "内置默认"
+        return L10n.tr("config.status.builtinDefault")
     }
 }
 
@@ -397,7 +397,7 @@ public final class ConfigStore: @unchecked Sendable {
                 return ConfigSaveResult(
                     succeeded: false,
                     diagnostics: snapshot.errors,
-                    errorMessage: "当前磁盘配置存在语法错误，请先在外部编辑器修复，或明确确认覆盖并备份原文件"
+                    errorMessage: L10n.tr("config.error.blockedByLoadError")
                 )
             }
 
@@ -410,7 +410,7 @@ public final class ConfigStore: @unchecked Sendable {
                 return ConfigSaveResult(
                     succeeded: false,
                     diagnostics: diagnostics,
-                    errorMessage: errors.first?.formattedSummary ?? "配置校验未通过"
+                    errorMessage: errors.first?.formattedSummary ?? L10n.tr("config.error.validationFailed")
                 )
             }
 
@@ -425,7 +425,7 @@ public final class ConfigStore: @unchecked Sendable {
                 return ConfigSaveResult(
                     succeeded: false,
                     diagnostics: diagnostics,
-                    errorMessage: "配置序列化失败：\(error.localizedDescription)"
+                    errorMessage: L10n.tr("config.error.encodeFailed", error.localizedDescription)
                 )
             }
 
@@ -453,7 +453,7 @@ public final class ConfigStore: @unchecked Sendable {
                     succeeded: false,
                     diagnostics: diagnostics,
                     backupFileURL: backupURL,
-                    errorMessage: "写入配置文件失败：\(error.localizedDescription)"
+                    errorMessage: L10n.tr("config.error.writeFailed", error.localizedDescription)
                 )
             }
 
@@ -473,7 +473,9 @@ public final class ConfigStore: @unchecked Sendable {
             var noticeWarn = snapshot.lastNoticeIsWarning
             if announceHUD {
                 noticeSequence &+= 1
-                noticeText = warnings.isEmpty ? "配置已保存" : "配置已保存（含 \(warnings.count) 条提示）"
+                noticeText = warnings.isEmpty
+                    ? L10n.tr("config.notice.saved")
+                    : L10n.tr("config.notice.savedWithWarnings", warnings.count)
                 noticeWarn = false
             }
 
@@ -519,7 +521,9 @@ public final class ConfigStore: @unchecked Sendable {
             ).filter { $0.severity == .warning }
 
             self.noticeSequence &+= 1
-            let noticeText = allowed ? "已允许执行外部命令" : "已关闭外部命令执行"
+            let noticeText = allowed
+                ? L10n.tr("config.notice.externalCommandsEnabled")
+                : L10n.tr("config.notice.externalCommandsDisabled")
             self.snapshot = ConfigStateSnapshot(
                 configFileURL: self.configFileURL,
                 schemaFileURL: self.schemaFileURL,
@@ -557,7 +561,7 @@ public final class ConfigStore: @unchecked Sendable {
                 externalCommands: self.snapshot.externalCommands,
                 allowExternalCommands: self.snapshot.allowExternalCommands,
                 lastReloadedAt: self.snapshot.lastReloadedAt,
-                lastNotice: "已拦截外部命令（\(name)）· 请在菜单栏启用",
+                lastNotice: L10n.tr("runtime.commandBlocked", name),
                 lastNoticeIsWarning: true,
                 noticeSequence: self.noticeSequence
             )
@@ -594,7 +598,7 @@ public final class ConfigStore: @unchecked Sendable {
             var noticeWarn = snapshot.lastNoticeIsWarning
             if announce && wasCustom {
                 noticeSequence &+= 1
-                noticeText = "配置文件已移除 · 已恢复内置默认"
+                noticeText = L10n.tr("config.notice.removedFallback")
                 noticeWarn = false
             }
 
@@ -623,13 +627,13 @@ public final class ConfigStore: @unchecked Sendable {
             let errDiag = ProfileDiagnostic(
                 severity: .error,
                 path: "",
-                message: "无法读取配置文件：\(error.localizedDescription)"
+                message: L10n.tr("config.error.readFailed", error.localizedDescription)
             )
             var noticeText = snapshot.lastNotice
             var noticeWarn = snapshot.lastNoticeIsWarning
             if announce {
                 noticeSequence &+= 1
-                noticeText = "配置读取失败 · 已保留旧版"
+                noticeText = L10n.tr("config.notice.readFailedKept")
                 noticeWarn = true
             }
             snapshot = ConfigStateSnapshot(
@@ -660,10 +664,10 @@ public final class ConfigStore: @unchecked Sendable {
             if announce {
                 noticeSequence &+= 1
                 if warnings.isEmpty {
-                    noticeText = "配置已重载"
+                    noticeText = L10n.tr("config.notice.reloaded")
                     noticeWarn = false
                 } else {
-                    noticeText = "配置已重载（含 \(warnings.count) 条提示）"
+                    noticeText = L10n.tr("config.notice.reloadedWithWarnings", warnings.count)
                     noticeWarn = false
                 }
             }
@@ -691,7 +695,7 @@ public final class ConfigStore: @unchecked Sendable {
             var noticeWarn = snapshot.lastNoticeIsWarning
             if announce {
                 noticeSequence &+= 1
-                noticeText = "配置有误（\(resolved.errors.count) 处）· 已保留旧版"
+                noticeText = L10n.tr("config.notice.invalidKept", resolved.errors.count)
                 noticeWarn = true
             }
             snapshot = ConfigStateSnapshot(

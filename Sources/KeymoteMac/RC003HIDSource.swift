@@ -25,13 +25,60 @@ public struct RC003DeviceInfo: Equatable, Sendable {
     }
 }
 
+/// Structured status reported by a `KeyEventSource` so UI distinguishes routine states from real alerts
+/// without matching localized display text, and re-localizes cleanly on live language switches.
+public enum KeySourceStatus: Equatable, Sendable {
+    case waiting
+    case connected(model: String, firmware: String)
+    case disconnected
+    case openFailed(Int32)
+    case deviceOpenFailed(Int32)
+    case custom(String, isAlert: Bool)
+
+    public var isAlert: Bool {
+        switch self {
+        case .waiting, .connected, .disconnected:
+            return false
+        case .openFailed, .deviceOpenFailed:
+            return true
+        case .custom(_, let isAlert):
+            return isAlert
+        }
+    }
+
+    public var localizedMessage: String {
+        switch self {
+        case .waiting:
+            return L10n.tr("hid.waiting")
+        case .connected(let model, let firmware):
+            return L10n.tr("hid.connected", model, firmware)
+        case .disconnected:
+            return L10n.tr("hid.disconnected")
+        case .openFailed(let code):
+            return L10n.tr("hid.openFailed", code)
+        case .deviceOpenFailed(let code):
+            return L10n.tr("hid.matchOpenFailed", code)
+        case .custom(let message, _):
+            return message
+        }
+    }
+}
+
 /// Abstract hardware input source protocol so future remotes or controllers can plug into `KeymoteRuntime`.
 public protocol KeyEventSource: AnyObject, Sendable {
     var onKeyEdges: (@Sendable ([PhysicalKeyEdge]) -> Void)? { get set }
     var onConnectionChanged: (@Sendable (RC003DeviceInfo?) -> Void)? { get set }
     var onStatusMessage: (@Sendable (String) -> Void)? { get set }
+    var onStatusChanged: (@Sendable (KeySourceStatus) -> Void)? { get set }
     func start()
     func stop()
+}
+
+public extension KeyEventSource {
+    var onStatusChanged: (@Sendable (KeySourceStatus) -> Void)? {
+        get { nil }
+        set {}
+    }
 }
 
 /// Monotonic uptime clock matching `IOHIDDeviceRegisterInputReportWithTimeStampCallback` mach ticks.
@@ -125,6 +172,12 @@ public final class RC003HIDSource: KeyEventSource, @unchecked Sendable {
     public var onKeyEdges: (@Sendable ([PhysicalKeyEdge]) -> Void)?
     public var onConnectionChanged: (@Sendable (RC003DeviceInfo?) -> Void)?
     public var onStatusMessage: (@Sendable (String) -> Void)?
+    public var onStatusChanged: (@Sendable (KeySourceStatus) -> Void)?
+
+    private func emitStatus(_ status: KeySourceStatus) {
+        onStatusChanged?(status)
+        onStatusMessage?(status.localizedMessage)
+    }
 
     public init() {}
 
@@ -198,9 +251,9 @@ public final class RC003HIDSource: KeyEventSource, @unchecked Sendable {
         lock.unlock()
 
         if openRet != kIOReturnSuccess {
-            onStatusMessage?("HID 监听打开失败（\(openRet)），请检查「输入监控」权限")
+            emitStatus(.openFailed(openRet))
         } else {
-            onStatusMessage?("等待 RC003 连接（按遥控器任意键唤醒）…")
+            emitStatus(.waiting)
         }
 
         CFRunLoopRun()
@@ -212,7 +265,7 @@ public final class RC003HIDSource: KeyEventSource, @unchecked Sendable {
         let ptrKey = UInt(bitPattern: Unmanaged.passUnretained(device).toOpaque())
         let openRet = IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeNone))
         if openRet != kIOReturnSuccess {
-            onStatusMessage?("RC003 已匹配但打开失败（\(openRet)），请授予「输入监控」并重启应用")
+            emitStatus(.deviceOpenFailed(openRet))
         }
 
         let maxSize = max(128, intProp(device, kIOHIDMaxInputReportSizeKey) ?? 128)
@@ -248,7 +301,7 @@ public final class RC003HIDSource: KeyEventSource, @unchecked Sendable {
             reportIntervalMicros: intProp(device, kIOHIDReportIntervalKey)
         )
         onConnectionChanged?(info)
-        onStatusMessage?("已连接 \(info.modelNumber)（FW \(info.firmwareRevision)）")
+        emitStatus(.connected(model: info.modelNumber, firmware: info.firmwareRevision))
     }
 
     fileprivate func handleDeviceRemoved(device: IOHIDDevice) {
@@ -276,7 +329,7 @@ public final class RC003HIDSource: KeyEventSource, @unchecked Sendable {
         }
         if remaining == 0 {
             onConnectionChanged?(nil)
-            onStatusMessage?("RC003 已断开，按遥控器任意键重连…")
+            emitStatus(.disconnected)
         }
     }
 

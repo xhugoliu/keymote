@@ -26,45 +26,45 @@ public enum ProfileJSONSchema {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "$id": "https://keymote.local/schema/v1/keymote.schema.json",
             "title": "Keymote Configuration (v1)",
-            "description": "Keymote 外部声明式配置文件（支持 JSONC 注释与尾逗号，默认继承 builtin:default 增量覆盖）。",
+            "description": "External declarative JSONC configuration for Keymote (supports comments & trailing commas; extends builtin:default by default).",
             "type": "object",
             "additionalProperties": false,
             "properties": [
-                "$schema": ["type": "string", "description": "JSON Schema 路径（供编辑器自动补全）"],
+                "$schema": ["type": "string", "description": "Path to JSON Schema for editor autocomplete and validation."],
                 "schemaVersion": [
                     "type": "integer",
                     "const": KeymoteProfile.currentSchemaVersion,
                     "default": KeymoteProfile.currentSchemaVersion,
-                    "description": "配置架构版本（当前固定为 1）",
+                    "description": "Configuration schema version (currently fixed at 1).",
                 ],
                 "extends": [
                     "type": "string",
                     "enum": ["builtin:default", "none"],
                     "default": "builtin:default",
-                    "description": "builtin:default 表示在内置预设上增量覆盖；none 表示从零定义全部层。",
+                    "description": "Use builtin:default to incrementally override built-in presets, or none to define all layers from scratch.",
                 ],
                 "baseLayer": [
                     "type": "string",
                     "default": "window",
-                    "description": "默认底座层 ID（builtin:default 默认为 window，extends: none 默认为 base）",
+                    "description": "Default base layer ID (window for builtin:default; base for extends: none).",
                 ],
                 "layerOrder": [
                     "type": "array",
                     "items": ["type": "string"],
                     "default": ["window", "tab", "media"],
-                    "description": "参与 Power 单击循环的主循环层顺序；未列入的层自动作为按需层（应用自动层/临时前缀层）。",
+                    "description": "Ordered cycle layers rotated by Power single tap; omitted layers act as on-demand (app/transient) layers.",
                 ],
                 "timing": ["$ref": "#/$defs/TimingConfig"],
                 "motion": ["$ref": "#/$defs/MotionConfig"],
                 "hud": ["$ref": "#/$defs/HUDConfig"],
                 "templates": [
                     "type": "object",
-                    "description": "声明式跨层共享键模板（由各层通过 useTemplates 静态展开）。",
+                    "description": "Declarative shared key templates statically expanded by layers via useTemplates.",
                     "additionalProperties": ["$ref": "#/$defs/BindingsMap"],
                 ],
                 "layers": [
                     "type": "object",
-                    "description": "层定义与增量补丁；将内置层设为 null 可删除该层（baseLayer 不可删除）。",
+                    "description": "Layer definitions and incremental patches; set a built-in layer to null to remove it (baseLayer cannot be removed).",
                     "additionalProperties": [
                         "oneOf": [
                             ["type": "null"],
@@ -76,11 +76,11 @@ public enum ProfileJSONSchema {
                     "type": "string",
                     "enum": ["replace", "prepend", "append"],
                     "default": "replace",
-                    "description": "appRules 与内置浏览器/影音规则的合并模式（replace 会整组替换，传 [] 可关闭自动切层；prepend / append 可在内置规则前后叠加）",
+                    "description": "How appRules merges with built-in browser/media rules (replace overrides all; [] disables auto-switching; prepend/append merges before/after).",
                 ],
                 "appRules": [
                     "type": "array",
-                    "description": "前台应用一次性自动切层规则（靠前优先；切入命中应用时触发一次，切入未命中应用维持原选中层，下次再进入命中应用会重新触发）。",
+                    "description": "One-shot frontmost-app auto-switch rules (first match wins; entering a matching app switches once, unmatched apps keep your current layer).",
                     "items": [
                         "type": "object",
                         "required": ["bundleIDs", "layer"],
@@ -90,18 +90,18 @@ public enum ProfileJSONSchema {
                                 "type": "array",
                                 "minItems": 1,
                                 "items": ["type": "string"],
-                                "description": "macOS 应用 Bundle ID 列表（如 com.apple.Safari）",
+                                "description": "List of macOS application Bundle IDs (e.g. com.apple.Safari).",
                             ],
                             "layer": [
                                 "type": "string",
-                                "description": "命中后自动激活的目标层 ID",
+                                "description": "Target layer ID activated when a listed app becomes frontmost.",
                             ],
                         ],
                     ],
                 ],
                 "toolFallbackKeys": [
                     "type": "object",
-                    "description": "交互工具接管期间回退到底座层的物理按键列表。",
+                    "description": "Physical keys that fall back to base-layer bindings while an interactive tool is active.",
                     "additionalProperties": [
                         "type": "array",
                         "items": ["$ref": "#/$defs/KeyID"],
@@ -124,18 +124,18 @@ public enum ProfileJSONSchema {
                         ["enum": rc003Keys],
                         ["type": "string"],
                     ],
-                    "description": "物理按键 ID（RC003 标准 13 键：power/voice/up/down/left/right/ok/back/home/menu/volUp/volDown/tv）",
+                    "description": "Physical key ID (RC003 13 keys: power/voice/up/down/left/right/ok/back/home/menu/volUp/volDown/tv).",
                 ],
                 "HUDConfig": [
                     "type": "object",
                     "additionalProperties": false,
-                    "description": "悬浮状态胶囊位置与显示配置",
+                    "description": "Floating HUD status pill placement settings.",
                     "properties": [
                         "pillPosition": [
                             "type": "string",
                             "enum": ["top", "bottom", "left", "right", "center"],
                             "default": "bottom",
-                            "description": "状态胶囊停靠位置：top（上）/ bottom（下，默认）/ left（左）/ right（右）/ center（中）",
+                            "description": "Status pill alignment: top / bottom (default) / left / right / center.",
                         ],
                     ],
                 ],
@@ -149,7 +149,7 @@ public enum ProfileJSONSchema {
                         "repeatIntervalMs": ["type": "integer", "minimum": 1, "default": 65],
                         "transientTimeoutMs": ["type": "integer", "minimum": 1, "default": 1500],
                         "prefixHintDelayMs": ["type": "integer", "minimum": 0, "default": 180],
-                        "overlayIdleTimeoutMs": ["type": "integer", "minimum": 0, "default": 30000, "description": "浮层无操作自动退出毫秒数，0 表示关闭"],
+                        "overlayIdleTimeoutMs": ["type": "integer", "minimum": 0, "default": 30000, "description": "Overlay idle auto-dismiss timeout in milliseconds (0 disables auto-dismiss)."],
                     ],
                 ],
                 "PointerSpeedProfile": [
@@ -185,7 +185,7 @@ public enum ProfileJSONSchema {
                 ],
                 "VoiceTimingConfig": [
                     "type": "object",
-                    "description": "语音会话静态时序与回退策略（当前麦源/路由模式/增益归菜单栏运行态，热重载不覆盖）。",
+                    "description": "Static voice session timing and fallback policy (runtime mic source, routing mode, and gain are managed in the menu bar).",
                     "additionalProperties": false,
                     "properties": [
                         "fallbackToSystemWhenUnavailable": ["type": "boolean", "default": true],
@@ -198,20 +198,20 @@ public enum ProfileJSONSchema {
                     "type": "object",
                     "additionalProperties": false,
                     "properties": [
-                        "name": ["type": "string", "description": "层显示名称"],
-                        "accentHex": ["type": ["string", "null"], "description": "可选主题色十六进制字符串"],
-                        "replace": ["type": "boolean", "default": false, "description": "true 表示清空底座原按键后再合并"],
+                        "name": ["type": "string", "description": "Layer display name."],
+                        "accentHex": ["type": ["string", "null"], "description": "Optional hex accent color."],
+                        "replace": ["type": "boolean", "default": false, "description": "When true, discards inherited base bindings before merging."],
                         "useTemplates": [
                             "type": "array",
                             "items": ["type": "string"],
-                            "description": "按序引用的共享模板名列表",
+                            "description": "Ordered list of shared template names to apply.",
                         ],
                         "bindings": ["$ref": "#/$defs/BindingsMap"],
                     ],
                 ],
                 "BindingsMap": [
                     "type": "object",
-                    "description": "按 KeyID 映射的键位绑定；将任意键设为 null 可显式清空该键。",
+                    "description": "Key bindings keyed by KeyID; set any key to null to explicitly clear it.",
                     "propertyNames": ["$ref": "#/$defs/KeyID"],
                     "additionalProperties": [
                         "oneOf": [
@@ -229,14 +229,14 @@ public enum ProfileJSONSchema {
                         "hold": ["$ref": "#/$defs/HoldAction"],
                         "holdMs": ["type": "integer", "minimum": 1],
                         "doubleTapWindowMs": ["type": "integer", "minimum": 1],
-                        "label": ["type": "string", "description": "HUD 与总览短标题"],
+                        "label": ["type": "string", "description": "Optional short label for HUD and Overview."],
                     ],
                 ],
                 "Action": [
                     "oneOf": [
                         [
                             "type": "string",
-                            "description": "动作简写：key:<chord> | mouse:<btn> | media:<key> | os:<name> | voiceToggle:<chord>[*2] | setVoiceMic:<src> | app:<bundleID> | layer:<id> | toggleLayer:<id> | cycleLayer:next|prev | resetLayer | transient:<id> | popTransient | overview | tool:<id> | resetAll",
+                            "description": "Action shorthand: key:<chord> | mouse:<btn> | media:<key> | os:<name> | voiceToggle:<chord>[*2] | setVoiceMic:<src> | app:<bundleID> | layer:<id> | toggleLayer:<id> | cycleLayer:next|prev | resetLayer | transient:<id> | popTransient | overview | tool:<id> | resetAll",
                         ],
                         [
                             "type": "object",
@@ -253,7 +253,7 @@ public enum ProfileJSONSchema {
                                     ],
                                 ],
                                 "chord": ["type": "string"],
-                                "tapCount": ["type": "integer", "minimum": 1, "maximum": 3, "default": 1, "description": "voiceToggle 连续点击次数（如 2 表示双击 fn）"],
+                                "tapCount": ["type": "integer", "minimum": 1, "maximum": 3, "default": 1, "description": "Consecutive tap count for voiceToggle (e.g. 2 for double-tap fn)."],
                                 "button": ["type": "string", "enum": mouseButtons],
                                 "direction": ["type": "string", "enum": directions],
                                 "pixels": ["type": "integer", "minimum": 1],
@@ -281,7 +281,7 @@ public enum ProfileJSONSchema {
                         ["$ref": "#/$defs/Action"],
                         [
                             "type": "string",
-                            "description": "持续长按简写：movePointer:<dir> | smoothScroll:<dir> | voicePTT:<chord> | holdChord:<chord> | peekOverview",
+                            "description": "Continuous hold shorthand: movePointer:<dir> | smoothScroll:<dir> | voicePTT:<chord> | holdChord:<chord> | peekOverview",
                         ],
                         [
                             "type": "object",
@@ -297,7 +297,7 @@ public enum ProfileJSONSchema {
                                 ],
                                 "direction": ["type": "string", "enum": directions],
                                 "chord": ["type": "string"],
-                                "tapCount": ["type": "integer", "minimum": 1, "maximum": 3, "default": 1, "description": "voiceToggle 连续点击次数（如 2 表示双击 fn）"],
+                                "tapCount": ["type": "integer", "minimum": 1, "maximum": 3, "default": 1, "description": "Consecutive tap count for voiceToggle (e.g. 2 for double-tap fn)."],
                                 "profile": [
                                     "oneOf": [
                                         ["$ref": "#/$defs/PointerSpeedProfile"],
@@ -353,7 +353,7 @@ public enum ProfileJSONSchema {
                             "type": "array",
                             "minItems": 1,
                             "items": ["$ref": "#/$defs/GridLevelSpec"],
-                            "description": "网格裁剪拓扑级列表（支持 single 四叉树与 combo 两步行列裁剪）。",
+                            "description": "Grid subdivision levels (supports single quadtree and two-step combo stages).",
                         ],
                         "previewGroups": ["type": "array", "items": ["type": "integer", "minimum": 1]],
                         "actionCycle": ["type": "array", "minItems": 1, "items": ["type": "string", "enum": gridActions]],
@@ -371,20 +371,20 @@ public enum ProfileJSONSchema {
                 ],
                 "VirtualKeyboardCell": [
                     "oneOf": [
-                        ["type": "null", "description": "空白占位格（方向键自动跳过）"],
+                        ["type": "null", "description": "Empty spacer cell (automatically skipped by D-pad navigation)."],
                         [
                             "type": "object",
                             "additionalProperties": false,
                             "properties": [
-                                "label": ["type": "string", "description": "默认键帽显示文本"],
-                                "shiftedLabel": ["type": "string", "description": "Shift 激活时的键帽文本"],
-                                "chineseLabel": ["type": "string", "description": "中文输入法下的条件键帽文本"],
-                                "chineseShiftedLabel": ["type": "string", "description": "中文输入法 + Shift 下的键帽文本"],
+                                "label": ["type": "string", "description": "Default keycap label."],
+                                "shiftedLabel": ["type": "string", "description": "Keycap label when Shift is active."],
+                                "chineseLabel": ["type": "string", "description": "Conditional keycap label under Chinese IME."],
+                                "chineseShiftedLabel": ["type": "string", "description": "Conditional keycap label under Chinese IME + Shift."],
                                 "action": ["$ref": "#/$defs/Action"],
-                                "absorbsModifiers": ["type": "boolean", "description": "是否吸收当前粘滞/锁定修饰键（key 动作默认 true，其余默认 false）"],
+                                "absorbsModifiers": ["type": "boolean", "description": "Whether sticky/locked modifiers merge into this action (defaults true for key chords, false otherwise)."],
                                 "control": [
                                     "type": "string",
-                                    "description": "工具私有控制：empty | clearModifiers | cycleDockPosition | switchMonitor | dismiss | modifier:<mod> | modifier",
+                                    "description": "Tool-private control: empty | clearModifiers | cycleDockPosition | switchMonitor | dismiss | modifier:<mod> | modifier",
                                 ],
                                 "modifier": ["type": "string", "enum": modifierTokens],
                             ],
@@ -396,15 +396,15 @@ public enum ProfileJSONSchema {
                     "additionalProperties": false,
                     "properties": [
                         "id": ["type": "string"],
-                        "name": ["type": "string", "description": "页面标签名"],
+                        "name": ["type": "string", "description": "Page tab label."],
                         "rows": ["type": "integer", "minimum": 1],
                         "cols": ["type": "integer", "minimum": 1],
                         "replace": ["type": "boolean", "default": false],
-                        "includeModifierRow": ["type": "boolean", "default": false, "description": "10 列布局时自动在底部追加共享左右修饰键栏"],
+                        "includeModifierRow": ["type": "boolean", "default": false, "description": "Automatically appends the shared left/right modifier row on 10-column layouts."],
                         "grid": [
                             "type": "array",
                             "minItems": 1,
-                            "description": "二维行优先单元格矩阵 [[Cell | null]]",
+                            "description": "2D row-major cell matrix [[Cell | null]].",
                             "items": [
                                 "type": "array",
                                 "minItems": 1,
@@ -415,12 +415,12 @@ public enum ProfileJSONSchema {
                             "oneOf": [
                                 [
                                     "type": "object",
-                                    "description": "坐标增量补丁（键格式如 \"r1c8\" 或 \"1,8\"，值为 Cell 或 null）",
+                                    "description": "Coordinate patch map (e.g. \"r1c8\" or \"1,8\" -> Cell | null).",
                                     "additionalProperties": ["$ref": "#/$defs/VirtualKeyboardCell"],
                                 ],
                                 [
                                     "type": "array",
-                                    "description": "一维行优先单元格数组（需配合 rows 与 cols）",
+                                    "description": "Flat row-major cell array (requires rows and cols).",
                                     "items": ["$ref": "#/$defs/VirtualKeyboardCell"],
                                 ],
                             ],
@@ -435,13 +435,13 @@ public enum ProfileJSONSchema {
                             "type": "array",
                             "minItems": 1,
                             "items": ["type": "string"],
-                            "description": "虚拟键盘页面顺序（内置页 ID：input / nav / symbols / keypad / system）",
+                            "description": "Virtual keyboard page order (built-in IDs: input / nav / symbols / keypad / system).",
                         ],
                         "pages": [
                             "oneOf": [
                                 [
                                     "type": "object",
-                                    "description": "按页面 ID 增量覆盖、新增或设为 null 隐藏内置页",
+                                    "description": "Page map for incremental overrides, additions, or setting a built-in page to null to hide it.",
                                     "additionalProperties": [
                                         "oneOf": [
                                             ["type": "null"],
@@ -451,7 +451,7 @@ public enum ProfileJSONSchema {
                                 ],
                                 [
                                     "type": "array",
-                                    "description": "完整页面列表（常用于完整导出或 GUI 回写）",
+                                    "description": "Full ordered page array (used for full exports).",
                                     "minItems": 1,
                                     "items": ["$ref": "#/$defs/VirtualKeyboardPagePatch"],
                                 ],

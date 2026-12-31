@@ -412,16 +412,16 @@ public final class NativeKeyShield: @unchecked Sendable {
             lastConfirmedAtNs = 0
             setMirrors(enabled: false, lastApplySucceeded: false)
 
-            guard wasEnabled else { return (true, "未启用屏蔽") }
+            guard wasEnabled else { return (true, L10n.tr("shield.inactive")) }
             let res = commandRunner([
                 "property", "--matching", Self.matchingJSON, "--set", #"{"UserKeyMapping":[]}"#,
             ])
             if res.status == 0 {
-                return (true, "已恢复 RC003 原生按键映射")
+                return (true, L10n.tr("shield.restoredNative"))
             }
             return (
                 false,
-                "hidutil 恢复失败 (code \(res.status)): \(res.stderr.trimmingCharacters(in: .whitespacesAndNewlines))"
+                L10n.tr("shield.restoreFailed", res.status, res.stderr.trimmingCharacters(in: .whitespacesAndNewlines))
             )
         }
     }
@@ -483,7 +483,7 @@ public final class NativeKeyShield: @unchecked Sendable {
                 "property", "--matching", Self.matchingJSON, "--get", "UserKeyMapping",
             ])
             if res.status != 0 {
-                let detail = "hidutil 检查失败 (code \(res.status)): \(res.stderr.trimmingCharacters(in: .whitespacesAndNewlines))"
+                let detail = L10n.tr("shield.checkFailed", res.status, res.stderr.trimmingCharacters(in: .whitespacesAndNewlines))
                 self.setMirrors(enabled: true, lastApplySucceeded: false)
                 self.notifyStatus(active: false, detail: detail)
                 return
@@ -574,7 +574,7 @@ public final class NativeKeyShield: @unchecked Sendable {
             "property", "--matching", Self.matchingJSON, "--set", Self.shieldPayloadJSON,
         ])
         guard res.status == 0 else {
-            let detail = "hidutil 屏蔽失败 (code \(res.status)): \(res.stderr.trimmingCharacters(in: .whitespacesAndNewlines))"
+            let detail = L10n.tr("shield.applyFailed", res.status, res.stderr.trimmingCharacters(in: .whitespacesAndNewlines))
             if allowRetryIfUnconfirmed {
                 pendingExpectedRegistryIDs = expectedRegistryIDs
                 scheduleRetryLocked(expectedRegistryIDs: expectedRegistryIDs, generation: gen, retryIndex: retryIndex)
@@ -602,7 +602,7 @@ public final class NativeKeyShield: @unchecked Sendable {
             pendingExpectedRegistryIDs.removeAll()
             lastConfirmedAtNs = nowNanoseconds()
             cancelRetryLocked()
-            return (true, "已屏蔽 RC003 原生系统按键（退出自动恢复）")
+            return (true, L10n.tr("shield.active"))
         }
 
         if allowRetryIfUnconfirmed {
@@ -611,9 +611,9 @@ public final class NativeKeyShield: @unchecked Sendable {
         }
 
         if report.hasAnyService {
-            return (true, "正在确认 RC003 原生按键屏蔽…")
+            return (true, L10n.tr("shield.verifying"))
         }
-        return (true, "已启用 RC003 原生按键屏蔽（设备连接后自动生效）")
+        return (true, L10n.tr("shield.armed"))
     }
 
     private func scheduleRetryLocked(

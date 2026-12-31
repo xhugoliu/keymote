@@ -13,17 +13,32 @@ public enum ModifierKey: String, Codable, CaseIterable, Hashable, Sendable {
     case rightCommand
     case fn
 
+    /// Language-independent canonical symbol stored in built-in presets (e.g. Virtual Keyboard modifier cells).
+    public var canonicalSymbol: String {
+        switch self {
+        case .leftControl: return "L⌃"
+        case .rightControl: return "R⌃"
+        case .leftShift: return "L⇧"
+        case .rightShift: return "R⇧"
+        case .leftOption: return "L⌥"
+        case .rightOption: return "R⌥"
+        case .leftCommand: return "L⌘"
+        case .rightCommand: return "R⌘"
+        case .fn: return "fn"
+        }
+    }
+
     public var shortSymbol: String {
         switch self {
-        case .leftControl: return "左⌃"
-        case .rightControl: return "右⌃"
-        case .leftShift: return "左⇧"
-        case .rightShift: return "右⇧"
-        case .leftOption: return "左⌥"
-        case .rightOption: return "右⌥"
-        case .leftCommand: return "左⌘"
-        case .rightCommand: return "右⌘"
-        case .fn: return "fn"
+        case .leftControl: return L10n.tr("mod.leftControl")
+        case .rightControl: return L10n.tr("mod.rightControl")
+        case .leftShift: return L10n.tr("mod.leftShift")
+        case .rightShift: return L10n.tr("mod.rightShift")
+        case .leftOption: return L10n.tr("mod.leftOption")
+        case .rightOption: return L10n.tr("mod.rightOption")
+        case .leftCommand: return L10n.tr("mod.leftCommand")
+        case .rightCommand: return L10n.tr("mod.rightCommand")
+        case .fn: return L10n.tr("mod.fn")
         }
     }
 
@@ -121,7 +136,7 @@ public struct KeyChord: Codable, Equatable, Hashable, Sendable {
         if let key {
             return mods + key.displayLabel
         }
-        return mods.isEmpty ? "空键" : mods
+        return mods.isEmpty ? L10n.tr("mod.emptyChord") : mods
     }
 
     /// Side-neutral label for Overview cards (e.g. `⌘W`, `⌃⇧⇥`, `⌃⇧⌘`).
@@ -130,7 +145,7 @@ public struct KeyChord: Codable, Equatable, Hashable, Sendable {
         if let key {
             return mods + key.displayLabel
         }
-        return mods.isEmpty ? "空键" : mods
+        return mods.isEmpty ? L10n.tr("mod.emptyChord") : mods
     }
 }
 
@@ -141,9 +156,9 @@ public enum MouseButton: String, Codable, Equatable, Hashable, Sendable {
 
     public var displayLabel: String {
         switch self {
-        case .left: return "左键"
-        case .right: return "右键"
-        case .middle: return "中键"
+        case .left: return L10n.tr("mouse.left")
+        case .right: return L10n.tr("mouse.right")
+        case .middle: return L10n.tr("mouse.middle")
         }
     }
 }
@@ -172,10 +187,10 @@ public enum ScrollDirection: String, Codable, Equatable, Hashable, Sendable {
 
     public var displayLabel: String {
         switch self {
-        case .up: return "上滚"
-        case .down: return "下滚"
-        case .left: return "左滚"
-        case .right: return "右滚"
+        case .up: return L10n.tr("scroll.up")
+        case .down: return L10n.tr("scroll.down")
+        case .left: return L10n.tr("scroll.left")
+        case .right: return L10n.tr("scroll.right")
         }
     }
 }
@@ -192,14 +207,14 @@ public enum MediaKey: String, Codable, Equatable, Hashable, Sendable {
 
     public var displayLabel: String {
         switch self {
-        case .volumeUp: return "音量+"
-        case .volumeDown: return "音量-"
-        case .mute: return "静音"
-        case .brightnessUp: return "亮度+"
-        case .brightnessDown: return "亮度-"
-        case .playPause: return "播放/暂停"
-        case .nextTrack: return "下一曲"
-        case .previousTrack: return "上一曲"
+        case .volumeUp: return L10n.tr("media.volumeUp")
+        case .volumeDown: return L10n.tr("media.volumeDown")
+        case .mute: return L10n.tr("media.mute")
+        case .brightnessUp: return L10n.tr("media.brightnessUp")
+        case .brightnessDown: return L10n.tr("media.brightnessDown")
+        case .playPause: return L10n.tr("media.playPause")
+        case .nextTrack: return L10n.tr("media.nextTrack")
+        case .previousTrack: return L10n.tr("media.previousTrack")
         }
     }
 }
@@ -217,10 +232,10 @@ public enum ActionCategory: String, Codable, CaseIterable, Hashable, Sendable {
 
     public var displayName: String {
         switch self {
-        case .engine: return "引擎调度"
-        case .input: return "键鼠输入"
-        case .os: return "系统调用"
-        case .macro: return "序列宏"
+        case .engine: return L10n.tr("actionCat.engine")
+        case .input: return L10n.tr("actionCat.input")
+        case .os: return L10n.tr("actionCat.os")
+        case .macro: return L10n.tr("actionCat.macro")
         }
     }
 }
@@ -240,15 +255,15 @@ public enum EngineAction: Codable, Equatable, Hashable, Sendable {
 
     public var defaultHUDLabel: String {
         switch self {
-        case .setLayer(let id): return "切层:\(id.rawValue)"
-        case .toggleLayer(let id): return "切/回:\(id.rawValue)"
-        case .cycleLayer(let step): return step >= 0 ? "下一层" : "上一层"
-        case .resetLayer: return "回默认"
-        case .pushTransient(let id, _): return "前缀:\(id.rawValue)"
-        case .popTransient: return "退回"
-        case .toggleOverview: return "总览"
+        case .setLayer(let id): return L10n.tr("action.setLayer", DefaultKeymap.localizedDefaultLayerName(for: id) ?? id.rawValue)
+        case .toggleLayer(let id): return L10n.tr("action.toggleLayer", DefaultKeymap.localizedDefaultLayerName(for: id) ?? id.rawValue)
+        case .cycleLayer(let step): return step >= 0 ? L10n.tr("action.cycleLayerNext") : L10n.tr("action.cycleLayerPrev")
+        case .resetLayer: return L10n.tr("action.resetLayer")
+        case .pushTransient(let id, _): return L10n.tr("action.pushTransient", DefaultKeymap.localizedDefaultLayerName(for: id) ?? id.rawValue)
+        case .popTransient: return L10n.tr("action.popTransient")
+        case .toggleOverview: return L10n.tr("action.toggleOverview")
         case .openTool(let id): return id.displayName
-        case .resetAll: return "复位"
+        case .resetAll: return L10n.tr("action.resetAll")
         }
     }
 }
@@ -295,18 +310,18 @@ public enum OSAction: Codable, Equatable, Hashable, Sendable {
 
     public var defaultHUDLabel: String {
         switch self {
-        case .missionControl: return "调度中心"
-        case .showDesktop: return "显示桌面"
-        case .appExpose: return "应用窗口"
-        case .launchpad: return "应用启动台"
-        case .screenshotToolbar: return "截屏工具"
-        case .switchInputSource: return "切换输入法"
+        case .missionControl: return L10n.tr("action.missionControl")
+        case .showDesktop: return L10n.tr("action.showDesktop")
+        case .appExpose: return L10n.tr("action.appExpose")
+        case .launchpad: return L10n.tr("action.launchpad")
+        case .screenshotToolbar: return L10n.tr("action.screenshotToolbar")
+        case .switchInputSource: return L10n.tr("action.switchInputSource")
         case .voiceToggle(let chord, let tapCount):
-            if tapCount == 2 { return "双击\(chord.displayLabel)" }
-            if tapCount > 2 { return "\(chord.displayLabel)×\(tapCount)" }
+            if tapCount == 2 { return L10n.tr("action.voiceToggleDouble", chord.displayLabel) }
+            if tapCount > 2 { return L10n.tr("action.voiceToggleMulti", chord.displayLabel, tapCount) }
             return chord.displayLabel
-        case .cycleVoiceMicSource: return "切换麦源"
-        case .setVoiceMicSource(let source): return "麦源:\(source.shortLabel)"
+        case .cycleVoiceMicSource: return L10n.tr("action.cycleVoiceMicSource")
+        case .setVoiceMicSource(let source): return L10n.tr("action.setVoiceMicSource", source.shortLabel)
         case .activateApp(let bundleID): return bundleID.split(separator: ".").last.map(String.init) ?? bundleID
         case .runCommand(let spec): return spec.label ?? URL(fileURLWithPath: spec.executable).lastPathComponent
         }
@@ -315,8 +330,8 @@ public enum OSAction: Codable, Equatable, Hashable, Sendable {
     public var overviewHUDLabel: String {
         switch self {
         case .voiceToggle(let chord, let tapCount):
-            if tapCount == 2 { return "双击\(chord.overviewDisplayLabel)" }
-            if tapCount > 2 { return "\(chord.overviewDisplayLabel)×\(tapCount)" }
+            if tapCount == 2 { return L10n.tr("action.voiceToggleDouble", chord.overviewDisplayLabel) }
+            if tapCount > 2 { return L10n.tr("action.voiceToggleMulti", chord.overviewDisplayLabel, tapCount) }
             return chord.overviewDisplayLabel
         default:
             return defaultHUDLabel
@@ -384,7 +399,7 @@ public struct MacroAction: Codable, Equatable, Hashable, Sendable {
 
     public var defaultHUDLabel: String {
         if let label, !label.isEmpty { return label }
-        return "宏(\(steps.count)步)"
+        return L10n.tr("action.macroSteps", steps.count)
     }
 }
 
@@ -545,10 +560,10 @@ public enum ContinuousAction: Codable, Equatable, Hashable, Sendable {
     public var defaultHUDLabel: String {
         switch self {
         case .holdChord(let chord): return chord.overviewDisplayLabel
-        case .voicePushToTalk: return "语音"
-        case .movePointer(let dir, _): return "指针\(dir.symbol)"
+        case .voicePushToTalk: return L10n.tr("continuous.voicePTT")
+        case .movePointer(let dir, _): return L10n.tr("continuous.movePointer", dir.symbol)
         case .smoothScroll(let dir, _): return dir.displayLabel
-        case .peekOverview: return "总览"
+        case .peekOverview: return L10n.tr("continuous.peekOverview")
         }
     }
 

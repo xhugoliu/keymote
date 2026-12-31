@@ -103,8 +103,7 @@ final class HUDWindowController {
         if voiceSeq != lastVoiceNoticeSequence {
             lastVoiceNoticeSequence = voiceSeq
             if let notice = snapshot.voice.lastNotice, !notice.isEmpty {
-                let isWarn = notice.contains("按住") || notice.contains("上限") || notice.contains("不可用") || notice.contains("回退")
-                flashBanner(text: notice, isWarning: isWarn, duration: 1.6)
+                flashBanner(text: notice, isWarning: snapshot.voice.lastNoticeIsWarning, duration: 1.6)
             }
         }
 
@@ -256,15 +255,15 @@ private struct LayerPillRootView: View {
             if voice.isPushToTalkActive {
                 if let elapsed = voice.remoteStreamElapsedSec {
                     let remaining = max(0, ATVVProtocol.firmwareSessionCapSeconds - elapsed)
-                    return ("遥控器麦 \(elapsed)s / 60s", remaining <= 10)
+                    return (L10n.tr("hud.pill.remoteMicTimer", elapsed), remaining <= 10)
                 }
-                return ("语音 · \(voice.config.selectedSource.shortLabel)", false)
+                return (L10n.tr("hud.pill.voiceSource", voice.config.selectedSource.shortLabel), false)
             }
             if let activity = hud.activeContinuousLabel {
                 return (activity, false)
             }
             if voice.isToggleSessionActive {
-                return ("语音 · \(voice.config.selectedSource.shortLabel)", false)
+                return (L10n.tr("hud.pill.voiceSource", voice.config.selectedSource.shortLabel), false)
             }
             if let text = bannerModel.text, !text.isEmpty {
                 return (text, bannerModel.isWarning)

@@ -7,14 +7,21 @@ import KeymoteMac
 @MainActor
 final class AppViewModel: ObservableObject {
     @Published var snapshot: RuntimeStateSnapshot
+    @Published var appLanguage: AppLanguage
+    @Published var resolvedLanguage: ResolvedLanguage
     @Published var copiedToast: Bool = false
     @Published var copiedBundleIDToast: Bool = false
     @Published var copiedDriverInstallToast: Bool = false
 
     let runtime: KeymoteRuntime
+    var onLanguageChanged: (() -> Void)?
     private var permissionPollTimer: Timer?
 
     init(configStore: ConfigStore = ConfigStore()) {
+        let initialPref = L10n.loadSavedPreference()
+        self.appLanguage = initialPref
+        self.resolvedLanguage = L10n.resolvedLanguage
+
         let rt = KeymoteRuntime(configStore: configStore)
         self.runtime = rt
         let initialProfile = rt.currentProfile
@@ -23,7 +30,8 @@ final class AppViewModel: ObservableObject {
             device: nil,
             permissions: Permissions.currentSnapshot(),
             shieldActive: false,
-            statusMessage: "正在初始化…",
+            statusMessage: L10n.tr("runtime.initializing"),
+            statusIsAlert: false,
             hud: KeymoteEngine(profile: initialProfile).hudSnapshot,
             hudConfig: initialProfile.hud,
             voice: VoiceSessionSnapshot(),
@@ -36,6 +44,14 @@ final class AppViewModel: ObservableObject {
                 self?.snapshot = newSnapshot
             }
         }
+    }
+
+    func setAppLanguage(_ language: AppLanguage) {
+        let resolved = L10n.saveAndApplyPreference(language)
+        appLanguage = language
+        resolvedLanguage = resolved
+        runtime.refreshLocalization()
+        onLanguageChanged?()
     }
 
     func start() {

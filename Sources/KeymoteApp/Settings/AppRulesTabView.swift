@@ -12,17 +12,17 @@ struct AppRulesTabView: View {
 
         VStack(spacing: 0) {
             KMPageHeader(
-                title: "应用自动切层规则",
-                subtitle: "切入命中应用时自动切层一次；未命中应用保持当前选中层不变（靠前优先）。",
+                title: L10n.tr("appRulesTab.title"),
+                subtitle: L10n.tr("appRulesTab.subtitle"),
                 palette: palette
             ) {
-                Button("恢复内置规则") {
+                Button(L10n.tr("appRulesTab.restoreBuiltin")) {
                     restoreBuiltinAppRules()
                 }
                 .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
                 .fixedSize()
 
-                Button("+ 新增规则") {
+                Button(L10n.tr("appRulesTab.addRule")) {
                     addNewRule(defaultLayerID: availableLayers.first?.id ?? viewModel.draft.keymap.baseLayerID)
                 }
                 .buttonStyle(KMMonochromeButtonStyle(palette: palette, prominent: true, compact: true))
@@ -33,10 +33,10 @@ struct AppRulesTabView: View {
                 VStack(alignment: .leading, spacing: KM.Space.md) {
                     if rules.isEmpty {
                         VStack(spacing: KM.Space.sm) {
-                            Text("当前未配置任何应用自动切层规则")
+                            Text(L10n.tr("appRulesTab.emptyTitle"))
                                 .font(KM.TypeScale.body(.medium))
                                 .foregroundStyle(palette.inkPrimary)
-                            Text("点击右上角「+ 新增规则」或「恢复内置规则」（主流浏览器 → 标签，主流影音 → 影音）。")
+                            Text(L10n.tr("appRulesTab.emptySubtitle"))
                                 .font(KM.TypeScale.caption(.regular))
                                 .foregroundStyle(palette.inkSecondary)
                         }
@@ -74,7 +74,7 @@ struct AppRulesTabView: View {
                     .foregroundStyle(palette.inkMuted)
                     .frame(width: 24, alignment: .leading)
 
-                Text("切入目标层")
+                Text(L10n.tr("appRulesTab.targetLayer"))
                     .font(KM.TypeScale.caption(.medium))
                     .foregroundStyle(palette.inkSecondary)
 
@@ -92,7 +92,7 @@ struct AppRulesTabView: View {
                     palette: palette
                 ) { id in
                     if let l = availableLayers.first(where: { $0.id == id }) {
-                        return "\(l.name) (\(l.id.rawValue))"
+                        return "\(l.displayName) (\(l.id.rawValue))"
                     }
                     return id.rawValue
                 }
@@ -108,7 +108,7 @@ struct AppRulesTabView: View {
                             .font(.system(size: 10, weight: .semibold))
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
-                    .help("提高优先级")
+                    .help(L10n.tr("appRulesTab.moveUpHelp"))
                 }
 
                 if index + 1 < total {
@@ -119,7 +119,7 @@ struct AppRulesTabView: View {
                             .font(.system(size: 10, weight: .semibold))
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
-                    .help("降低优先级")
+                    .help(L10n.tr("appRulesTab.moveDownHelp"))
                 }
 
                 Button {
@@ -132,7 +132,7 @@ struct AppRulesTabView: View {
                         .font(.system(size: 11))
                 }
                 .buttonStyle(KMMonochromeButtonStyle(palette: palette, warningHighlight: true, compact: true))
-                .help("删除此规则")
+                .help(L10n.tr("appRulesTab.deleteHelp"))
             }
 
             Rectangle()
@@ -140,7 +140,7 @@ struct AppRulesTabView: View {
                 .frame(height: KM.Stroke.hairline)
 
             if rule.bundleIDs.isEmpty {
-                Text("请至少添加一个应用（否则校验无法通过）")
+                Text(L10n.tr("appRulesTab.needOneApp"))
                     .font(KM.TypeScale.caption(.regular))
                     .foregroundStyle(palette.warning)
             } else {
@@ -163,7 +163,7 @@ struct AppRulesTabView: View {
             HStack(spacing: KM.Space.xs) {
                 Menu {
                     if runningApps.isEmpty {
-                        Button("暂无其他运行中应用") {}.disabled(true)
+                        Button(L10n.tr("appRulesTab.noRunningApps")) {}.disabled(true)
                     } else {
                         ForEach(runningApps, id: \.bundleID) { app in
                             Button("\(app.name)  (\(app.bundleID))") {
@@ -173,7 +173,7 @@ struct AppRulesTabView: View {
                         }
                     }
                 } label: {
-                    Text("+ 从运行中应用选择")
+                    Text(L10n.tr("appRulesTab.pickRunning"))
                         .font(KM.TypeScale.caption(.medium))
                         .foregroundStyle(palette.inkPrimary)
                         .padding(.horizontal, KM.Space.sm)
@@ -192,7 +192,7 @@ struct AppRulesTabView: View {
                 .menuIndicator(.hidden)
                 .fixedSize()
 
-                Button("+ 选择 .app…") {
+                Button(L10n.tr("appRulesTab.pickBundle")) {
                     if let picked = pickApplicationBundleID() {
                         appendBundleID(picked, toRuleAt: index)
                     }
@@ -203,7 +203,7 @@ struct AppRulesTabView: View {
                 Spacer(minLength: KM.Space.sm)
 
                 KMTextField(
-                    placeholder: "手动输入 Bundle ID",
+                    placeholder: L10n.tr("appRulesTab.manualPlaceholder"),
                     text: Binding<String>(
                         get: { viewModel.manualBundleInputs[index] ?? "" },
                         set: { viewModel.manualBundleInputs[index] = $0 }
@@ -214,7 +214,7 @@ struct AppRulesTabView: View {
                 )
                 .frame(width: 210)
 
-                Button("添加") {
+                Button(L10n.tr("appRulesTab.add")) {
                     submitManualBundleID(forRuleAt: index)
                 }
                 .buttonStyle(KMMonochromeButtonStyle(palette: palette))

@@ -21,6 +21,7 @@ struct SettingsRootView: View {
         .background(palette.canvas)
         .tint(palette.activeFill)
         .ignoresSafeArea(.container, edges: .top)
+        .environment(\.locale, viewModel.appViewModel.resolvedLanguage.locale)
         .onChange(of: viewModel.selectedTab) { _, _ in
             viewModel.syncKeyCaptureHandler()
         }
@@ -130,14 +131,14 @@ struct SettingsRootView: View {
                         HStack(spacing: KM.Space.xxs) {
                             Image(systemName: "arrow.uturn.backward")
                                 .font(KM.TypeScale.caption(.medium))
-                            Text("撤销")
+                            Text(L10n.tr("settings.undo"))
                         }
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
                     .disabled(!viewModel.canUndo)
                     .opacity(viewModel.canUndo ? 1.0 : 0.45)
-                    .help("撤销上一步修改 (⌘Z)")
+                    .help(L10n.tr("settings.undoHelp"))
 
                     Button {
                         viewModel.redo()
@@ -145,14 +146,14 @@ struct SettingsRootView: View {
                         HStack(spacing: KM.Space.xxs) {
                             Image(systemName: "arrow.uturn.forward")
                                 .font(KM.TypeScale.caption(.medium))
-                            Text("重做")
+                            Text(L10n.tr("settings.redo"))
                         }
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
                     .disabled(!viewModel.canRedo)
                     .opacity(viewModel.canRedo ? 1.0 : 0.45)
-                    .help("重做修改 (⇧⌘Z)")
+                    .help(L10n.tr("settings.redoHelp"))
                 }
             }
             .padding(KM.Space.md)
@@ -190,47 +191,47 @@ struct SettingsRootView: View {
         VStack(spacing: 0) {
             if viewModel.autoSaveStatus == .blockedByLoadError {
                 guardBanner(
-                    text: "磁盘配置文件存在语法错误，已暂停自动保存以免误覆盖手写内容。"
+                    text: L10n.tr("settings.banner.brokenDisk")
                 ) {
-                    Button("外部修复") {
+                    Button(L10n.tr("settings.banner.fixExternally")) {
                         viewModel.appViewModel.openConfigFile()
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
 
-                    Button("备份并覆盖写入") {
+                    Button(L10n.tr("settings.banner.backupAndOverwrite")) {
                         viewModel.confirmOverwriteBrokenFileWithBackup()
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, warningHighlight: true, compact: true))
                 }
             } else if viewModel.autoSaveStatus == .awaitingBackupConsent {
                 guardBanner(
-                    text: "检测到原配置含手写注释或模板：首次保存将自动备份 config.jsonc.bak 并整理为增量配置。"
+                    text: L10n.tr("settings.banner.handAuthored")
                 ) {
-                    Button("确认备份并自动保存") {
+                    Button(L10n.tr("settings.banner.confirmBackupSave")) {
                         viewModel.confirmBackupAndEnableAutoSave()
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, prominent: true, compact: true))
                 }
             } else if viewModel.autoSaveStatus == .externalConflict {
                 guardBanner(
-                    text: "检测到 config.jsonc 在外部被修改，当前窗口仍有未落盘变更。"
+                    text: L10n.tr("settings.banner.externalConflict")
                 ) {
-                    Button("载入磁盘新版") {
+                    Button(L10n.tr("settings.banner.loadDisk")) {
                         viewModel.adoptExternalProfile()
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
 
-                    Button("以当前编辑覆盖") {
+                    Button(L10n.tr("settings.banner.keepDraft")) {
                         viewModel.overwriteExternalWithDraft()
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, warningHighlight: true, compact: true))
                 }
             } else if let firstError = viewModel.validationErrors.first {
                 guardBanner(
-                    text: "校验未通过（\(viewModel.validationErrors.count) 处，暂不写入）：\(firstError.formattedSummary)"
+                    text: L10n.tr("settings.banner.validationBlocked", viewModel.validationErrors.count, firstError.formattedSummary)
                 ) {
                     if viewModel.selectedTab != .configAndSecurity {
-                        Button("查看详情") {
+                        Button(L10n.tr("settings.banner.viewDetails")) {
                             viewModel.selectedTab = .configAndSecurity
                         }
                         .buttonStyle(KMMonochromeButtonStyle(palette: palette, warningHighlight: true, compact: true))
@@ -270,7 +271,7 @@ struct SettingsRootView: View {
         if let dev = snap.device {
             parts.append(dev.modelNumber)
         } else {
-            parts.append("未连接")
+            parts.append(L10n.tr("settings.sidebar.disconnected"))
         }
         if let bat = snap.voice.battery.compactLabel {
             parts.append(bat)

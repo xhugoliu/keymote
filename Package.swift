@@ -14,7 +14,10 @@ let package = Package(
     targets: [
         .target(
             name: "KeymoteCore",
-            path: "Sources/KeymoteCore"
+            path: "Sources/KeymoteCore",
+            resources: [
+                .copy("Resources/Localization"),
+            ]
         ),
         .target(
             name: "KeymoteMac",

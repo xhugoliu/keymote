@@ -186,7 +186,7 @@ final class GridPointerController: ToolRouter, @unchecked Sendable {
             engine = eng
             syncViewModel(engine: eng, screenQuartzRect: qRect)
             presentPanel(on: nextScreen)
-            flashActionHint("屏幕 \(safeIdx + 1) / \(allScreens.count)", duration: 0.9)
+            flashActionHint(L10n.tr("grid.screenNotice", safeIdx + 1, allScreens.count), duration: 0.9)
 
         case .dragStartCaptured:
             let qRect = currentScreenQuartzRect(index: eng.monitorIndex)
@@ -512,16 +512,16 @@ private struct GridPointerOverlayView: View {
                 .frame(width: KM.Stroke.regular, height: 12)
 
             HStack(spacing: KM.Space.xs) {
-                RC003LegendSegment([.up, .down, .left, .right], label: "裁剪", iconSize: 11)
+                RC003LegendSegment([.up, .down, .left, .right], label: L10n.tr("grid.legend.crop"), iconSize: 11)
                 RC003LegendDot()
-                RC003LegendSegment([.ok], label: "点击/长按退", iconSize: 11)
+                RC003LegendSegment([.ok], label: L10n.tr("grid.legend.clickOrExit"), iconSize: 11)
                 RC003LegendDot()
-                RC003LegendSegment([.back], label: "撤销", iconSize: 11)
+                RC003LegendSegment([.back], label: L10n.tr("grid.legend.undo"), iconSize: 11)
                 RC003LegendDot()
-                RC003LegendSegment(alternatives: [[.home], [.volUp, .volDown]], label: "动作", iconSize: 11)
+                RC003LegendSegment(alternatives: [[.home], [.volUp, .volDown]], label: L10n.tr("grid.legend.action"), iconSize: 11)
                 if viewModel.monitorCount > 1 {
                     RC003LegendDot()
-                    RC003LegendSegment([.menu], label: "切屏", iconSize: 11)
+                    RC003LegendSegment([.menu], label: L10n.tr("grid.legend.display"), iconSize: 11)
                 }
             }
         }

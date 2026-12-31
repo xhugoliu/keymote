@@ -10,7 +10,13 @@ struct VirtualKeyboardEngineTests {
     func defaultFivePageTenByFiveLayout() throws {
         let config = VirtualKeyboardConfig.rc003Default()
         #expect(config.pages.count == 5)
-        #expect(config.pages.map(\.name) == ["输入", "导航", "符号", "数字", "系统"])
+        #expect(config.pages.map(\.name) == ["Type", "Nav", "Sym", "Num", "Sys"])
+        L10n.withLanguage(.zhHans) {
+            #expect(VirtualKeyboardEngine(config: config).snapshot.pageNames == ["输入", "导航", "符号", "数字", "系统"])
+        }
+        L10n.withLanguage(.en) {
+            #expect(VirtualKeyboardEngine(config: config).snapshot.pageNames == ["Type", "Nav", "Sym", "Num", "Sys"])
+        }
         for page in config.pages {
             #expect(page.rows == 5)
             #expect(page.cols == 10)
@@ -359,7 +365,7 @@ struct VirtualKeyboardEngineTests {
         #expect(engine.cursorCol == 5)
 
         let clearOut = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(2000))))
-        #expect(clearOut.effects == [.flashHint("已清空修饰键")])
+        #expect(clearOut.effects == [.flashHint(.modifiersCleared)])
         #expect(engine.modifierStates.isEmpty)
     }
 
@@ -433,18 +439,18 @@ struct VirtualKeyboardEngineTests {
         #expect(menuUp.effects == [.cancelTimer(.physicalHold), .performAction(.keyChord(KeyChord(key: .return)))])
 
         // 2. Physical holds on Back / Home / Vol+ / Vol- cycle Left Option / Command / Shift / Control (same 3-state latch as OSK tiles)
-        let modHolds: [(KeyID, ModifierKey, String)] = [
-            (.back, .leftOption, "左⌥"),
-            (.home, .leftCommand, "左⌘"),
-            (.volUp, .leftShift, "左⇧"),
-            (.volDown, .leftControl, "左⌃"),
+        let modHolds: [(KeyID, ModifierKey)] = [
+            (.back, .leftOption),
+            (.home, .leftCommand),
+            (.volUp, .leftShift),
+            (.volDown, .leftControl),
         ]
         var now: UInt64 = 500
-        for (physKey, mod, symbol) in modHolds {
+        for (physKey, mod) in modHolds {
             // Hold 1 -> sticky
             _ = engine.handle(.keyEdge(.init(key: physKey, kind: .down, timestampNs: ms(now))))
             let stickyOut = engine.handle(.timerFired(.physicalHold, atNs: ms(now + 220)))
-            #expect(stickyOut.effects == [.flashHint("\(symbol) · 单")])
+            #expect(stickyOut.effects == [.flashHint(.modifierChanged(mod, .sticky))])
             #expect(engine.modifierStates[mod] == .sticky)
             let up1 = engine.handle(.keyEdge(.init(key: physKey, kind: .up, timestampNs: ms(now + 260))))
             #expect(up1.effects.isEmpty)
@@ -453,7 +459,7 @@ struct VirtualKeyboardEngineTests {
             // Hold 2 -> locked
             _ = engine.handle(.keyEdge(.init(key: physKey, kind: .down, timestampNs: ms(now))))
             let lockedOut = engine.handle(.timerFired(.physicalHold, atNs: ms(now + 220)))
-            #expect(lockedOut.effects == [.flashHint("\(symbol) · 锁")])
+            #expect(lockedOut.effects == [.flashHint(.modifierChanged(mod, .locked))])
             #expect(engine.modifierStates[mod] == .locked)
             _ = engine.handle(.keyEdge(.init(key: physKey, kind: .up, timestampNs: ms(now + 260))))
             now += 320
@@ -463,10 +469,10 @@ struct VirtualKeyboardEngineTests {
         #expect(engine.modifierStates.count == 4)
 
         // Hold 3 on each -> releases back to off
-        for (physKey, mod, symbol) in modHolds {
+        for (physKey, mod) in modHolds {
             _ = engine.handle(.keyEdge(.init(key: physKey, kind: .down, timestampNs: ms(now))))
             let offOut = engine.handle(.timerFired(.physicalHold, atNs: ms(now + 220)))
-            #expect(offOut.effects == [.flashHint("\(symbol) · 释放")])
+            #expect(offOut.effects == [.flashHint(.modifierChanged(mod, .off))])
             #expect(engine.modifierStates[mod] == nil)
             _ = engine.handle(.keyEdge(.init(key: physKey, kind: .up, timestampNs: ms(now + 260))))
             now += 320
@@ -497,18 +503,13 @@ struct VirtualKeyboardEngineTests {
 
         // 5. TV hold >= 240ms cycles dock position: bottom -> top -> left -> right -> bottom without dismissing
         #expect(engine.dockPosition == .bottom)
-        let expectedCycle: [(VirtualKeyboardDockPosition, String)] = [
-            (.top, "已移至顶部"),
-            (.left, "已移至左侧"),
-            (.right, "已移至右侧"),
-            (.bottom, "已移至底部"),
-        ]
-        for (expectedPos, expectedHint) in expectedCycle {
+        let expectedCycle: [VirtualKeyboardDockPosition] = [.top, .left, .right, .bottom]
+        for expectedPos in expectedCycle {
             let tvDown = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(now))))
             #expect(tvDown.effects == [.scheduleTimer(.physicalHold, fireAtNs: ms(now + 240))])
             let tvHold = engine.handle(.timerFired(.physicalHold, atNs: ms(now + 240)))
             #expect(engine.dockPosition == expectedPos)
-            #expect(tvHold.effects == [.flashHint(expectedHint)])
+            #expect(tvHold.effects == [.flashHint(.dockMoved(expectedPos))])
             #expect(!engine.isDone)
             let tvUp = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(now + 300))))
             #expect(tvUp.effects.isEmpty)

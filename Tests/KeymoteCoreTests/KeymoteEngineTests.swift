@@ -236,21 +236,23 @@ struct KeymoteEngineTests {
 
     @Test("纯持续按住键 0ms 启动、松手必停")
     func pureContinuousStartsImmediatelyAndStopsOnRelease() {
-        let keymap = Keymap(
-            baseLayerID: .base,
-            layers: [
-                .base: Layer(id: .base, name: "默认", bindings: [.up: KeyBehavior(hold: .continuous(.movePointer(.up)))]),
-            ]
-        )
-        var engine = KeymoteEngine(keymap: keymap)
+        L10n.withLanguage(.zhHans) {
+            let keymap = Keymap(
+                baseLayerID: .base,
+                layers: [
+                    .base: Layer(id: .base, name: "默认", bindings: [.up: KeyBehavior(hold: .continuous(.movePointer(.up)))]),
+                ]
+            )
+            var engine = KeymoteEngine(keymap: keymap)
 
-        let downOut = engine.handle(.keyEdge(.init(key: .up, kind: .down, timestampNs: ms(10))))
-        #expect(downOut.effects == [.beginContinuous(.movePointer(.up))])
-        #expect(downOut.hud.activeContinuousLabel == "指针↑")
+            let downOut = engine.handle(.keyEdge(.init(key: .up, kind: .down, timestampNs: ms(10))))
+            #expect(downOut.effects == [.beginContinuous(.movePointer(.up))])
+            #expect(downOut.hud.activeContinuousLabel == "指针↑")
 
-        let upOut = engine.handle(.keyEdge(.init(key: .up, kind: .up, timestampNs: ms(400))))
-        #expect(upOut.effects == [.endContinuous(.movePointer(.up))])
-        #expect(upOut.hud.activeContinuousLabel == nil)
+            let upOut = engine.handle(.keyEdge(.init(key: .up, kind: .up, timestampNs: ms(400))))
+            #expect(upOut.effects == [.endContinuous(.movePointer(.up))])
+            #expect(upOut.hud.activeContinuousLabel == nil)
+        }
     }
 
     @Test("默认层十字盘单击发方向键、长按平滑移光标")
@@ -304,15 +306,24 @@ struct KeymoteEngineTests {
         let holdDown = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(800))))
         #expect(holdDown.effects == [.scheduleTimer(.hold, fireAtNs: ms(1020))])
 
-        let holdTick = engine.handle(.timerFired(.hold, atNs: ms(1020)))
+        let holdTick = L10n.withLanguage(.zhHans) {
+            engine.handle(.timerFired(.hold, atNs: ms(1020)))
+        }
         #expect(holdTick.effects == [
             .beginContinuous(.voicePushToTalk(DefaultKeymap.defaultVoicePushToTalkChord)),
         ])
-        // Pill fallback label stays clean ("语音", never raw left/right modifier chord), while holdChord stays side-neutral
+        // Pill fallback label stays clean ("语音" / "Voice", never raw left/right modifier chord), while holdChord stays side-neutral
         #expect(holdTick.hud.activeContinuousLabel == "语音")
-        #expect(
-            ContinuousAction.voicePushToTalk(KeyChord(modifiers: [.rightControl, .rightShift, .rightCommand])).defaultHUDLabel == "语音"
-        )
+        L10n.withLanguage(.zhHans) {
+            #expect(
+                ContinuousAction.voicePushToTalk(KeyChord(modifiers: [.rightControl, .rightShift, .rightCommand])).defaultHUDLabel == "语音"
+            )
+        }
+        L10n.withLanguage(.en) {
+            #expect(
+                ContinuousAction.voicePushToTalk(KeyChord(modifiers: [.rightControl, .rightShift, .rightCommand])).defaultHUDLabel == "Voice"
+            )
+        }
         #expect(
             ContinuousAction.holdChord(KeyChord(modifiers: [.leftCommand, .leftShift])).defaultHUDLabel == "⌘⇧"
         )
@@ -378,42 +389,44 @@ struct KeymoteEngineTests {
 
     @Test("按住连发（fireOnDown=true）首拍立即触发并按间隔连发")
     func repeatHoldFiresOnDownThenRepeats() {
-        let keymap = Keymap(
-            timing: TimingConfig(repeatDelayMs: 200, repeatIntervalMs: 50),
-            baseLayerID: .base,
-            layers: [
-                .base: Layer(
-                    id: .base,
-                    name: "默认",
-                    bindings: [
-                        .volUp: KeyBehavior(hold: .repeat(.mediaKey(.volumeUp), fireOnDown: true)),
-                    ]
-                ),
-            ]
-        )
+        L10n.withLanguage(.zhHans) {
+            let keymap = Keymap(
+                timing: TimingConfig(repeatDelayMs: 200, repeatIntervalMs: 50),
+                baseLayerID: .base,
+                layers: [
+                    .base: Layer(
+                        id: .base,
+                        name: "默认",
+                        bindings: [
+                            .volUp: KeyBehavior(hold: .repeat(.mediaKey(.volumeUp), fireOnDown: true)),
+                        ]
+                    ),
+                ]
+            )
 
-        var engine = KeymoteEngine(keymap: keymap)
-        let downOut = engine.handle(.keyEdge(.init(key: .volUp, kind: .down, timestampNs: ms(100))))
-        #expect(downOut.effects == [
-            .performAction(.mediaKey(.volumeUp)),
-            .scheduleTimer(.repeat, fireAtNs: ms(300)),
-        ])
-        // First fire-on-down press should not flash the continuous HUD pill until repeat actually starts
-        #expect(downOut.hud.activeContinuousLabel == nil)
-        #expect(downOut.hud.keySummaries[.volUp]?.tapLabel == "音量+")
-        #expect(downOut.hud.keySummaries[.volUp]?.holdLabel == "音量+")
-        #expect(downOut.hud.keySummaries[.volUp]?.holdMode == .repeat)
+            var engine = KeymoteEngine(keymap: keymap)
+            let downOut = engine.handle(.keyEdge(.init(key: .volUp, kind: .down, timestampNs: ms(100))))
+            #expect(downOut.effects == [
+                .performAction(.mediaKey(.volumeUp)),
+                .scheduleTimer(.repeat, fireAtNs: ms(300)),
+            ])
+            // First fire-on-down press should not flash the continuous HUD pill until repeat actually starts
+            #expect(downOut.hud.activeContinuousLabel == nil)
+            #expect(downOut.hud.keySummaries[.volUp]?.tapLabel == "音量+")
+            #expect(downOut.hud.keySummaries[.volUp]?.holdLabel == "音量+")
+            #expect(downOut.hud.keySummaries[.volUp]?.holdMode == .repeat)
 
-        let tick1 = engine.handle(.timerFired(.repeat, atNs: ms(300)))
-        #expect(tick1.effects == [
-            .performAction(.mediaKey(.volumeUp)),
-            .scheduleTimer(.repeat, fireAtNs: ms(350)),
-        ])
-        #expect(tick1.hud.activeContinuousLabel == "音量+")
+            let tick1 = engine.handle(.timerFired(.repeat, atNs: ms(300)))
+            #expect(tick1.effects == [
+                .performAction(.mediaKey(.volumeUp)),
+                .scheduleTimer(.repeat, fireAtNs: ms(350)),
+            ])
+            #expect(tick1.hud.activeContinuousLabel == "音量+")
 
-        let upOut = engine.handle(.keyEdge(.init(key: .volUp, kind: .up, timestampNs: ms(330))))
-        #expect(upOut.effects == [.cancelTimer(.repeat)])
-        #expect(upOut.hud.activeContinuousLabel == nil)
+            let upOut = engine.handle(.keyEdge(.init(key: .volUp, kind: .up, timestampNs: ms(330))))
+            #expect(upOut.effects == [.cancelTimer(.repeat)])
+            #expect(upOut.hud.activeContinuousLabel == nil)
+        }
     }
 
     @Test("各层完全独立（不向下穿透），且进入应用为一次性自动切层：命中切换、未命中维持原层、再进重新触发")
@@ -574,7 +587,12 @@ struct KeymoteEngineTests {
         let push2 = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(320))))
         #expect(push2.hud.activeLayerID == l2)
         #expect(push2.hud.source == .transient(depth: 2))
-        #expect(push2.hud.source.badgeText == "前缀×2")
+        L10n.withLanguage(.zhHans) {
+            #expect(push2.hud.source.badgeText == "前缀×2")
+        }
+        L10n.withLanguage(.en) {
+            #expect(push2.hud.source.badgeText == "Prefix ×2")
+        }
         #expect(push2.hud.showOverview)
 
         _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(340))))
@@ -671,19 +689,21 @@ struct KeymoteEngineTests {
         #expect(engine.hudSnapshot.availableLayers.map(\.id) == [.window, .tab, .media])
 
         // 1. Default 3-layer preset: Power tap fires immediately on release (no 230ms doubleTap wait)
-        let down1 = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(100))))
-        #expect(down1.effects == [.scheduleTimer(.hold, fireAtNs: ms(360))])
-        let toTab = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(150))))
-        #expect(toTab.effects == [.cancelTimer(.hold)])
-        #expect(toTab.hud.activeLayerID == .tab)
-        #expect(toTab.hud.activeLayerName == "标签")
-        #expect(toTab.hud.source == .regular)
+        L10n.withLanguage(.zhHans) {
+            let down1 = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(100))))
+            #expect(down1.effects == [.scheduleTimer(.hold, fireAtNs: ms(360))])
+            let toTab = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(150))))
+            #expect(toTab.effects == [.cancelTimer(.hold)])
+            #expect(toTab.hud.activeLayerID == .tab)
+            #expect(toTab.hud.activeLayerName == "标签")
+            #expect(toTab.hud.source == .regular)
 
-        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(220))))
-        let toMedia = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(260))))
-        #expect(toMedia.hud.activeLayerID == .media)
-        #expect(toMedia.hud.activeLayerName == "影音")
-        #expect(toMedia.hud.source == .regular)
+            _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(220))))
+            let toMedia = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(260))))
+            #expect(toMedia.hud.activeLayerID == .media)
+            #expect(toMedia.hud.activeLayerName == "影音")
+            #expect(toMedia.hud.source == .regular)
+        }
 
         // Single tap on Media wraps straight back to Window (baseLayer)
         _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(320))))
@@ -764,7 +784,9 @@ struct KeymoteEngineTests {
             .scheduleTimer(.repeat, fireAtNs: ms(340)),
         ])
         #expect(volUpDown.hud.activeContinuousLabel == nil)
-        let volUpRep = engine.handle(.timerFired(.repeat, atNs: ms(340)))
+        let volUpRep = L10n.withLanguage(.zhHans) {
+            engine.handle(.timerFired(.repeat, atNs: ms(340)))
+        }
         #expect(volUpRep.effects == [
             .performAction(.mediaKey(.volumeUp)),
             .scheduleTimer(.repeat, fireAtNs: ms(420)),
@@ -829,156 +851,158 @@ struct KeymoteEngineTests {
 
     @Test("总览全量接管：支持十字盘/音±浏览层与工具、↑↓跳组、OK 切层或启动工具、返回/电源关闭不漏键")
     func powerHoldOverviewFullTakeoverBrowsesLayersAndTools() {
-        var engine = KeymoteEngine(keymap: DefaultKeymap.make())
-        #expect(!engine.hudSnapshot.showOverview)
-        #expect(engine.hudSnapshot.availableTools.map(\.id) == [.gridPointer, .virtualKeyboard, .appSwitcher])
+        L10n.withLanguage(.zhHans) {
+            var engine = KeymoteEngine(keymap: DefaultKeymap.make())
+            #expect(!engine.hudSnapshot.showOverview)
+            #expect(engine.hudSnapshot.availableTools.map(\.id) == [.gridPointer, .virtualKeyboard, .appSwitcher])
 
-        // 1. Long press Power -> enters interactive Overview takeover on active layer (.window)
-        let downOut = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(100))))
-        #expect(downOut.effects == [.scheduleTimer(.hold, fireAtNs: ms(360))])
-        #expect(!downOut.hud.showOverview)
+            // 1. Long press Power -> enters interactive Overview takeover on active layer (.window)
+            let downOut = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(100))))
+            #expect(downOut.effects == [.scheduleTimer(.hold, fireAtNs: ms(360))])
+            #expect(!downOut.hud.showOverview)
 
-        let holdOn = engine.handle(.timerFired(.hold, atNs: ms(360)))
-        #expect(holdOn.effects == [.scheduleTimer(.overlayIdle, fireAtNs: ms(30_360))])
-        #expect(holdOn.hud.showOverview)
-        #expect(holdOn.hud.isOverviewInteractive)
-        #expect(holdOn.hud.overviewTarget == .layer(.window))
-        #expect(holdOn.hud.activeLayerID == .window)
-        #expect(holdOn.hud.keySummaries[.power]?.tapLabel == "下一层")
-        #expect(holdOn.hud.keySummaries[.power]?.doubleTapLabel == nil)
-        #expect(holdOn.hud.keySummaries[.power]?.doubleTapMs == nil)
-        #expect(holdOn.hud.keySummaries[.power]?.holdLabel == "总览")
-        #expect(holdOn.hud.keySummaries[.power]?.holdMs == 260)
-        #expect(holdOn.hud.keySummaries[.back]?.tapLabel == "⌘`")
-        #expect(holdOn.hud.keySummaries[.back]?.doubleTapLabel == "应用启动台")
-        #expect(holdOn.hud.keySummaries[.back]?.doubleTapMs == 230)
-        #expect(holdOn.hud.keySummaries[.back]?.holdLabel == "⌘Q")
-        #expect(holdOn.hud.keySummaries[.back]?.holdMs == 420)
-        #expect(holdOn.hud.keySummaries[.home]?.tapLabel == "Esc")
-        #expect(holdOn.hud.keySummaries[.home]?.doubleTapLabel == "⌘H")
-        #expect(holdOn.hud.keySummaries[.menu]?.tapLabel == "⌘⇥")
-        #expect(holdOn.hud.keySummaries[.menu]?.doubleTapLabel == "⌘⇧⇥")
-        #expect(holdOn.hud.keySummaries[.menu]?.doubleTapMs == 230)
-        #expect(holdOn.hud.keySummaries[.menu]?.holdLabel == "⌘Space")
-        #expect(holdOn.hud.keySummaries[.menu]?.holdMs == 260)
-        #expect(holdOn.hud.keySummaries[.voice]?.doubleTapMs == 200)
-        #expect(holdOn.hud.keySummaries[.voice]?.holdMs == 220)
-        #expect(holdOn.hud.keySummaries[.tv]?.tapLabel == "虚拟键盘")
-        #expect(holdOn.hud.keySummaries[.tv]?.holdLabel == "应用切换")
-        #expect(holdOn.hud.keySummaries[.tv]?.holdMs == 220)
+            let holdOn = engine.handle(.timerFired(.hold, atNs: ms(360)))
+            #expect(holdOn.effects == [.scheduleTimer(.overlayIdle, fireAtNs: ms(30_360))])
+            #expect(holdOn.hud.showOverview)
+            #expect(holdOn.hud.isOverviewInteractive)
+            #expect(holdOn.hud.overviewTarget == .layer(.window))
+            #expect(holdOn.hud.activeLayerID == .window)
+            #expect(holdOn.hud.keySummaries[.power]?.tapLabel == "下一层")
+            #expect(holdOn.hud.keySummaries[.power]?.doubleTapLabel == nil)
+            #expect(holdOn.hud.keySummaries[.power]?.doubleTapMs == nil)
+            #expect(holdOn.hud.keySummaries[.power]?.holdLabel == "总览")
+            #expect(holdOn.hud.keySummaries[.power]?.holdMs == 260)
+            #expect(holdOn.hud.keySummaries[.back]?.tapLabel == "⌘`")
+            #expect(holdOn.hud.keySummaries[.back]?.doubleTapLabel == "应用启动台")
+            #expect(holdOn.hud.keySummaries[.back]?.doubleTapMs == 230)
+            #expect(holdOn.hud.keySummaries[.back]?.holdLabel == "⌘Q")
+            #expect(holdOn.hud.keySummaries[.back]?.holdMs == 420)
+            #expect(holdOn.hud.keySummaries[.home]?.tapLabel == "Esc")
+            #expect(holdOn.hud.keySummaries[.home]?.doubleTapLabel == "⌘H")
+            #expect(holdOn.hud.keySummaries[.menu]?.tapLabel == "⌘⇥")
+            #expect(holdOn.hud.keySummaries[.menu]?.doubleTapLabel == "⌘⇧⇥")
+            #expect(holdOn.hud.keySummaries[.menu]?.doubleTapMs == 230)
+            #expect(holdOn.hud.keySummaries[.menu]?.holdLabel == "⌘Space")
+            #expect(holdOn.hud.keySummaries[.menu]?.holdMs == 260)
+            #expect(holdOn.hud.keySummaries[.voice]?.doubleTapMs == 200)
+            #expect(holdOn.hud.keySummaries[.voice]?.holdMs == 220)
+            #expect(holdOn.hud.keySummaries[.tv]?.tapLabel == "虚拟键盘")
+            #expect(holdOn.hud.keySummaries[.tv]?.holdLabel == "应用切换")
+            #expect(holdOn.hud.keySummaries[.tv]?.holdMs == 220)
 
-        // Release Power -> swallowed, Overview stays open
-        let upOn = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(500))))
-        #expect(upOn.effects.isEmpty)
-        #expect(upOn.hud.showOverview)
+            // Release Power -> swallowed, Overview stays open
+            let upOn = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(500))))
+            #expect(upOn.effects.isEmpty)
+            #expect(upOn.hud.showOverview)
 
-        // 2. Non-navigation keys (e.g. Menu / Home / Voice) are intercepted with zero OS effects (only refreshes idle timer)
-        let strayMenu = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(600))))
-        #expect(strayMenu.effects == [.scheduleTimer(.overlayIdle, fireAtNs: ms(30_600))])
-        #expect(strayMenu.hud.pressedKey == .menu)
-        _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(640))))
+            // 2. Non-navigation keys (e.g. Menu / Home / Voice) are intercepted with zero OS effects (only refreshes idle timer)
+            let strayMenu = engine.handle(.keyEdge(.init(key: .menu, kind: .down, timestampNs: ms(600))))
+            #expect(strayMenu.effects == [.scheduleTimer(.overlayIdle, fireAtNs: ms(30_600))])
+            #expect(strayMenu.hud.pressedKey == .menu)
+            _ = engine.handle(.keyEdge(.init(key: .menu, kind: .up, timestampNs: ms(640))))
 
-        // 3. Right / Vol- cycles through layers -> tools (Window -> Tab -> Media -> GridPointer -> VirtualKeyboard -> AppSwitcher)
-        let toTab = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(660))))
-        #expect(toTab.hud.overviewTarget == .layer(.tab))
-        #expect(toTab.hud.activeLayerID == .window) // Previewing does not alter underlying layer until OK
-        #expect(toTab.hud.keySummaries[.back]?.tapLabel == "⌘⇧[")
-        #expect(toTab.hud.keySummaries[.back]?.doubleTapLabel == "⌘⇧]")
-        #expect(toTab.hud.keySummaries[.back]?.holdLabel == "⌘W")
-        #expect(toTab.hud.keySummaries[.back]?.holdMs == 320)
-        #expect(toTab.hud.keySummaries[.home]?.tapLabel == "⌘[")
-        #expect(toTab.hud.keySummaries[.menu]?.tapLabel == "⌘R")
-        #expect(toTab.hud.keySummaries[.menu]?.doubleTapLabel == "⌘T")
-        #expect(toTab.hud.keySummaries[.menu]?.holdLabel == "⌘L")
-        #expect(toTab.hud.keySummaries[.menu]?.holdMs == 260)
-        _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(680))))
+            // 3. Right / Vol- cycles through layers -> tools (Window -> Tab -> Media -> GridPointer -> VirtualKeyboard -> AppSwitcher)
+            let toTab = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(660))))
+            #expect(toTab.hud.overviewTarget == .layer(.tab))
+            #expect(toTab.hud.activeLayerID == .window) // Previewing does not alter underlying layer until OK
+            #expect(toTab.hud.keySummaries[.back]?.tapLabel == "⌘⇧[")
+            #expect(toTab.hud.keySummaries[.back]?.doubleTapLabel == "⌘⇧]")
+            #expect(toTab.hud.keySummaries[.back]?.holdLabel == "⌘W")
+            #expect(toTab.hud.keySummaries[.back]?.holdMs == 320)
+            #expect(toTab.hud.keySummaries[.home]?.tapLabel == "⌘[")
+            #expect(toTab.hud.keySummaries[.menu]?.tapLabel == "⌘R")
+            #expect(toTab.hud.keySummaries[.menu]?.doubleTapLabel == "⌘T")
+            #expect(toTab.hud.keySummaries[.menu]?.holdLabel == "⌘L")
+            #expect(toTab.hud.keySummaries[.menu]?.holdMs == 260)
+            _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(680))))
 
-        let toMedia = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(700))))
-        #expect(toMedia.effects == [.scheduleTimer(.overlayIdle, fireAtNs: ms(30_700))])
-        #expect(toMedia.hud.overviewTarget == .layer(.media))
-        #expect(toMedia.hud.activeLayerID == .window)
-        #expect(toMedia.hud.keySummaries[.volUp]?.tapLabel == "音量+")
-        #expect(toMedia.hud.keySummaries[.volUp]?.holdMode == .repeat)
-        #expect(toMedia.hud.keySummaries[.volUp]?.holdMs == 240)
-        #expect(toMedia.hud.keySummaries[.left]?.tapLabel == "←")
-        #expect(toMedia.hud.keySummaries[.ok]?.tapLabel == "Space")
-        #expect(toMedia.hud.keySummaries[.ok]?.doubleTapLabel == "F")
-        _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(730))))
+            let toMedia = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(700))))
+            #expect(toMedia.effects == [.scheduleTimer(.overlayIdle, fireAtNs: ms(30_700))])
+            #expect(toMedia.hud.overviewTarget == .layer(.media))
+            #expect(toMedia.hud.activeLayerID == .window)
+            #expect(toMedia.hud.keySummaries[.volUp]?.tapLabel == "音量+")
+            #expect(toMedia.hud.keySummaries[.volUp]?.holdMode == .repeat)
+            #expect(toMedia.hud.keySummaries[.volUp]?.holdMs == 240)
+            #expect(toMedia.hud.keySummaries[.left]?.tapLabel == "←")
+            #expect(toMedia.hud.keySummaries[.ok]?.tapLabel == "Space")
+            #expect(toMedia.hud.keySummaries[.ok]?.doubleTapLabel == "F")
+            _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(730))))
 
-        let toGrid = engine.handle(.keyEdge(.init(key: .volDown, kind: .down, timestampNs: ms(800))))
-        #expect(toGrid.hud.overviewTarget == .tool(.gridPointer))
-        #expect(toGrid.hud.keySummaries[.ok]?.tapLabel == "点击中心")
-        #expect(toGrid.hud.keySummaries[.ok]?.holdLabel == "退出工具")
-        #expect(toGrid.hud.keySummaries[.ok]?.holdMs == 240)
-        _ = engine.handle(.keyEdge(.init(key: .volDown, kind: .up, timestampNs: ms(830))))
+            let toGrid = engine.handle(.keyEdge(.init(key: .volDown, kind: .down, timestampNs: ms(800))))
+            #expect(toGrid.hud.overviewTarget == .tool(.gridPointer))
+            #expect(toGrid.hud.keySummaries[.ok]?.tapLabel == "点击中心")
+            #expect(toGrid.hud.keySummaries[.ok]?.holdLabel == "退出工具")
+            #expect(toGrid.hud.keySummaries[.ok]?.holdMs == 240)
+            _ = engine.handle(.keyEdge(.init(key: .volDown, kind: .up, timestampNs: ms(830))))
 
-        // TV entry + Overview tool pages reflect side-neutral modifier labels, ms thresholds, and Power/Voice fallbacks
-        let toVK = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(900))))
-        #expect(toVK.hud.overviewTarget == .tool(.virtualKeyboard))
-        #expect(toVK.hud.keySummaries[.tv]?.tapLabel == "退出键盘")
-        #expect(toVK.hud.keySummaries[.tv]?.holdLabel == "移位(下上左右)")
-        #expect(toVK.hud.keySummaries[.tv]?.holdMs == 240)
-        #expect(toVK.hud.keySummaries[.back]?.tapLabel == "退格 ⌫")
-        #expect(toVK.hud.keySummaries[.back]?.holdLabel == "⌥(单/锁)")
-        #expect(toVK.hud.keySummaries[.back]?.holdMs == 220)
-        #expect(toVK.hud.keySummaries[.home]?.holdLabel == "⌘(单/锁)")
-        #expect(toVK.hud.keySummaries[.volUp]?.holdLabel == "⇧(单/锁)")
-        #expect(toVK.hud.keySummaries[.volDown]?.holdLabel == "⌃(单/锁)")
-        #expect(toVK.hud.keySummaries[.menu]?.holdLabel == "切换中英")
-        #expect(toVK.hud.keySummaries[.power]?.holdLabel == "总览")
-        #expect(toVK.hud.keySummaries[.voice]?.tapLabel == "双击fn")
-        #expect(toVK.hud.keySummaries[.voice]?.doubleTapLabel == "切换麦源")
-        _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(930))))
+            // TV entry + Overview tool pages reflect side-neutral modifier labels, ms thresholds, and Power/Voice fallbacks
+            let toVK = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(900))))
+            #expect(toVK.hud.overviewTarget == .tool(.virtualKeyboard))
+            #expect(toVK.hud.keySummaries[.tv]?.tapLabel == "退出键盘")
+            #expect(toVK.hud.keySummaries[.tv]?.holdLabel == "移位(下上左右)")
+            #expect(toVK.hud.keySummaries[.tv]?.holdMs == 240)
+            #expect(toVK.hud.keySummaries[.back]?.tapLabel == "退格 ⌫")
+            #expect(toVK.hud.keySummaries[.back]?.holdLabel == "⌥(单/锁)")
+            #expect(toVK.hud.keySummaries[.back]?.holdMs == 220)
+            #expect(toVK.hud.keySummaries[.home]?.holdLabel == "⌘(单/锁)")
+            #expect(toVK.hud.keySummaries[.volUp]?.holdLabel == "⇧(单/锁)")
+            #expect(toVK.hud.keySummaries[.volDown]?.holdLabel == "⌃(单/锁)")
+            #expect(toVK.hud.keySummaries[.menu]?.holdLabel == "切换中英")
+            #expect(toVK.hud.keySummaries[.power]?.holdLabel == "总览")
+            #expect(toVK.hud.keySummaries[.voice]?.tapLabel == "双击fn")
+            #expect(toVK.hud.keySummaries[.voice]?.doubleTapLabel == "切换麦源")
+            _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(930))))
 
-        // 4. Up/Down jumps from Tool group back to active layer, and back to Tool group
-        let jumpBackToLayer = engine.handle(.keyEdge(.init(key: .up, kind: .down, timestampNs: ms(1100))))
-        #expect(jumpBackToLayer.hud.overviewTarget == .layer(.window))
-        _ = engine.handle(.keyEdge(.init(key: .up, kind: .up, timestampNs: ms(1130))))
+            // 4. Up/Down jumps from Tool group back to active layer, and back to Tool group
+            let jumpBackToLayer = engine.handle(.keyEdge(.init(key: .up, kind: .down, timestampNs: ms(1100))))
+            #expect(jumpBackToLayer.hud.overviewTarget == .layer(.window))
+            _ = engine.handle(.keyEdge(.init(key: .up, kind: .up, timestampNs: ms(1130))))
 
-        let jumpToTools = engine.handle(.keyEdge(.init(key: .down, kind: .down, timestampNs: ms(1200))))
-        #expect(jumpToTools.hud.overviewTarget == .tool(.gridPointer))
-        _ = engine.handle(.keyEdge(.init(key: .down, kind: .up, timestampNs: ms(1230))))
+            let jumpToTools = engine.handle(.keyEdge(.init(key: .down, kind: .down, timestampNs: ms(1200))))
+            #expect(jumpToTools.hud.overviewTarget == .tool(.gridPointer))
+            _ = engine.handle(.keyEdge(.init(key: .down, kind: .up, timestampNs: ms(1230))))
 
-        // 5. Back dismisses Overview without changing active layer, cancels idle timer, and swallows Back release
-        let backClose = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(1300))))
-        #expect(backClose.effects == [.cancelTimer(.overlayIdle)])
-        #expect(!backClose.hud.showOverview)
-        #expect(backClose.hud.activeLayerID == .window)
-        let backUp = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(1340))))
-        #expect(backUp.effects.isEmpty)
+            // 5. Back dismisses Overview without changing active layer, cancels idle timer, and swallows Back release
+            let backClose = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(1300))))
+            #expect(backClose.effects == [.cancelTimer(.overlayIdle)])
+            #expect(!backClose.hud.showOverview)
+            #expect(backClose.hud.activeLayerID == .window)
+            let backUp = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(1340))))
+            #expect(backUp.effects.isEmpty)
 
-        // 6. Reopen Overview -> browse right twice to Media -> press OK -> switches to Media & closes Overview
-        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1500))))
-        _ = engine.handle(.timerFired(.hold, atNs: ms(1760)))
-        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1800))))
-        _ = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(1830))))
-        _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(1850))))
-        _ = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(1870))))
-        _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(1890))))
-        let confirmLayer = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(1920))))
-        #expect(confirmLayer.effects == [.cancelTimer(.overlayIdle)])
-        #expect(!confirmLayer.hud.showOverview)
-        #expect(confirmLayer.hud.activeLayerID == .media)
-        #expect(confirmLayer.hud.source == .regular)
-        #expect(confirmLayer.hud.source.badgeText == nil)
-        let okLayerUp = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(1960))))
-        #expect(okLayerUp.effects.isEmpty)
+            // 6. Reopen Overview -> browse right twice to Media -> press OK -> switches to Media & closes Overview
+            _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1500))))
+            _ = engine.handle(.timerFired(.hold, atNs: ms(1760)))
+            _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1800))))
+            _ = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(1830))))
+            _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(1850))))
+            _ = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(1870))))
+            _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(1890))))
+            let confirmLayer = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(1920))))
+            #expect(confirmLayer.effects == [.cancelTimer(.overlayIdle)])
+            #expect(!confirmLayer.hud.showOverview)
+            #expect(confirmLayer.hud.activeLayerID == .media)
+            #expect(confirmLayer.hud.source == .regular)
+            #expect(confirmLayer.hud.source.badgeText == nil)
+            let okLayerUp = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(1960))))
+            #expect(okLayerUp.effects.isEmpty)
 
-        // 7. Reopen Overview -> jump to Tools -> navigate to VirtualKeyboard -> press OK -> launches VirtualKeyboard directly
-        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(2100))))
-        _ = engine.handle(.timerFired(.hold, atNs: ms(2360)))
-        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(2400))))
-        _ = engine.handle(.keyEdge(.init(key: .down, kind: .down, timestampNs: ms(2450))))
-        _ = engine.handle(.keyEdge(.init(key: .down, kind: .up, timestampNs: ms(2480))))
-        _ = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(2520))))
-        _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(2550))))
-        let launchTool = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(2600))))
-        #expect(launchTool.effects == [.openTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(32_600))])
-        #expect(!launchTool.hud.showOverview)
-        #expect(launchTool.hud.activeToolID == .virtualKeyboard)
-        // Releasing OK must NOT leak into the newly opened VirtualKeyboard tool
-        let okToolUp = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(2640))))
-        #expect(okToolUp.effects.isEmpty)
+            // 7. Reopen Overview -> jump to Tools -> navigate to VirtualKeyboard -> press OK -> launches VirtualKeyboard directly
+            _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(2100))))
+            _ = engine.handle(.timerFired(.hold, atNs: ms(2360)))
+            _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(2400))))
+            _ = engine.handle(.keyEdge(.init(key: .down, kind: .down, timestampNs: ms(2450))))
+            _ = engine.handle(.keyEdge(.init(key: .down, kind: .up, timestampNs: ms(2480))))
+            _ = engine.handle(.keyEdge(.init(key: .right, kind: .down, timestampNs: ms(2520))))
+            _ = engine.handle(.keyEdge(.init(key: .right, kind: .up, timestampNs: ms(2550))))
+            let launchTool = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(2600))))
+            #expect(launchTool.effects == [.openTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(32_600))])
+            #expect(!launchTool.hud.showOverview)
+            #expect(launchTool.hud.activeToolID == .virtualKeyboard)
+            // Releasing OK must NOT leak into the newly opened VirtualKeyboard tool
+            let okToolUp = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(2640))))
+            #expect(okToolUp.effects.isEmpty)
+        }
     }
 
     @Test("跨层与工具内电源/语音一致行为（影音层与工具内语音正常生效，工具内电源松手即切层或直达工具总览）")

@@ -9,8 +9,8 @@ struct ConfigAndSecurityTabView: View {
     var body: some View {
         VStack(spacing: 0) {
             KMPageHeader(
-                title: "配置与安全",
-                subtitle: "管理声明式 JSONC 配置文件、外部命令安全边界与实时语义校验。",
+                title: L10n.tr("configTab.title"),
+                subtitle: L10n.tr("configTab.subtitle"),
                 palette: palette
             )
 
@@ -25,13 +25,13 @@ struct ConfigAndSecurityTabView: View {
                 .padding(.vertical, KM.Space.lg)
             }
         }
-        .alert("恢复全部内置默认配置", isPresented: $viewModel.showResetConfirm) {
-            Button("取消", role: .cancel) {}
-            Button("恢复内置默认", role: .destructive) {
+        .alert(L10n.tr("configTab.resetAlertTitle"), isPresented: $viewModel.showResetConfirm) {
+            Button(L10n.tr("layersTab.cancel"), role: .cancel) {}
+            Button(L10n.tr("configTab.resetAlertConfirm"), role: .destructive) {
                 viewModel.resetToBuiltinDefault()
             }
         } message: {
-            Text("所有自定义层、按键映射、应用规则与手势参数将恢复为出厂内置预设（可通过 ⌘Z 撤销）。")
+            Text(L10n.tr("configTab.resetAlertMessage"))
         }
     }
 
@@ -41,17 +41,17 @@ struct ConfigAndSecurityTabView: View {
         let cfg = viewModel.snapshot.config
 
         return KMSectionCard(
-            title: "声明式配置文件",
+            title: L10n.tr("configTab.file.title"),
             badge: cfg.shortStatusTag,
-            subtitle: "GUI 改动自动以最小增量 JSON 写入 config.jsonc，同时保持与外部编辑器及 AI Agent 双向热重载同步。",
+            subtitle: L10n.tr("configTab.file.subtitle"),
             palette: palette
         ) {
             VStack(alignment: .leading, spacing: KM.Space.sm) {
                 HStack(spacing: KM.Space.sm) {
-                    Text("路径")
+                    Text(L10n.tr("configTab.file.path"))
                         .font(KM.TypeScale.caption(.medium, mono: true))
                         .foregroundStyle(palette.inkMuted)
-                        .frame(width: 42, alignment: .leading)
+                        .frame(width: 52, alignment: .leading)
                     Text(cfg.configFileURL.path)
                         .font(KM.TypeScale.caption(.regular, mono: true))
                         .foregroundStyle(palette.inkPrimary)
@@ -63,10 +63,10 @@ struct ConfigAndSecurityTabView: View {
 
                 if let bakURL = viewModel.lastBackupURL {
                     HStack(spacing: KM.Space.sm) {
-                        Text("备份")
+                        Text(L10n.tr("configTab.file.backup"))
                             .font(KM.TypeScale.caption(.medium, mono: true))
                             .foregroundStyle(palette.inkMuted)
-                            .frame(width: 42, alignment: .leading)
+                            .frame(width: 52, alignment: .leading)
                         Text(bakURL.path)
                             .font(KM.TypeScale.caption(.regular, mono: true))
                             .foregroundStyle(palette.inkSecondary)
@@ -77,29 +77,29 @@ struct ConfigAndSecurityTabView: View {
                 }
 
                 HStack(spacing: KM.Space.xs) {
-                    Button("在外部编辑器打开") {
+                    Button(L10n.tr("configTab.file.openEditor")) {
                         viewModel.appViewModel.openConfigFile()
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
 
-                    Button("在访达中显示") {
+                    Button(L10n.tr("configTab.file.revealFinder")) {
                         viewModel.appViewModel.revealConfigInFinder()
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
 
-                    Button("从磁盘重新加载") {
+                    Button(L10n.tr("configTab.file.reloadDisk")) {
                         viewModel.appViewModel.reloadConfigFromDisk()
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
 
-                    Button(viewModel.appViewModel.copiedToast ? "已复制完整 JSON" : "复制完整生效配置") {
+                    Button(viewModel.appViewModel.copiedToast ? L10n.tr("configTab.file.copiedFull") : L10n.tr("configTab.file.copyFull")) {
                         viewModel.appViewModel.copyEffectiveConfigJSON()
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
 
                     Spacer()
 
-                    Button("恢复内置默认") {
+                    Button(L10n.tr("configTab.file.resetDefaults")) {
                         viewModel.showResetConfirm = true
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, warningHighlight: true, compact: true))
@@ -115,14 +115,14 @@ struct ConfigAndSecurityTabView: View {
         let commands = viewModel.draft.externalCommands()
 
         return KMSectionCard(
-            title: "外部命令安全边界",
+            title: L10n.tr("configTab.security.title"),
             badge: "runCommand",
-            subtitle: "默认关闭以防止导入外部配置时意外执行本机 CLI；开启后以下列出的命令将被放行。",
+            subtitle: L10n.tr("configTab.security.subtitle"),
             palette: palette
         ) {
             VStack(alignment: .leading, spacing: KM.Space.sm) {
                 HStack {
-                    Text("允许执行配置中的外部命令")
+                    Text(L10n.tr("configTab.security.allowToggle"))
                         .font(KM.TypeScale.label(.medium))
                         .foregroundStyle(palette.inkPrimary)
                     Spacer()
@@ -136,7 +136,7 @@ struct ConfigAndSecurityTabView: View {
                 }
 
                 if commands.isEmpty {
-                    Text("当前配置未包含任何外部命令动作。")
+                    Text(L10n.tr("configTab.security.none"))
                         .font(KM.TypeScale.caption(.regular))
                         .foregroundStyle(palette.inkMuted)
                 } else {
@@ -182,8 +182,8 @@ struct ConfigAndSecurityTabView: View {
         let allDiags = diskErrors + viewModel.diagnostics
 
         return KMSectionCard(
-            title: "配置语义校验",
-            subtitle: "实时检测引用完整性、数值边界与可达性；存在 Error 时严格保持上一有效版本。",
+            title: L10n.tr("configTab.diag.title"),
+            subtitle: L10n.tr("configTab.diag.subtitle"),
             palette: palette
         ) {
             if allDiags.isEmpty {
@@ -191,7 +191,7 @@ struct ConfigAndSecurityTabView: View {
                     Image(systemName: "checkmark.circle")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(palette.inkPrimary)
-                    Text("校验通过 · 无错误、无警告")
+                    Text(L10n.tr("configTab.diag.ok"))
                         .font(KM.TypeScale.label(.medium))
                         .foregroundStyle(palette.inkPrimary)
                 }
@@ -220,11 +220,11 @@ struct ConfigAndSecurityTabView: View {
         let preview = viewModel.patchJSONPreview
 
         return KMSectionCard(
-            title: "增量配置源码预览",
-            subtitle: "即刻展示按 builtin:default 最小增量差分生成的 config.jsonc 内容（自定义虚拟键盘格与网格拓扑均自动无损保留）。",
+            title: L10n.tr("configTab.patch.title"),
+            subtitle: L10n.tr("configTab.patch.subtitle"),
             palette: palette,
             headerAccessory: {
-                Button(viewModel.copiedPatchToast ? "已复制" : "复制源码") {
+                Button(viewModel.copiedPatchToast ? L10n.tr("configTab.patch.copied") : L10n.tr("configTab.patch.copy")) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(preview, forType: .string)
                     let vm = viewModel

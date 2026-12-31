@@ -135,7 +135,7 @@ public final class RC003BLEAudioSource: NSObject, BLEAudioSource, CBCentralManag
             resetPeripheralStateLocked(notifyStreamStopIfNeeded: true)
             publishStateLocked(.bluetoothOff)
         case .unsupported:
-            publishStateLocked(.error("本机不支持低功耗蓝牙"))
+            publishStateLocked(.error(L10n.tr("voice.ble.unsupported")))
         case .resetting, .unknown:
             break
         @unknown default:
@@ -327,7 +327,7 @@ public final class RC003BLEAudioSource: NSObject, BLEAudioSource, CBCentralManag
             initTimeoutWorkItem?.cancel()
             initTimeoutWorkItem = nil
             guard caps.supports16kHz else {
-                publishStateLocked(.error("仅支持 16 kHz ATVV 设备"))
+                publishStateLocked(.error(L10n.tr("voice.ble.unsupportedRate")))
                 if let p = peripheral {
                     central?.cancelPeripheralConnection(p)
                 }

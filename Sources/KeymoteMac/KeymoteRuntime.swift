@@ -7,6 +7,7 @@ public struct RuntimeStateSnapshot: Equatable, Sendable {
     public let permissions: PermissionSnapshot
     public let shieldActive: Bool
     public let statusMessage: String
+    public let statusIsAlert: Bool
     public let hud: HUDSnapshot
     public let hudConfig: HUDConfig
     public let voice: VoiceSessionSnapshot
@@ -20,6 +21,7 @@ public struct RuntimeStateSnapshot: Equatable, Sendable {
         permissions: PermissionSnapshot,
         shieldActive: Bool,
         statusMessage: String,
+        statusIsAlert: Bool = false,
         hud: HUDSnapshot,
         hudConfig: HUDConfig = .default,
         voice: VoiceSessionSnapshot = VoiceSessionSnapshot(),
@@ -32,6 +34,7 @@ public struct RuntimeStateSnapshot: Equatable, Sendable {
         self.permissions = permissions
         self.shieldActive = shieldActive
         self.statusMessage = statusMessage
+        self.statusIsAlert = statusIsAlert
         self.hud = hud
         self.hudConfig = hudConfig
         self.voice = voice
@@ -68,8 +71,40 @@ public final class KeymoteRuntime: @unchecked Sendable {
     private var lastExternalFrontmostBundleID: String?
     private var lastActionNotice: String?
     private var actionNoticeSequence: UInt64 = 0
+    private enum RuntimeStatusState {
+        case initializing
+        case hid(KeySourceStatus)
+        case shieldRestored
+        case alert(String)
+        case customRoutine(String)
+
+        var localizedMessage: String {
+            switch self {
+            case .initializing:
+                return L10n.tr("runtime.initializing")
+            case .hid(let status):
+                return status.localizedMessage
+            case .shieldRestored:
+                return L10n.tr("runtime.shieldRestored")
+            case .alert(let msg), .customRoutine(let msg):
+                return msg
+            }
+        }
+
+        var isAlert: Bool {
+            switch self {
+            case .initializing, .shieldRestored, .customRoutine:
+                return false
+            case .hid(let status):
+                return status.isAlert
+            case .alert:
+                return true
+            }
+        }
+    }
+
     private var lastShieldVerifyNs: UInt64 = 0
-    private var statusMessage: String = "正在初始化…"
+    private var statusState: RuntimeStatusState = .initializing
     private var onStateChanged: (@Sendable (RuntimeStateSnapshot) -> Void)?
     private var keyCaptureHandler: (@Sendable (PhysicalKeyEdge) -> Bool)?
 
@@ -140,9 +175,9 @@ public final class KeymoteRuntime: @unchecked Sendable {
             guard let self else { return }
             self.engineQueue.async {
                 if let detail {
-                    self.statusMessage = detail
-                } else if active, self.statusMessage.hasPrefix("hidutil ") {
-                    self.statusMessage = "已恢复 RC003 原生按键屏蔽"
+                    self.statusState = active ? .customRoutine(detail) : .alert(detail)
+                } else if active, case .alert(let msg) = self.statusState, msg.hasPrefix("hidutil ") {
+                    self.statusState = .shieldRestored
                 }
                 self.emitSnapshotLocked()
             }
@@ -186,10 +221,10 @@ public final class KeymoteRuntime: @unchecked Sendable {
             }
         }
 
-        keySource.onStatusMessage = { [weak self] msg in
+        keySource.onStatusChanged = { [weak self] status in
             guard let self else { return }
             self.engineQueue.async {
-                self.statusMessage = msg
+                self.statusState = .hid(status)
                 self.emitSnapshotLocked()
             }
         }
@@ -200,7 +235,7 @@ public final class KeymoteRuntime: @unchecked Sendable {
                 guard let self else { return }
                 self.lastShieldVerifyNs = MonotonicClock.nowNanoseconds()
                 if !res.ok {
-                    self.statusMessage = res.detail
+                    self.statusState = .alert(res.detail)
                 }
                 self.emitSnapshotLocked()
             }
@@ -235,7 +270,7 @@ public final class KeymoteRuntime: @unchecked Sendable {
                         externalCommands: self.configSnapshot.externalCommands,
                         allowExternalCommands: self.configSnapshot.allowExternalCommands,
                         lastReloadedAt: self.configSnapshot.lastReloadedAt,
-                        lastNotice: "已拦截外部命令（\(name)）· 请在菜单栏启用",
+                        lastNotice: L10n.tr("runtime.commandBlocked", name),
                         lastNoticeIsWarning: true,
                         noticeSequence: self.configSnapshot.noticeSequence &+ 1
                     )
@@ -401,7 +436,7 @@ public final class KeymoteRuntime: @unchecked Sendable {
         let result = enabled ? shield.enable() : shield.disable()
         engineQueue.async { [weak self] in
             guard let self else { return }
-            self.statusMessage = result.detail
+            self.statusState = result.ok ? .customRoutine(result.detail) : .alert(result.detail)
             self.emitSnapshotLocked()
         }
     }
@@ -652,6 +687,14 @@ public final class KeymoteRuntime: @unchecked Sendable {
         executor.performAction(action)
     }
 
+    /// Rebuilds localized HUD/tool projections and re-emits a fresh snapshot immediately after a UI language switch.
+    public func refreshLocalization() {
+        engineQueue.async { [weak self] in
+            guard let self else { return }
+            self.processLocked(.refreshLocalization(profile: self.activeProfile))
+        }
+    }
+
     // MARK: - Internal Engine Dispatch (always on `engineQueue`)
 
     private func processLocked(_ input: EngineInput) {
@@ -717,7 +760,8 @@ public final class KeymoteRuntime: @unchecked Sendable {
             device: deviceInfo,
             permissions: Permissions.currentSnapshot(),
             shieldActive: shield.isActive,
-            statusMessage: statusMessage,
+            statusMessage: statusState.localizedMessage,
+            statusIsAlert: statusState.isAlert,
             hud: hudOverride ?? engine.hudSnapshot,
             hudConfig: activeProfile.hud,
             voice: voiceSnapshot,

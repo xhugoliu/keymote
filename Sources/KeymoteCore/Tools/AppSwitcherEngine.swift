@@ -42,23 +42,23 @@ public struct AppSwitcherConfig: Codable, Equatable, Hashable, Sendable {
             )
         }
 
-        slot(.left, primary: "左选应用", tap: "上一个应用", hold: "连续左选", holdMode: .repeat, holdMs: repeatDelayMs)
-        slot(.right, primary: "右选应用", tap: "下一个应用", hold: "连续右选", holdMode: .repeat, holdMs: repeatDelayMs)
-        slot(.up, primary: "左选应用", tap: "上一个应用", hold: "连续左选", holdMode: .repeat, holdMs: repeatDelayMs)
-        slot(.down, primary: "右选应用", tap: "下一个应用", hold: "连续右选", holdMode: .repeat, holdMs: repeatDelayMs)
-        slot(.volUp, primary: "左选应用", tap: "上一个应用", hold: "连续左选", holdMode: .repeat, holdMs: repeatDelayMs)
-        slot(.volDown, primary: "右选应用", tap: "下一个应用", hold: "连续右选", holdMode: .repeat, holdMs: repeatDelayMs)
-        slot(.menu, primary: "下个应用", tap: "下一个应用", hold: "连续右选", holdMode: .repeat, holdMs: repeatDelayMs)
-        slot(.ok, primary: "确认切入", tap: "切入选中应用")
-        slot(.back, primary: "取消退出", tap: "取消(Esc)")
-        slot(.home, primary: "隐藏应用", tap: "隐藏选中(⌘H)")
+        slot(.left, primary: L10n.tr("switcher.ref.prevPrimary"), tap: L10n.tr("switcher.ref.prevTap"), hold: L10n.tr("switcher.ref.prevHold"), holdMode: .repeat, holdMs: repeatDelayMs)
+        slot(.right, primary: L10n.tr("switcher.ref.nextPrimary"), tap: L10n.tr("switcher.ref.nextTap"), hold: L10n.tr("switcher.ref.nextHold"), holdMode: .repeat, holdMs: repeatDelayMs)
+        slot(.up, primary: L10n.tr("switcher.ref.prevPrimary"), tap: L10n.tr("switcher.ref.prevTap"), hold: L10n.tr("switcher.ref.prevHold"), holdMode: .repeat, holdMs: repeatDelayMs)
+        slot(.down, primary: L10n.tr("switcher.ref.nextPrimary"), tap: L10n.tr("switcher.ref.nextTap"), hold: L10n.tr("switcher.ref.nextHold"), holdMode: .repeat, holdMs: repeatDelayMs)
+        slot(.volUp, primary: L10n.tr("switcher.ref.prevPrimary"), tap: L10n.tr("switcher.ref.prevTap"), hold: L10n.tr("switcher.ref.prevHold"), holdMode: .repeat, holdMs: repeatDelayMs)
+        slot(.volDown, primary: L10n.tr("switcher.ref.nextPrimary"), tap: L10n.tr("switcher.ref.nextTap"), hold: L10n.tr("switcher.ref.nextHold"), holdMode: .repeat, holdMs: repeatDelayMs)
+        slot(.menu, primary: L10n.tr("switcher.ref.nextPrimary"), tap: L10n.tr("switcher.ref.nextTap"), hold: L10n.tr("switcher.ref.nextHold"), holdMode: .repeat, holdMs: repeatDelayMs)
+        slot(.ok, primary: L10n.tr("switcher.ref.confirmPrimary"), tap: L10n.tr("switcher.ref.confirmTap"))
+        slot(.back, primary: L10n.tr("switcher.ref.cancelPrimary"), tap: L10n.tr("switcher.ref.cancelTap"))
+        slot(.home, primary: L10n.tr("switcher.ref.hidePrimary"), tap: L10n.tr("switcher.ref.hideTap"))
 
         return HUDToolReference(
             id: .appSwitcher,
-            name: "应用切换",
+            name: ToolID.appSwitcher.displayName,
             symbolName: "rectangle.stack",
             accentHex: nil,
-            subtitle: "原生 macOS ⌘Tab 交互切换 · 全层长按 TV 键进入 · ←/→ 选应用 · OK 确认 · 返回取消",
+            subtitle: L10n.tr("switcher.ref.subtitle"),
             keySummaries: summaries
         )
     }

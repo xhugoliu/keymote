@@ -36,6 +36,43 @@ public struct KeyID: RawRepresentable, Codable, CodingKeyRepresentable, Hashable
     public static let volDown = KeyID("volDown")
     public static let menu = KeyID("menu")
     public static let tv = KeyID("tv")
+    public var localizedShortLabel: String {
+        switch self {
+        case .power: return L10n.tr("key.short.power")
+        case .voice: return L10n.tr("key.short.voice")
+        case .up: return L10n.tr("key.short.up")
+        case .left: return L10n.tr("key.short.left")
+        case .ok: return L10n.tr("key.short.ok")
+        case .right: return L10n.tr("key.short.right")
+        case .down: return L10n.tr("key.short.down")
+        case .back: return L10n.tr("key.short.back")
+        case .volUp: return L10n.tr("key.short.volUp")
+        case .home: return L10n.tr("key.short.home")
+        case .volDown: return L10n.tr("key.short.volDown")
+        case .menu: return L10n.tr("key.short.menu")
+        case .tv: return L10n.tr("key.short.tv")
+        default: return rawValue
+        }
+    }
+
+    public var localizedFullName: String {
+        switch self {
+        case .power: return L10n.tr("key.full.power")
+        case .voice: return L10n.tr("key.full.voice")
+        case .up: return L10n.tr("key.full.up")
+        case .down: return L10n.tr("key.full.down")
+        case .left: return L10n.tr("key.full.left")
+        case .right: return L10n.tr("key.full.right")
+        case .ok: return L10n.tr("key.full.ok")
+        case .back: return L10n.tr("key.full.back")
+        case .home: return L10n.tr("key.full.home")
+        case .menu: return L10n.tr("key.full.menu")
+        case .volUp: return L10n.tr("key.full.volUp")
+        case .volDown: return L10n.tr("key.full.volDown")
+        case .tv: return L10n.tr("key.full.tv")
+        default: return localizedShortLabel
+        }
+    }
 }
 
 /// Logical layer identifier.
@@ -91,9 +128,9 @@ public struct ToolID: RawRepresentable, Codable, CodingKeyRepresentable, Hashabl
 
     public var displayName: String {
         switch self {
-        case .gridPointer: return "网格指针"
-        case .virtualKeyboard: return "虚拟键盘"
-        case .appSwitcher: return "应用切换"
+        case .gridPointer: return L10n.tr("tool.gridPointer")
+        case .virtualKeyboard: return L10n.tr("tool.virtualKeyboard")
+        case .appSwitcher: return L10n.tr("tool.appSwitcher")
         default: return rawValue
         }
     }
@@ -103,13 +140,19 @@ public struct ToolID: RawRepresentable, Codable, CodingKeyRepresentable, Hashabl
 public struct RC003KeyDescriptor: Equatable, Hashable, Sendable {
     public let key: KeyID
     public let hidUsage: UInt16
-    public let shortLabel: String
+    public let fallbackShortLabel: String
     public let symbolName: String
+
+    /// Dynamically localized short label matching the active UI language.
+    public var shortLabel: String {
+        let resolved = key.localizedShortLabel
+        return resolved == key.rawValue ? fallbackShortLabel : resolved
+    }
 
     public init(key: KeyID, hidUsage: UInt16, shortLabel: String, symbolName: String) {
         self.key = key
         self.hidUsage = hidUsage
-        self.shortLabel = shortLabel
+        self.fallbackShortLabel = shortLabel
         self.symbolName = symbolName
     }
 }
@@ -120,18 +163,18 @@ public enum RC003HardwareSpec {
     public static let keyboardReportID: UInt32 = 1
 
     public static let descriptors: [RC003KeyDescriptor] = [
-        RC003KeyDescriptor(key: .power, hidUsage: 0x0066, shortLabel: "电源", symbolName: "power"),
-        RC003KeyDescriptor(key: .voice, hidUsage: 0x003E, shortLabel: "语音", symbolName: "mic"),
-        RC003KeyDescriptor(key: .up, hidUsage: 0x0052, shortLabel: "上", symbolName: "arrowtriangle.up.fill"),
-        RC003KeyDescriptor(key: .left, hidUsage: 0x0050, shortLabel: "左", symbolName: "arrowtriangle.left.fill"),
+        RC003KeyDescriptor(key: .power, hidUsage: 0x0066, shortLabel: "Power", symbolName: "power"),
+        RC003KeyDescriptor(key: .voice, hidUsage: 0x003E, shortLabel: "Voice", symbolName: "mic"),
+        RC003KeyDescriptor(key: .up, hidUsage: 0x0052, shortLabel: "Up", symbolName: "arrowtriangle.up.fill"),
+        RC003KeyDescriptor(key: .left, hidUsage: 0x0050, shortLabel: "Left", symbolName: "arrowtriangle.left.fill"),
         RC003KeyDescriptor(key: .ok, hidUsage: 0x0028, shortLabel: "OK", symbolName: "circle.fill"),
-        RC003KeyDescriptor(key: .right, hidUsage: 0x004F, shortLabel: "右", symbolName: "arrowtriangle.right.fill"),
-        RC003KeyDescriptor(key: .down, hidUsage: 0x0051, shortLabel: "下", symbolName: "arrowtriangle.down.fill"),
-        RC003KeyDescriptor(key: .back, hidUsage: 0x00F1, shortLabel: "返回", symbolName: "chevron.left"),
-        RC003KeyDescriptor(key: .volUp, hidUsage: 0x0080, shortLabel: "音+", symbolName: "plus"),
-        RC003KeyDescriptor(key: .home, hidUsage: 0x004A, shortLabel: "主页", symbolName: "house"),
-        RC003KeyDescriptor(key: .volDown, hidUsage: 0x0081, shortLabel: "音-", symbolName: "minus"),
-        RC003KeyDescriptor(key: .menu, hidUsage: 0x0065, shortLabel: "菜单", symbolName: "line.3.horizontal"),
+        RC003KeyDescriptor(key: .right, hidUsage: 0x004F, shortLabel: "Right", symbolName: "arrowtriangle.right.fill"),
+        RC003KeyDescriptor(key: .down, hidUsage: 0x0051, shortLabel: "Down", symbolName: "arrowtriangle.down.fill"),
+        RC003KeyDescriptor(key: .back, hidUsage: 0x00F1, shortLabel: "Back", symbolName: "chevron.left"),
+        RC003KeyDescriptor(key: .volUp, hidUsage: 0x0080, shortLabel: "Vol+", symbolName: "plus"),
+        RC003KeyDescriptor(key: .home, hidUsage: 0x004A, shortLabel: "Home", symbolName: "house"),
+        RC003KeyDescriptor(key: .volDown, hidUsage: 0x0081, shortLabel: "Vol-", symbolName: "minus"),
+        RC003KeyDescriptor(key: .menu, hidUsage: 0x0065, shortLabel: "Menu", symbolName: "line.3.horizontal"),
         RC003KeyDescriptor(key: .tv, hidUsage: 0x0035, shortLabel: "TV", symbolName: "tv"),
     ]
 

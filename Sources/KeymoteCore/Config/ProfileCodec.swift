@@ -6,54 +6,109 @@ public enum ProfileCodec {
     public static let schemaFilename = "keymote.schema.json"
     public static let defaultConfigFilename = "config.jsonc"
 
-    /// Minimal incremental starter template created the first time a user clicks "打开配置".
-    public static let starterTemplateJSONC: String = """
-    {
-      "$schema": "./\(schemaFilename)",
-      "schemaVersion": \(KeymoteProfile.currentSchemaVersion),
-      // 默认继承内置 3 层预设（窗口 window / 标签 tab / 影音 media + 网格指针 + 虚拟键盘），仅需填写差异项；
-      // 如需从零完全自定义，改为 "none"。
-      "extends": "builtin:default",
-
-      // 示例 1：微调全局鼠标光标、滚轮速度或状态胶囊位置（top / bottom / left / right / center，默认 bottom）
-      // "hud": {
-      //   "pillPosition": "bottom"
-      // },
-      // "motion": {
-      //   "pointer": { "maxSpeedPtPerSec": 1400 },
-      //   "scroll": { "invertDirection": false }
-      // },
-
-      // 示例 2：通过共享模板统一自定义语音输入法快捷键（支持单次组合键或 *2 连按，如 fn*2）
-      // "templates": {
-      //   "myVoice": {
-      //     "voice": {
-      //       "tap": "voiceToggle:lopt+space",
-      //       "doubleTap": "os:cycleVoiceMicSource",
-      //       "hold": "voicePTT:ropt+space",
-      //       "holdMs": 220,
-      //       "doubleTapWindowMs": 200,
-      //       "label": "语音"
-      //     }
-      //   }
-      // },
-      // "layers": {
-      //   "window": { "useTemplates": ["myVoice"] },
-      //   "tab": { "useTemplates": ["myVoice"] },
-      //   "media": { "useTemplates": ["myVoice"] }
-      // },
-
-      // 示例 3：内置已默认在主流浏览器切入 tab 层、主流影音应用切入 media 层；
-      // 可用 "appRulesMode": "prepend" 追加个人应用规则（或设 "appRules": [] 关闭默认自动切层）
-      // "appRulesMode": "prepend",
-      // "appRules": [
-      //   {
-      //     "bundleIDs": ["com.mitchellh.ghostty", "com.microsoft.VSCode"],
-      //     "layer": "tab"
-      //   }
-      // ]
+    /// Minimal incremental starter template created the first time a user clicks "Open Config" / "打开配置".
+    public static var starterTemplateJSONC: String {
+        starterTemplateJSONC(for: L10n.resolvedLanguage)
     }
-    """
+
+    public static func starterTemplateJSONC(for language: ResolvedLanguage) -> String {
+        switch language {
+        case .en:
+            return """
+            {
+              "$schema": "./\(schemaFilename)",
+              "schemaVersion": \(KeymoteProfile.currentSchemaVersion),
+              // Extends the built-in 3-layer preset (Window / Tab / Media + Grid Pointer + Virtual Keyboard).
+              // Only specify your overrides; set "extends": "none" to build everything from scratch.
+              "extends": "builtin:default",
+
+              // Example 1: Customize HUD status pill placement or global pointer/scroll speed
+              // "hud": {
+              //   "pillPosition": "bottom"
+              // },
+              // "motion": {
+              //   "pointer": { "maxSpeedPtPerSec": 1400 },
+              //   "scroll": { "invertDirection": false }
+              // },
+
+              // Example 2: Share one Voice key hotkey across all layers via templates (supports *2 tap counts like fn*2)
+              // "templates": {
+              //   "myVoice": {
+              //     "voice": {
+              //       "tap": "voiceToggle:lopt+space",
+              //       "doubleTap": "os:cycleVoiceMicSource",
+              //       "hold": "voicePTT:ropt+space",
+              //       "holdMs": 220,
+              //       "doubleTapWindowMs": 200
+              //     }
+              //   }
+              // },
+              // "layers": {
+              //   "window": { "useTemplates": ["myVoice"] },
+              //   "tab": { "useTemplates": ["myVoice"] },
+              //   "media": { "useTemplates": ["myVoice"] }
+              // },
+
+              // Example 3: Built-in rules auto-switch browsers -> tab and media players -> media.
+              // Use "appRulesMode": "prepend" to add custom rules ahead of defaults, or "appRules": [] to disable.
+              // "appRulesMode": "prepend",
+              // "appRules": [
+              //   {
+              //     "bundleIDs": ["com.mitchellh.ghostty", "com.microsoft.VSCode"],
+              //     "layer": "tab"
+              //   }
+              // ]
+            }
+            """
+        case .zhHans:
+            return """
+            {
+              "$schema": "./\(schemaFilename)",
+              "schemaVersion": \(KeymoteProfile.currentSchemaVersion),
+              // 默认继承内置 3 层预设（窗口 window / 标签 tab / 影音 media + 网格指针 + 虚拟键盘），仅需填写差异项；
+              // 如需从零完全自定义，改为 "none"。
+              "extends": "builtin:default",
+
+              // 示例 1：微调全局鼠标光标、滚轮速度或状态胶囊位置（top / bottom / left / right / center，默认 bottom）
+              // "hud": {
+              //   "pillPosition": "bottom"
+              // },
+              // "motion": {
+              //   "pointer": { "maxSpeedPtPerSec": 1400 },
+              //   "scroll": { "invertDirection": false }
+              // },
+
+              // 示例 2：通过共享模板统一自定义语音输入法快捷键（支持单次组合键或 *2 连按，如 fn*2）
+              // "templates": {
+              //   "myVoice": {
+              //     "voice": {
+              //       "tap": "voiceToggle:lopt+space",
+              //       "doubleTap": "os:cycleVoiceMicSource",
+              //       "hold": "voicePTT:ropt+space",
+              //       "holdMs": 220,
+              //       "doubleTapWindowMs": 200
+              //     }
+              //   }
+              // },
+              // "layers": {
+              //   "window": { "useTemplates": ["myVoice"] },
+              //   "tab": { "useTemplates": ["myVoice"] },
+              //   "media": { "useTemplates": ["myVoice"] }
+              // },
+
+              // 示例 3：内置已默认在主流浏览器切入 tab 层、主流影音应用切入 media 层；
+              // 可用 "appRulesMode": "prepend" 追加个人应用规则（或设 "appRules": [] 关闭默认自动切层）
+              // "appRulesMode": "prepend",
+              // "appRules": [
+              //   {
+              //     "bundleIDs": ["com.mitchellh.ghostty", "com.microsoft.VSCode"],
+              //     "layer": "tab"
+              //   }
+              // ]
+            }
+            """
+        }
+    }
 
     // MARK: - Load & Resolve Pipeline
 
@@ -79,7 +134,7 @@ public enum ProfileCodec {
         guard let root = rawRoot as? [String: Any] else {
             return ProfileResolutionResult(
                 profile: nil,
-                diagnostics: [ProfileDiagnostic(severity: .error, path: "", message: "配置文件顶层必须是 JSON 对象 { ... }")]
+                diagnostics: [ProfileDiagnostic(severity: .error, path: "", message: L10n.tr("diag.codec.rootMustBeObject"))]
             )
         }
 
@@ -210,7 +265,7 @@ public enum ProfileCodec {
 
     private static func parseAndMergeRoot(_ root: [String: Any], ctx: inout ParseContext) -> KeymoteProfile {
         for key in root.keys.sorted() where !allowedRootKeys.contains(key) {
-            ctx.warning(key, "未知顶层字段 \"\(key)\"，已忽略")
+            ctx.warning(key, L10n.tr("diag.codec.unknownTopField", key))
         }
 
         // 1. schemaVersion
@@ -219,7 +274,7 @@ public enum ProfileCodec {
             if let intVer = asInt(rawVer) {
                 schemaVersion = intVer
             } else {
-                ctx.error("schemaVersion", "必须是整数")
+                ctx.error("schemaVersion", L10n.tr("diag.codec.mustBeInt"))
                 schemaVersion = KeymoteProfile.currentSchemaVersion
             }
         } else {
@@ -236,10 +291,10 @@ public enum ProfileCodec {
                 case "none":
                     extendsBuiltin = false
                 default:
-                    ctx.error("extends", "不支持的继承基线 \"\(str)\"（仅支持 \"builtin:default\" 或 \"none\"）")
+                    ctx.error("extends", L10n.tr("diag.codec.unsupportedExtends", str))
                 }
             } else {
-                ctx.error("extends", "必须是字符串（\"builtin:default\" 或 \"none\"）")
+                ctx.error("extends", L10n.tr("diag.codec.extendsMustBeString"))
             }
         }
 
@@ -261,7 +316,7 @@ public enum ProfileCodec {
             if let dict = rawTiming as? [String: Any] {
                 applyTimingOverlay(dict, into: &profile.keymap.timing, ctx: &ctx)
             } else {
-                ctx.error("timing", "必须是对象")
+                ctx.error("timing", L10n.tr("diag.codec.mustBeObject"))
             }
         }
 
@@ -270,7 +325,7 @@ public enum ProfileCodec {
             if let dict = rawMotion as? [String: Any] {
                 applyMotionOverlay(dict, into: &profile.motion, ctx: &ctx)
             } else {
-                ctx.error("motion", "必须是对象")
+                ctx.error("motion", L10n.tr("diag.codec.mustBeObject"))
             }
         }
 
@@ -299,7 +354,7 @@ public enum ProfileCodec {
             if let str = rawBase as? String, !str.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 profile.keymap.baseLayerID = LayerID(str)
             } else {
-                ctx.error("baseLayer", "必须是非空字符串")
+                ctx.error("baseLayer", L10n.tr("diag.codec.mustBeNonEmptyString"))
             }
         }
 
@@ -312,11 +367,11 @@ public enum ProfileCodec {
                     if let bindingsObj = dict[name] as? [String: Any] {
                         templates[name] = parseBindingsMap(bindingsObj, path: tPath, defaultMotion: profile.motion, ctx: &ctx)
                     } else {
-                        ctx.error(tPath, "模板值必须是 { KeyID: KeyBehavior | null } 对象")
+                        ctx.error(tPath, L10n.tr("diag.codec.templateValueMustBeObject"))
                     }
                 }
             } else {
-                ctx.error("templates", "必须是对象")
+                ctx.error("templates", L10n.tr("diag.codec.mustBeObject"))
             }
         }
 
@@ -336,13 +391,13 @@ public enum ProfileCodec {
                     }
 
                     guard let layerObj = rawVal as? [String: Any] else {
-                        ctx.error(layerPath, "层定义必须是对象或 null")
+                        ctx.error(layerPath, L10n.tr("diag.codec.layerMustBeObjectOrNull"))
                         continue
                     }
 
                     let allowedLayerKeys: Set<String> = ["name", "accentHex", "replace", "useTemplates", "bindings"]
                     for k in layerObj.keys.sorted() where !allowedLayerKeys.contains(k) {
-                        ctx.warning("\(layerPath).\(k)", "未知层字段 \"\(k)\"，已忽略")
+                        ctx.warning("\(layerPath).\(k)", L10n.tr("diag.codec.unknownLayerField", k))
                     }
 
                     let existing = profile.keymap.layers[layerID]
@@ -351,7 +406,7 @@ public enum ProfileCodec {
                         if let b = asBool(rawReplace) {
                             replaceAll = b
                         } else {
-                            ctx.error("\(layerPath).replace", "必须是布尔值")
+                            ctx.error("\(layerPath).replace", L10n.tr("diag.codec.mustBeBool"))
                         }
                     }
 
@@ -360,7 +415,7 @@ public enum ProfileCodec {
                         if let s = rawName as? String {
                             resolvedName = s
                         } else {
-                            ctx.error("\(layerPath).name", "必须是字符串")
+                            ctx.error("\(layerPath).name", L10n.tr("diag.codec.mustBeString"))
                         }
                     } else if existing == nil {
                         resolvedName = rawLayerID
@@ -373,7 +428,7 @@ public enum ProfileCodec {
                         } else if let s = rawAccent as? String {
                             resolvedAccent = s.isEmpty ? nil : s
                         } else {
-                            ctx.error("\(layerPath).accentHex", "必须是字符串或 null")
+                            ctx.error("\(layerPath).accentHex", L10n.tr("diag.codec.mustBeStringOrNull"))
                         }
                     }
 
@@ -384,17 +439,17 @@ public enum ProfileCodec {
                         if let list = rawUseTemplates as? [Any] {
                             for (idx, item) in list.enumerated() {
                                 guard let tName = item as? String else {
-                                    ctx.error("\(layerPath).useTemplates[\(idx)]", "模板名必须是字符串")
+                                    ctx.error("\(layerPath).useTemplates[\(idx)]", L10n.tr("diag.codec.templateNameMustBeString"))
                                     continue
                                 }
                                 guard let templateBindings = templates[tName] else {
-                                    ctx.error("\(layerPath).useTemplates[\(idx)]", "引用的模板 \"\(tName)\" 未定义")
+                                    ctx.error("\(layerPath).useTemplates[\(idx)]", L10n.tr("diag.codec.undefinedTemplate", tName))
                                     continue
                                 }
                                 applyBindingPatches(templateBindings, into: &mergedBindings)
                             }
                         } else {
-                            ctx.error("\(layerPath).useTemplates", "必须是字符串数组")
+                            ctx.error("\(layerPath).useTemplates", L10n.tr("diag.codec.mustBeStringArray"))
                         }
                     }
 
@@ -409,7 +464,7 @@ public enum ProfileCodec {
                             )
                             applyBindingPatches(patches, into: &mergedBindings)
                         } else {
-                            ctx.error("\(layerPath).bindings", "必须是对象")
+                            ctx.error("\(layerPath).bindings", L10n.tr("diag.codec.mustBeObject"))
                         }
                     }
 
@@ -421,7 +476,7 @@ public enum ProfileCodec {
                     )
                 }
             } else {
-                ctx.error("layers", "必须是对象")
+                ctx.error("layers", L10n.tr("diag.codec.mustBeObject"))
             }
         }
 
@@ -433,12 +488,12 @@ public enum ProfileCodec {
                     if let str = item as? String, !str.isEmpty {
                         parsedOrder.append(LayerID(str))
                     } else {
-                        ctx.error("layerOrder[\(idx)]", "必须是非空层 ID 字符串")
+                        ctx.error("layerOrder[\(idx)]", L10n.tr("diag.codec.mustBeNonEmptyLayerID"))
                     }
                 }
                 profile.keymap.layerOrder = parsedOrder
             } else {
-                ctx.error("layerOrder", "必须是字符串数组")
+                ctx.error("layerOrder", L10n.tr("diag.codec.mustBeStringArray"))
             }
         } else if !deletedLayers.isEmpty {
             profile.keymap.layerOrder.removeAll { deletedLayers.contains($0) }
@@ -455,7 +510,7 @@ public enum ProfileCodec {
             if let str = rawMode as? String, ["replace", "prepend", "append"].contains(str) {
                 appRulesMode = str
             } else {
-                ctx.error("appRulesMode", "仅支持 \"replace\" / \"prepend\" / \"append\"")
+                ctx.error("appRulesMode", L10n.tr("diag.codec.invalidAppRulesMode"))
             }
         }
         if let rawRules = root["appRules"] {
@@ -464,11 +519,11 @@ public enum ProfileCodec {
                 for (idx, item) in list.enumerated() {
                     let rPath = "appRules[\(idx)]"
                     guard let obj = item as? [String: Any] else {
-                        ctx.error(rPath, "必须是对象")
+                        ctx.error(rPath, L10n.tr("diag.codec.mustBeObject"))
                         continue
                     }
                     guard let rawBundles = obj["bundleIDs"] as? [Any] else {
-                        ctx.error("\(rPath).bundleIDs", "必须是字符串数组")
+                        ctx.error("\(rPath).bundleIDs", L10n.tr("diag.codec.mustBeStringArray"))
                         continue
                     }
                     var bundleIDs: [String] = []
@@ -476,11 +531,11 @@ public enum ProfileCodec {
                         if let s = bItem as? String, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             bundleIDs.append(s)
                         } else {
-                            ctx.error("\(rPath).bundleIDs[\(bIdx)]", "必须是非空字符串")
+                            ctx.error("\(rPath).bundleIDs[\(bIdx)]", L10n.tr("diag.codec.mustBeNonEmptyString"))
                         }
                     }
                     guard let layerStr = obj["layer"] as? String, !layerStr.isEmpty else {
-                        ctx.error("\(rPath).layer", "必须是非空层 ID 字符串")
+                        ctx.error("\(rPath).layer", L10n.tr("diag.codec.mustBeNonEmptyLayerID"))
                         continue
                     }
                     parsedRules.append(AppLayerRule(bundleIDs: bundleIDs, layerID: LayerID(layerStr)))
@@ -494,7 +549,7 @@ public enum ProfileCodec {
                     profile.keymap.appRules = parsedRules
                 }
             } else {
-                ctx.error("appRules", "必须是数组")
+                ctx.error("appRules", L10n.tr("diag.codec.mustBeArray"))
             }
         }
 
@@ -504,7 +559,7 @@ public enum ProfileCodec {
                 for toolRaw in dict.keys.sorted() {
                     let fPath = "toolFallbackKeys.\(toolRaw)"
                     guard let keyList = dict[toolRaw] as? [Any] else {
-                        ctx.error(fPath, "必须是 KeyID 字符串数组")
+                        ctx.error(fPath, L10n.tr("diag.codec.mustBeKeyIDArray"))
                         continue
                     }
                     var keySet = Set<KeyID>()
@@ -512,13 +567,13 @@ public enum ProfileCodec {
                         if let s = item as? String, !s.isEmpty {
                             keySet.insert(KeyID(s))
                         } else {
-                            ctx.error("\(fPath)[\(kIdx)]", "必须是非空按键名")
+                            ctx.error("\(fPath)[\(kIdx)]", L10n.tr("diag.codec.mustBeNonEmptyKeyName"))
                         }
                     }
                     profile.toolFallbackKeys[ToolID(toolRaw)] = keySet
                 }
             } else {
-                ctx.error("toolFallbackKeys", "必须是对象")
+                ctx.error("toolFallbackKeys", L10n.tr("diag.codec.mustBeObject"))
             }
         }
 
@@ -527,7 +582,7 @@ public enum ProfileCodec {
             if let dict = rawHUD as? [String: Any] {
                 applyHUDOverlay(dict, into: &profile.hud, ctx: &ctx)
             } else {
-                ctx.error("hud", "必须是对象")
+                ctx.error("hud", L10n.tr("diag.codec.mustBeObject"))
             }
         }
 
@@ -536,7 +591,7 @@ public enum ProfileCodec {
             if let dict = rawVoice as? [String: Any] {
                 applyVoiceTimingOverlay(dict, into: &profile.voiceTiming, ctx: &ctx)
             } else {
-                ctx.error("voice", "必须是对象")
+                ctx.error("voice", L10n.tr("diag.codec.mustBeObject"))
             }
         }
 
@@ -549,20 +604,20 @@ public enum ProfileCodec {
                         if let gpDict = dict[toolKey] as? [String: Any] {
                             applyGridPointerOverlay(gpDict, into: &profile.gridPointer, ctx: &ctx)
                         } else {
-                            ctx.error("tools.gridPointer", "必须是对象")
+                            ctx.error("tools.gridPointer", L10n.tr("diag.codec.mustBeObject"))
                         }
                     case "virtualKeyboard":
                         if let vkDict = dict[toolKey] as? [String: Any] {
                             applyVirtualKeyboardOverlay(vkDict, into: &profile.virtualKeyboard, ctx: &ctx)
                         } else {
-                            ctx.error("tools.virtualKeyboard", "必须是对象")
+                            ctx.error("tools.virtualKeyboard", L10n.tr("diag.codec.mustBeObject"))
                         }
                     default:
-                        ctx.warning("tools.\(toolKey)", "未知工具配置 \"\(toolKey)\"，已忽略")
+                        ctx.warning("tools.\(toolKey)", L10n.tr("diag.codec.unknownToolConfig", toolKey))
                     }
                 }
             } else {
-                ctx.error("tools", "必须是对象")
+                ctx.error("tools", L10n.tr("diag.codec.mustBeObject"))
             }
         }
 
@@ -573,13 +628,13 @@ public enum ProfileCodec {
 
     private static func applyHUDOverlay(_ dict: [String: Any], into hud: inout HUDConfig, ctx: inout ParseContext) {
         for k in dict.keys.sorted() where k != "pillPosition" {
-            ctx.warning("hud.\(k)", "未知字段 \"\(k)\"，已忽略")
+            ctx.warning("hud.\(k)", L10n.tr("diag.codec.unknownField", k))
         }
         if let rawPos = dict["pillPosition"] {
             if let str = rawPos as? String, let pos = HUDPillPosition(rawValue: str) {
                 hud.pillPosition = pos
             } else {
-                ctx.error("hud.pillPosition", "无效胶囊位置（可选：top / bottom / left / right / center）")
+                ctx.error("hud.pillPosition", L10n.tr("diag.codec.invalidPillPosition"))
             }
         }
     }
@@ -590,47 +645,47 @@ public enum ProfileCodec {
             "transientTimeoutMs", "prefixHintDelayMs", "overlayIdleTimeoutMs",
         ]
         for k in dict.keys.sorted() where !allowed.contains(k) {
-            ctx.warning("timing.\(k)", "未知字段 \"\(k)\"，已忽略")
+            ctx.warning("timing.\(k)", L10n.tr("diag.codec.unknownField", k))
         }
         if let v = dict["holdMs"] {
-            if let n = asInt(v) { timing.holdMs = n } else { ctx.error("timing.holdMs", "必须是整数") }
+            if let n = asInt(v) { timing.holdMs = n } else { ctx.error("timing.holdMs", L10n.tr("diag.codec.mustBeInt")) }
         }
         if let v = dict["doubleTapWindowMs"] {
-            if let n = asInt(v) { timing.doubleTapWindowMs = n } else { ctx.error("timing.doubleTapWindowMs", "必须是整数") }
+            if let n = asInt(v) { timing.doubleTapWindowMs = n } else { ctx.error("timing.doubleTapWindowMs", L10n.tr("diag.codec.mustBeInt")) }
         }
         if let v = dict["repeatDelayMs"] {
-            if let n = asInt(v) { timing.repeatDelayMs = n } else { ctx.error("timing.repeatDelayMs", "必须是整数") }
+            if let n = asInt(v) { timing.repeatDelayMs = n } else { ctx.error("timing.repeatDelayMs", L10n.tr("diag.codec.mustBeInt")) }
         }
         if let v = dict["repeatIntervalMs"] {
-            if let n = asInt(v) { timing.repeatIntervalMs = n } else { ctx.error("timing.repeatIntervalMs", "必须是整数") }
+            if let n = asInt(v) { timing.repeatIntervalMs = n } else { ctx.error("timing.repeatIntervalMs", L10n.tr("diag.codec.mustBeInt")) }
         }
         if let v = dict["transientTimeoutMs"] {
-            if let n = asInt(v) { timing.transientTimeoutMs = n } else { ctx.error("timing.transientTimeoutMs", "必须是整数") }
+            if let n = asInt(v) { timing.transientTimeoutMs = n } else { ctx.error("timing.transientTimeoutMs", L10n.tr("diag.codec.mustBeInt")) }
         }
         if let v = dict["prefixHintDelayMs"] {
-            if let n = asInt(v) { timing.prefixHintDelayMs = n } else { ctx.error("timing.prefixHintDelayMs", "必须是整数") }
+            if let n = asInt(v) { timing.prefixHintDelayMs = n } else { ctx.error("timing.prefixHintDelayMs", L10n.tr("diag.codec.mustBeInt")) }
         }
         if let v = dict["overlayIdleTimeoutMs"] {
-            if let n = asInt(v) { timing.overlayIdleTimeoutMs = n } else { ctx.error("timing.overlayIdleTimeoutMs", "必须是整数") }
+            if let n = asInt(v) { timing.overlayIdleTimeoutMs = n } else { ctx.error("timing.overlayIdleTimeoutMs", L10n.tr("diag.codec.mustBeInt")) }
         }
     }
 
     private static func applyMotionOverlay(_ dict: [String: Any], into motion: inout MotionConfig, ctx: inout ParseContext) {
         for k in dict.keys.sorted() where k != "pointer" && k != "scroll" {
-            ctx.warning("motion.\(k)", "未知字段 \"\(k)\"，已忽略")
+            ctx.warning("motion.\(k)", L10n.tr("diag.codec.unknownField", k))
         }
         if let rawPointer = dict["pointer"] {
             if let pDict = rawPointer as? [String: Any] {
                 applyPointerProfileOverlay(pDict, into: &motion.pointer, path: "motion.pointer", ctx: &ctx)
             } else {
-                ctx.error("motion.pointer", "必须是对象")
+                ctx.error("motion.pointer", L10n.tr("diag.codec.mustBeObject"))
             }
         }
         if let rawScroll = dict["scroll"] {
             if let sDict = rawScroll as? [String: Any] {
                 applyScrollProfileOverlay(sDict, into: &motion.scroll, path: "motion.scroll", ctx: &ctx)
             } else {
-                ctx.error("motion.scroll", "必须是对象")
+                ctx.error("motion.scroll", L10n.tr("diag.codec.mustBeObject"))
             }
         }
     }
@@ -645,22 +700,22 @@ public enum ProfileCodec {
             "initialNudgePt", "startSpeedPtPerSec", "maxSpeedPtPerSec", "rampDurationSec", "accelerationExponent",
         ]
         for k in dict.keys.sorted() where !allowed.contains(k) {
-            ctx.warning("\(path).\(k)", "未知字段 \"\(k)\"，已忽略")
+            ctx.warning("\(path).\(k)", L10n.tr("diag.codec.unknownField", k))
         }
         if let v = dict["initialNudgePt"] {
-            if let d = asDouble(v) { profile.initialNudgePt = d } else { ctx.error("\(path).initialNudgePt", "必须是数字") }
+            if let d = asDouble(v) { profile.initialNudgePt = d } else { ctx.error("\(path).initialNudgePt", L10n.tr("diag.codec.mustBeNumber")) }
         }
         if let v = dict["startSpeedPtPerSec"] {
-            if let d = asDouble(v) { profile.startSpeedPtPerSec = d } else { ctx.error("\(path).startSpeedPtPerSec", "必须是数字") }
+            if let d = asDouble(v) { profile.startSpeedPtPerSec = d } else { ctx.error("\(path).startSpeedPtPerSec", L10n.tr("diag.codec.mustBeNumber")) }
         }
         if let v = dict["maxSpeedPtPerSec"] {
-            if let d = asDouble(v) { profile.maxSpeedPtPerSec = d } else { ctx.error("\(path).maxSpeedPtPerSec", "必须是数字") }
+            if let d = asDouble(v) { profile.maxSpeedPtPerSec = d } else { ctx.error("\(path).maxSpeedPtPerSec", L10n.tr("diag.codec.mustBeNumber")) }
         }
         if let v = dict["rampDurationSec"] {
-            if let d = asDouble(v) { profile.rampDurationSec = d } else { ctx.error("\(path).rampDurationSec", "必须是数字") }
+            if let d = asDouble(v) { profile.rampDurationSec = d } else { ctx.error("\(path).rampDurationSec", L10n.tr("diag.codec.mustBeNumber")) }
         }
         if let v = dict["accelerationExponent"] {
-            if let d = asDouble(v) { profile.accelerationExponent = d } else { ctx.error("\(path).accelerationExponent", "必须是数字") }
+            if let d = asDouble(v) { profile.accelerationExponent = d } else { ctx.error("\(path).accelerationExponent", L10n.tr("diag.codec.mustBeNumber")) }
         }
     }
 
@@ -674,25 +729,25 @@ public enum ProfileCodec {
             "initialNudgePx", "startSpeedPxPerSec", "maxSpeedPxPerSec", "rampDurationSec", "accelerationExponent", "invertDirection",
         ]
         for k in dict.keys.sorted() where !allowed.contains(k) {
-            ctx.warning("\(path).\(k)", "未知字段 \"\(k)\"，已忽略")
+            ctx.warning("\(path).\(k)", L10n.tr("diag.codec.unknownField", k))
         }
         if let v = dict["initialNudgePx"] {
-            if let d = asDouble(v) { profile.initialNudgePx = d } else { ctx.error("\(path).initialNudgePx", "必须是数字") }
+            if let d = asDouble(v) { profile.initialNudgePx = d } else { ctx.error("\(path).initialNudgePx", L10n.tr("diag.codec.mustBeNumber")) }
         }
         if let v = dict["startSpeedPxPerSec"] {
-            if let d = asDouble(v) { profile.startSpeedPxPerSec = d } else { ctx.error("\(path).startSpeedPxPerSec", "必须是数字") }
+            if let d = asDouble(v) { profile.startSpeedPxPerSec = d } else { ctx.error("\(path).startSpeedPxPerSec", L10n.tr("diag.codec.mustBeNumber")) }
         }
         if let v = dict["maxSpeedPxPerSec"] {
-            if let d = asDouble(v) { profile.maxSpeedPxPerSec = d } else { ctx.error("\(path).maxSpeedPxPerSec", "必须是数字") }
+            if let d = asDouble(v) { profile.maxSpeedPxPerSec = d } else { ctx.error("\(path).maxSpeedPxPerSec", L10n.tr("diag.codec.mustBeNumber")) }
         }
         if let v = dict["rampDurationSec"] {
-            if let d = asDouble(v) { profile.rampDurationSec = d } else { ctx.error("\(path).rampDurationSec", "必须是数字") }
+            if let d = asDouble(v) { profile.rampDurationSec = d } else { ctx.error("\(path).rampDurationSec", L10n.tr("diag.codec.mustBeNumber")) }
         }
         if let v = dict["accelerationExponent"] {
-            if let d = asDouble(v) { profile.accelerationExponent = d } else { ctx.error("\(path).accelerationExponent", "必须是数字") }
+            if let d = asDouble(v) { profile.accelerationExponent = d } else { ctx.error("\(path).accelerationExponent", L10n.tr("diag.codec.mustBeNumber")) }
         }
         if let v = dict["invertDirection"] {
-            if let b = asBool(v) { profile.invertDirection = b } else { ctx.error("\(path).invertDirection", "必须是布尔值") }
+            if let b = asBool(v) { profile.invertDirection = b } else { ctx.error("\(path).invertDirection", L10n.tr("diag.codec.mustBeBool")) }
         }
     }
 
@@ -705,19 +760,19 @@ public enum ProfileCodec {
             "fallbackToSystemWhenUnavailable", "commitGraceMs", "drainTimeoutMs", "preRollMaxMs",
         ]
         for k in dict.keys.sorted() where !allowed.contains(k) {
-            ctx.warning("voice.\(k)", "未知字段 \"\(k)\"（运行态麦源与增益由菜单栏管理，不在配置文件设置）")
+            ctx.warning("voice.\(k)", L10n.tr("diag.codec.unknownVoiceField", k))
         }
         if let v = dict["fallbackToSystemWhenUnavailable"] {
-            if let b = asBool(v) { voice.fallbackToSystemWhenUnavailable = b } else { ctx.error("voice.fallbackToSystemWhenUnavailable", "必须是布尔值") }
+            if let b = asBool(v) { voice.fallbackToSystemWhenUnavailable = b } else { ctx.error("voice.fallbackToSystemWhenUnavailable", L10n.tr("diag.codec.mustBeBool")) }
         }
         if let v = dict["commitGraceMs"] {
-            if let n = asInt(v) { voice.commitGraceMs = n } else { ctx.error("voice.commitGraceMs", "必须是整数") }
+            if let n = asInt(v) { voice.commitGraceMs = n } else { ctx.error("voice.commitGraceMs", L10n.tr("diag.codec.mustBeInt")) }
         }
         if let v = dict["drainTimeoutMs"] {
-            if let n = asInt(v) { voice.drainTimeoutMs = n } else { ctx.error("voice.drainTimeoutMs", "必须是整数") }
+            if let n = asInt(v) { voice.drainTimeoutMs = n } else { ctx.error("voice.drainTimeoutMs", L10n.tr("diag.codec.mustBeInt")) }
         }
         if let v = dict["preRollMaxMs"] {
-            if let n = asInt(v) { voice.preRollMaxMs = n } else { ctx.error("voice.preRollMaxMs", "必须是整数") }
+            if let n = asInt(v) { voice.preRollMaxMs = n } else { ctx.error("voice.preRollMaxMs", L10n.tr("diag.codec.mustBeInt")) }
         }
     }
 
@@ -733,7 +788,7 @@ public enum ProfileCodec {
             "levels",
         ]
         for k in dict.keys.sorted() where !allowed.contains(k) {
-            ctx.warning("tools.gridPointer.\(k)", "未知字段 \"\(k)\"，已忽略")
+            ctx.warning("tools.gridPointer.\(k)", L10n.tr("diag.codec.unknownField", k))
         }
         if let rawLevels = dict["levels"] {
             if let arr = rawLevels as? [Any] {
@@ -745,7 +800,7 @@ public enum ProfileCodec {
                 }
                 grid.levels = parsedLevels
             } else {
-                ctx.error("tools.gridPointer.levels", "必须是网格分级数组")
+                ctx.error("tools.gridPointer.levels", L10n.tr("diag.codec.mustBeGridLevelsArray"))
             }
         }
         if let v = dict["previewGroups"] {
@@ -755,12 +810,12 @@ public enum ProfileCodec {
                     if let n = asInt(item), n > 0 {
                         parsed.append(n)
                     } else {
-                        ctx.error("tools.gridPointer.previewGroups[\(i)]", "必须是正整数")
+                        ctx.error("tools.gridPointer.previewGroups[\(i)]", L10n.tr("diag.codec.mustBePositiveInt"))
                     }
                 }
                 grid.previewGroups = parsed
             } else {
-                ctx.error("tools.gridPointer.previewGroups", "必须是正整数数组")
+                ctx.error("tools.gridPointer.previewGroups", L10n.tr("diag.codec.mustBePositiveIntArray"))
             }
         }
         if let v = dict["actionCycle"] {
@@ -770,28 +825,28 @@ public enum ProfileCodec {
                     if let str = item as? String, let act = GridClickAction(rawValue: str) {
                         parsed.append(act)
                     } else {
-                        ctx.error("tools.gridPointer.actionCycle[\(i)]", "无效动作（可选：left / right / doubleLeft / moveOnly / drag）")
+                        ctx.error("tools.gridPointer.actionCycle[\(i)]", L10n.tr("diag.codec.invalidGridAction"))
                     }
                 }
                 grid.actionCycle = parsed
             } else {
-                ctx.error("tools.gridPointer.actionCycle", "必须是字符串数组")
+                ctx.error("tools.gridPointer.actionCycle", L10n.tr("diag.codec.mustBeStringArray"))
             }
         }
         if let v = dict["showGrid"] {
-            if let b = asBool(v) { grid.showGrid = b } else { ctx.error("tools.gridPointer.showGrid", "必须是布尔值") }
+            if let b = asBool(v) { grid.showGrid = b } else { ctx.error("tools.gridPointer.showGrid", L10n.tr("diag.codec.mustBeBool")) }
         }
         if let v = dict["showDiagonals"] {
-            if let b = asBool(v) { grid.showDiagonals = b } else { ctx.error("tools.gridPointer.showDiagonals", "必须是布尔值") }
+            if let b = asBool(v) { grid.showDiagonals = b } else { ctx.error("tools.gridPointer.showDiagonals", L10n.tr("diag.codec.mustBeBool")) }
         }
         if let v = dict["directClickKey"] {
-            if let s = v as? String, !s.isEmpty { grid.directClickKey = KeyID(s) } else { ctx.error("tools.gridPointer.directClickKey", "必须是非空按键名") }
+            if let s = v as? String, !s.isEmpty { grid.directClickKey = KeyID(s) } else { ctx.error("tools.gridPointer.directClickKey", L10n.tr("diag.codec.mustBeNonEmptyKeyName")) }
         }
         if let v = dict["directClickHoldCancelMs"] {
-            if let n = asInt(v) { grid.directClickHoldCancelMs = n } else { ctx.error("tools.gridPointer.directClickHoldCancelMs", "必须是整数") }
+            if let n = asInt(v) { grid.directClickHoldCancelMs = n } else { ctx.error("tools.gridPointer.directClickHoldCancelMs", L10n.tr("diag.codec.mustBeInt")) }
         }
         if let v = dict["undoKey"] {
-            if let s = v as? String, !s.isEmpty { grid.undoKey = KeyID(s) } else { ctx.error("tools.gridPointer.undoKey", "必须是非空按键名") }
+            if let s = v as? String, !s.isEmpty { grid.undoKey = KeyID(s) } else { ctx.error("tools.gridPointer.undoKey", L10n.tr("diag.codec.mustBeNonEmptyKeyName")) }
         }
         if let v = dict["cancelKey"] {
             if v is NSNull {
@@ -799,11 +854,11 @@ public enum ProfileCodec {
             } else if let s = v as? String, !s.isEmpty {
                 grid.cancelKey = KeyID(s)
             } else {
-                ctx.error("tools.gridPointer.cancelKey", "必须是非空按键名或 null")
+                ctx.error("tools.gridPointer.cancelKey", L10n.tr("diag.codec.mustBeNonEmptyKeyOrNull"))
             }
         }
         if let v = dict["switchActionKey"] {
-            if let s = v as? String, !s.isEmpty { grid.switchActionKey = KeyID(s) } else { ctx.error("tools.gridPointer.switchActionKey", "必须是非空按键名") }
+            if let s = v as? String, !s.isEmpty { grid.switchActionKey = KeyID(s) } else { ctx.error("tools.gridPointer.switchActionKey", L10n.tr("diag.codec.mustBeNonEmptyKeyName")) }
         }
         if let v = dict["nextActionAltKey"] {
             if v is NSNull {
@@ -811,7 +866,7 @@ public enum ProfileCodec {
             } else if let s = v as? String, !s.isEmpty {
                 grid.nextActionAltKey = KeyID(s)
             } else {
-                ctx.error("tools.gridPointer.nextActionAltKey", "必须是非空按键名或 null")
+                ctx.error("tools.gridPointer.nextActionAltKey", L10n.tr("diag.codec.mustBeNonEmptyKeyOrNull"))
             }
         }
         if let v = dict["prevActionAltKey"] {
@@ -820,11 +875,11 @@ public enum ProfileCodec {
             } else if let s = v as? String, !s.isEmpty {
                 grid.prevActionAltKey = KeyID(s)
             } else {
-                ctx.error("tools.gridPointer.prevActionAltKey", "必须是非空按键名或 null")
+                ctx.error("tools.gridPointer.prevActionAltKey", L10n.tr("diag.codec.mustBeNonEmptyKeyOrNull"))
             }
         }
         if let v = dict["nextMonitorKey"] {
-            if let s = v as? String, !s.isEmpty { grid.nextMonitorKey = KeyID(s) } else { ctx.error("tools.gridPointer.nextMonitorKey", "必须是非空按键名") }
+            if let s = v as? String, !s.isEmpty { grid.nextMonitorKey = KeyID(s) } else { ctx.error("tools.gridPointer.nextMonitorKey", L10n.tr("diag.codec.mustBeNonEmptyKeyName")) }
         }
     }
 
@@ -841,7 +896,7 @@ public enum ProfileCodec {
             "pageOrder", "pages",
         ]
         for k in dict.keys.sorted() where !allowed.contains(k) {
-            ctx.warning("tools.virtualKeyboard.\(k)", "未知字段 \"\(k)\"，已忽略")
+            ctx.warning("tools.virtualKeyboard.\(k)", L10n.tr("diag.codec.unknownField", k))
         }
         if let rawPages = dict["pages"] {
             applyVirtualKeyboardPagesOverlay(rawPages, into: &vk.pages, ctx: &ctx)
@@ -853,77 +908,77 @@ public enum ProfileCodec {
             if let s = v as? String, let pos = VirtualKeyboardDockPosition(rawValue: s) {
                 vk.initialDockPosition = pos
             } else {
-                ctx.error("tools.virtualKeyboard.initialDockPosition", "可选值：bottom / top / left / right")
+                ctx.error("tools.virtualKeyboard.initialDockPosition", L10n.tr("diag.codec.invalidDockPosition"))
             }
         }
         if let v = dict["initialRow"] {
-            if let n = asInt(v) { vk.initialRow = n } else { ctx.error("tools.virtualKeyboard.initialRow", "必须是整数") }
+            if let n = asInt(v) { vk.initialRow = n } else { ctx.error("tools.virtualKeyboard.initialRow", L10n.tr("diag.codec.mustBeInt")) }
         }
         if let v = dict["initialCol"] {
-            if let n = asInt(v) { vk.initialCol = n } else { ctx.error("tools.virtualKeyboard.initialCol", "必须是整数") }
+            if let n = asInt(v) { vk.initialCol = n } else { ctx.error("tools.virtualKeyboard.initialCol", L10n.tr("diag.codec.mustBeInt")) }
         }
         if let v = dict["directionHoldJumpMs"] {
-            if let n = asInt(v), n >= 1 { vk.directionHoldJumpMs = n } else { ctx.error("tools.virtualKeyboard.directionHoldJumpMs", "必须是正整数") }
+            if let n = asInt(v), n >= 1 { vk.directionHoldJumpMs = n } else { ctx.error("tools.virtualKeyboard.directionHoldJumpMs", L10n.tr("diag.codec.mustBePositiveInt")) }
         }
         if let v = dict["okRepeatDelayMs"] {
-            if let n = asInt(v), n >= 1 { vk.okRepeatDelayMs = n } else { ctx.error("tools.virtualKeyboard.okRepeatDelayMs", "必须是正整数") }
+            if let n = asInt(v), n >= 1 { vk.okRepeatDelayMs = n } else { ctx.error("tools.virtualKeyboard.okRepeatDelayMs", L10n.tr("diag.codec.mustBePositiveInt")) }
         }
         if let v = dict["okRepeatIntervalMs"] {
-            if let n = asInt(v), n >= 1 { vk.okRepeatIntervalMs = n } else { ctx.error("tools.virtualKeyboard.okRepeatIntervalMs", "必须是正整数") }
+            if let n = asInt(v), n >= 1 { vk.okRepeatIntervalMs = n } else { ctx.error("tools.virtualKeyboard.okRepeatIntervalMs", L10n.tr("diag.codec.mustBePositiveInt")) }
         }
         if let v = dict["physicalHoldMs"] {
-            if let n = asInt(v), n >= 1 { vk.physicalHoldMs = n } else { ctx.error("tools.virtualKeyboard.physicalHoldMs", "必须是正整数") }
+            if let n = asInt(v), n >= 1 { vk.physicalHoldMs = n } else { ctx.error("tools.virtualKeyboard.physicalHoldMs", L10n.tr("diag.codec.mustBePositiveInt")) }
         }
         if let v = dict["closeHoldDockMs"] {
-            if let n = asInt(v), n >= 1 { vk.closeHoldDockMs = n } else { ctx.error("tools.virtualKeyboard.closeHoldDockMs", "必须是正整数") }
+            if let n = asInt(v), n >= 1 { vk.closeHoldDockMs = n } else { ctx.error("tools.virtualKeyboard.closeHoldDockMs", L10n.tr("diag.codec.mustBePositiveInt")) }
         }
         if let v = dict["closeKey"] {
-            if let s = v as? String, !s.isEmpty { vk.closeKey = KeyID(s) } else { ctx.error("tools.virtualKeyboard.closeKey", "必须是非空按键名") }
+            if let s = v as? String, !s.isEmpty { vk.closeKey = KeyID(s) } else { ctx.error("tools.virtualKeyboard.closeKey", L10n.tr("diag.codec.mustBeNonEmptyKeyName")) }
         }
         if let v = dict["confirmKey"] {
-            if let s = v as? String, !s.isEmpty { vk.confirmKey = KeyID(s) } else { ctx.error("tools.virtualKeyboard.confirmKey", "必须是非空按键名") }
+            if let s = v as? String, !s.isEmpty { vk.confirmKey = KeyID(s) } else { ctx.error("tools.virtualKeyboard.confirmKey", L10n.tr("diag.codec.mustBeNonEmptyKeyName")) }
         }
         if let v = dict["backspaceKey"] {
-            if let s = v as? String, !s.isEmpty { vk.backspaceKey = KeyID(s) } else { ctx.error("tools.virtualKeyboard.backspaceKey", "必须是非空按键名") }
+            if let s = v as? String, !s.isEmpty { vk.backspaceKey = KeyID(s) } else { ctx.error("tools.virtualKeyboard.backspaceKey", L10n.tr("diag.codec.mustBeNonEmptyKeyName")) }
         }
         if let v = dict["spaceKey"] {
-            if let s = v as? String, !s.isEmpty { vk.spaceKey = KeyID(s) } else { ctx.error("tools.virtualKeyboard.spaceKey", "必须是非空按键名") }
+            if let s = v as? String, !s.isEmpty { vk.spaceKey = KeyID(s) } else { ctx.error("tools.virtualKeyboard.spaceKey", L10n.tr("diag.codec.mustBeNonEmptyKeyName")) }
         }
         if let v = dict["returnKey"] {
-            if let s = v as? String, !s.isEmpty { vk.returnKey = KeyID(s) } else { ctx.error("tools.virtualKeyboard.returnKey", "必须是非空按键名") }
+            if let s = v as? String, !s.isEmpty { vk.returnKey = KeyID(s) } else { ctx.error("tools.virtualKeyboard.returnKey", L10n.tr("diag.codec.mustBeNonEmptyKeyName")) }
         }
         if let v = dict["prevPageKey"] {
-            if let s = v as? String, !s.isEmpty { vk.prevPageKey = KeyID(s) } else { ctx.error("tools.virtualKeyboard.prevPageKey", "必须是非空按键名") }
+            if let s = v as? String, !s.isEmpty { vk.prevPageKey = KeyID(s) } else { ctx.error("tools.virtualKeyboard.prevPageKey", L10n.tr("diag.codec.mustBeNonEmptyKeyName")) }
         }
         if let v = dict["nextPageKey"] {
-            if let s = v as? String, !s.isEmpty { vk.nextPageKey = KeyID(s) } else { ctx.error("tools.virtualKeyboard.nextPageKey", "必须是非空按键名") }
+            if let s = v as? String, !s.isEmpty { vk.nextPageKey = KeyID(s) } else { ctx.error("tools.virtualKeyboard.nextPageKey", L10n.tr("diag.codec.mustBeNonEmptyKeyName")) }
         }
         if let v = dict["backHoldModifier"] {
             if let s = v as? String, let m = KeyChordDSL.parseModifier(s) {
                 vk.backHoldModifier = m
             } else {
-                ctx.error("tools.virtualKeyboard.backHoldModifier", "无效修饰键名")
+                ctx.error("tools.virtualKeyboard.backHoldModifier", L10n.tr("diag.codec.invalidModifierName"))
             }
         }
         if let v = dict["homeHoldModifier"] {
             if let s = v as? String, let m = KeyChordDSL.parseModifier(s) {
                 vk.homeHoldModifier = m
             } else {
-                ctx.error("tools.virtualKeyboard.homeHoldModifier", "无效修饰键名")
+                ctx.error("tools.virtualKeyboard.homeHoldModifier", L10n.tr("diag.codec.invalidModifierName"))
             }
         }
         if let v = dict["prevPageHoldModifier"] {
             if let s = v as? String, let m = KeyChordDSL.parseModifier(s) {
                 vk.prevPageHoldModifier = m
             } else {
-                ctx.error("tools.virtualKeyboard.prevPageHoldModifier", "无效修饰键名")
+                ctx.error("tools.virtualKeyboard.prevPageHoldModifier", L10n.tr("diag.codec.invalidModifierName"))
             }
         }
         if let v = dict["nextPageHoldModifier"] {
             if let s = v as? String, let m = KeyChordDSL.parseModifier(s) {
                 vk.nextPageHoldModifier = m
             } else {
-                ctx.error("tools.virtualKeyboard.nextPageHoldModifier", "无效修饰键名")
+                ctx.error("tools.virtualKeyboard.nextPageHoldModifier", L10n.tr("diag.codec.invalidModifierName"))
             }
         }
     }
@@ -946,7 +1001,7 @@ public enum ProfileCodec {
                 continue
             }
             guard let obj = rawVal as? [String: Any] else {
-                ctx.error(keyPath, "键位绑定必须是对象或 null")
+                ctx.error(keyPath, L10n.tr("diag.codec.bindingMustBeObjectOrNull"))
                 continue
             }
             if let behavior = parseKeyBehavior(obj, path: keyPath, defaultMotion: defaultMotion, ctx: &ctx) {
@@ -979,7 +1034,7 @@ public enum ProfileCodec {
     ) -> KeyBehavior? {
         let allowed: Set<String> = ["tap", "doubleTap", "hold", "holdMs", "doubleTapWindowMs", "timing", "label", "hudLabel"]
         for k in dict.keys.sorted() where !allowed.contains(k) {
-            ctx.warning("\(path).\(k)", "未知绑定字段 \"\(k)\"，已忽略")
+            ctx.warning("\(path).\(k)", L10n.tr("diag.codec.unknownBindingField", k))
         }
 
         var tap: Action?
@@ -1002,20 +1057,20 @@ public enum ProfileCodec {
         if let rawTiming = dict["timing"], !(rawTiming is NSNull) {
             if let tDict = rawTiming as? [String: Any] {
                 if let h = tDict["holdMs"] {
-                    if let n = asInt(h) { holdMs = n } else { ctx.error("\(path).timing.holdMs", "必须是整数") }
+                    if let n = asInt(h) { holdMs = n } else { ctx.error("\(path).timing.holdMs", L10n.tr("diag.codec.mustBeInt")) }
                 }
                 if let dt = tDict["doubleTapWindowMs"] {
-                    if let n = asInt(dt) { doubleTapWindowMs = n } else { ctx.error("\(path).timing.doubleTapWindowMs", "必须是整数") }
+                    if let n = asInt(dt) { doubleTapWindowMs = n } else { ctx.error("\(path).timing.doubleTapWindowMs", L10n.tr("diag.codec.mustBeInt")) }
                 }
             } else {
-                ctx.error("\(path).timing", "必须是对象")
+                ctx.error("\(path).timing", L10n.tr("diag.codec.mustBeObject"))
             }
         }
         if let h = dict["holdMs"], !(h is NSNull) {
-            if let n = asInt(h) { holdMs = n } else { ctx.error("\(path).holdMs", "必须是整数") }
+            if let n = asInt(h) { holdMs = n } else { ctx.error("\(path).holdMs", L10n.tr("diag.codec.mustBeInt")) }
         }
         if let dt = dict["doubleTapWindowMs"], !(dt is NSNull) {
-            if let n = asInt(dt) { doubleTapWindowMs = n } else { ctx.error("\(path).doubleTapWindowMs", "必须是整数") }
+            if let n = asInt(dt) { doubleTapWindowMs = n } else { ctx.error("\(path).doubleTapWindowMs", L10n.tr("diag.codec.mustBeInt")) }
         }
 
         let timing: TimingOverride? = (holdMs != nil || doubleTapWindowMs != nil)
@@ -1027,7 +1082,7 @@ public enum ProfileCodec {
             if let s = rawLabel as? String {
                 label = s
             } else {
-                ctx.error("\(path).label", "必须是字符串")
+                ctx.error("\(path).label", L10n.tr("diag.codec.mustBeString"))
             }
         }
 
@@ -1051,7 +1106,7 @@ public enum ProfileCodec {
         }
 
         guard let obj = raw as? [String: Any] else {
-            ctx.error(path, "hold 必须是字符串简写或对象")
+            ctx.error(path, L10n.tr("diag.codec.holdMustBeStringOrObject"))
             return nil
         }
 
@@ -1059,7 +1114,7 @@ public enum ProfileCodec {
             switch mode {
             case "trigger":
                 guard let rawAction = obj["action"] else {
-                    ctx.error("\(path).action", "trigger 模式必须提供 action")
+                    ctx.error("\(path).action", L10n.tr("diag.codec.triggerNeedsAction"))
                     return nil
                 }
                 guard let action = parseAction(rawAction, path: "\(path).action", ctx: &ctx) else { return nil }
@@ -1067,21 +1122,21 @@ public enum ProfileCodec {
 
             case "repeat":
                 guard let rawAction = obj["action"] else {
-                    ctx.error("\(path).action", "repeat 模式必须提供 action")
+                    ctx.error("\(path).action", L10n.tr("diag.codec.repeatNeedsAction"))
                     return nil
                 }
                 guard let action = parseAction(rawAction, path: "\(path).action", ctx: &ctx) else { return nil }
                 var fireOnDown = true
                 if let rawFOD = obj["fireOnDown"] {
-                    if let b = asBool(rawFOD) { fireOnDown = b } else { ctx.error("\(path).fireOnDown", "必须是布尔值") }
+                    if let b = asBool(rawFOD) { fireOnDown = b } else { ctx.error("\(path).fireOnDown", L10n.tr("diag.codec.mustBeBool")) }
                 }
                 var delayMs: Int?
                 if let rawDelay = obj["delayMs"] {
-                    if let n = asInt(rawDelay) { delayMs = n } else { ctx.error("\(path).delayMs", "必须是整数") }
+                    if let n = asInt(rawDelay) { delayMs = n } else { ctx.error("\(path).delayMs", L10n.tr("diag.codec.mustBeInt")) }
                 }
                 var intervalMs: Int?
                 if let rawInterval = obj["intervalMs"] {
-                    if let n = asInt(rawInterval) { intervalMs = n } else { ctx.error("\(path).intervalMs", "必须是整数") }
+                    if let n = asInt(rawInterval) { intervalMs = n } else { ctx.error("\(path).intervalMs", L10n.tr("diag.codec.mustBeInt")) }
                 }
                 return .repeat(action, fireOnDown: fireOnDown, delayMs: delayMs, intervalMs: intervalMs)
 
@@ -1092,7 +1147,7 @@ public enum ProfileCodec {
                 return .continuous(continuous)
 
             default:
-                ctx.error("\(path).mode", "未知长按模式 \"\(mode)\"（可选：trigger / repeat / continuous）")
+                ctx.error("\(path).mode", L10n.tr("diag.codec.unknownHoldMode", mode))
                 return nil
             }
         }
@@ -1130,13 +1185,13 @@ public enum ProfileCodec {
         switch prefix {
         case "movePointer":
             guard let dir = Direction2D(rawValue: value) else {
-                ctx.error(path, "无效指针方向 \"\(value)\"（可选：up / down / left / right）")
+                ctx.error(path, L10n.tr("diag.codec.invalidPointerDir", value))
                 return nil
             }
             return .movePointer(dir, profile: defaultMotion.pointer)
         case "smoothScroll":
             guard let dir = ScrollDirection(rawValue: value) else {
-                ctx.error(path, "无效滚轮方向 \"\(value)\"（可选：up / down / left / right）")
+                ctx.error(path, L10n.tr("diag.codec.invalidScrollDir", value))
                 return nil
             }
             return .smoothScroll(dir, profile: defaultMotion.scroll)
@@ -1166,13 +1221,13 @@ public enum ProfileCodec {
         ctx: inout ParseContext
     ) -> ContinuousAction? {
         guard let typeStr = obj["type"] as? String else {
-            ctx.error("\(path).type", "continuous 模式必须指定 type")
+            ctx.error("\(path).type", L10n.tr("diag.codec.continuousNeedsType"))
             return nil
         }
         switch typeStr {
         case "movePointer":
             guard let dirStr = obj["direction"] as? String, let dir = Direction2D(rawValue: dirStr) else {
-                ctx.error("\(path).direction", "必须是 up / down / left / right")
+                ctx.error("\(path).direction", L10n.tr("diag.codec.mustBeDirection"))
                 return nil
             }
             var profile = defaultMotion.pointer
@@ -1180,14 +1235,14 @@ public enum ProfileCodec {
                 if let pDict = rawProfile as? [String: Any] {
                     applyPointerProfileOverlay(pDict, into: &profile, path: "\(path).profile", ctx: &ctx)
                 } else {
-                    ctx.error("\(path).profile", "必须是对象")
+                    ctx.error("\(path).profile", L10n.tr("diag.codec.mustBeObject"))
                 }
             }
             return .movePointer(dir, profile: profile)
 
         case "smoothScroll":
             guard let dirStr = obj["direction"] as? String, let dir = ScrollDirection(rawValue: dirStr) else {
-                ctx.error("\(path).direction", "必须是 up / down / left / right")
+                ctx.error("\(path).direction", L10n.tr("diag.codec.mustBeDirection"))
                 return nil
             }
             var profile = defaultMotion.scroll
@@ -1195,14 +1250,14 @@ public enum ProfileCodec {
                 if let sDict = rawProfile as? [String: Any] {
                     applyScrollProfileOverlay(sDict, into: &profile, path: "\(path).profile", ctx: &ctx)
                 } else {
-                    ctx.error("\(path).profile", "必须是对象")
+                    ctx.error("\(path).profile", L10n.tr("diag.codec.mustBeObject"))
                 }
             }
             return .smoothScroll(dir, profile: profile)
 
         case "voicePushToTalk", "voicePTT":
             guard let chordStr = obj["chord"] as? String else {
-                ctx.error("\(path).chord", "必须提供快捷键字符串")
+                ctx.error("\(path).chord", L10n.tr("diag.codec.needsChordString"))
                 return nil
             }
             switch KeyChordDSL.parseChord(chordStr) {
@@ -1214,7 +1269,7 @@ public enum ProfileCodec {
 
         case "holdChord":
             guard let chordStr = obj["chord"] as? String else {
-                ctx.error("\(path).chord", "必须提供快捷键字符串")
+                ctx.error("\(path).chord", L10n.tr("diag.codec.needsChordString"))
                 return nil
             }
             switch KeyChordDSL.parseChord(chordStr) {
@@ -1228,7 +1283,7 @@ public enum ProfileCodec {
             return .peekOverview
 
         default:
-            ctx.error("\(path).type", "未知持续动作类型 \"\(typeStr)\"")
+            ctx.error("\(path).type", L10n.tr("diag.codec.unknownContinuousType", typeStr))
             return nil
         }
     }
@@ -1238,18 +1293,18 @@ public enum ProfileCodec {
             return parseActionShorthand(str, path: path, ctx: &ctx)
         }
         guard let obj = raw as? [String: Any] else {
-            ctx.error(path, "动作必须是字符串简写或对象")
+            ctx.error(path, L10n.tr("diag.codec.actionMustBeStringOrObject"))
             return nil
         }
         guard let typeStr = obj["type"] as? String else {
-            ctx.error("\(path).type", "动作对象必须包含 type 字段")
+            ctx.error("\(path).type", L10n.tr("diag.codec.actionNeedsType"))
             return nil
         }
 
         switch typeStr {
         case "key", "keyChord":
             guard let chordStr = obj["chord"] as? String else {
-                ctx.error("\(path).chord", "key 动作必须提供 chord 字符串")
+                ctx.error("\(path).chord", L10n.tr("diag.codec.keyNeedsChord"))
                 return nil
             }
             switch KeyChordDSL.parseChord(chordStr) {
@@ -1261,43 +1316,43 @@ public enum ProfileCodec {
 
         case "mouse", "mouseClick":
             guard let btnStr = obj["button"] as? String, let btn = MouseButton(rawValue: btnStr) else {
-                ctx.error("\(path).button", "mouse 动作的 button 必须是 left / right / middle")
+                ctx.error("\(path).button", L10n.tr("diag.codec.invalidMouseButton"))
                 return nil
             }
             return .input(.mouseClick(btn))
 
         case "scroll", "scrollStep":
             guard let dirStr = obj["direction"] as? String, let dir = ScrollDirection(rawValue: dirStr) else {
-                ctx.error("\(path).direction", "direction 必须是 up / down / left / right")
+                ctx.error("\(path).direction", L10n.tr("diag.codec.invalidDirectionField"))
                 return nil
             }
             guard let pixels = asInt(obj["pixels"]) else {
-                ctx.error("\(path).pixels", "pixels 必须是整数")
+                ctx.error("\(path).pixels", L10n.tr("diag.codec.pixelsMustBeInt"))
                 return nil
             }
             return .input(.scrollStep(dir, pixels: pixels))
 
         case "media", "mediaKey":
             guard let keyStr = obj["key"] as? String, let media = MediaKey(rawValue: keyStr) else {
-                ctx.error("\(path).key", "未知媒体键（可选：volumeUp / volumeDown / mute / brightnessUp / brightnessDown / playPause / nextTrack / previousTrack）")
+                ctx.error("\(path).key", L10n.tr("diag.codec.unknownMediaKey"))
                 return nil
             }
             return .input(.mediaKey(media))
 
         case "os":
             guard let name = obj["name"] as? String else {
-                ctx.error("\(path).name", "os 动作必须提供 name 字段")
+                ctx.error("\(path).name", L10n.tr("diag.codec.osNeedsName"))
                 return nil
             }
             guard let osAct = parseSimpleOSAction(name) else {
-                ctx.error("\(path).name", "未知原生系统动作 \"\(name)\"")
+                ctx.error("\(path).name", L10n.tr("diag.codec.unknownOSAction", name))
                 return nil
             }
             return .os(osAct)
 
         case "voiceToggle":
             guard let chordStr = obj["chord"] as? String else {
-                ctx.error("\(path).chord", "voiceToggle 必须提供 chord 字符串")
+                ctx.error("\(path).chord", L10n.tr("diag.codec.voiceToggleNeedsChord"))
                 return nil
             }
             var tapCount = 1
@@ -1305,7 +1360,7 @@ public enum ProfileCodec {
                 if let n = asInt(rawTapCount) {
                     tapCount = n
                 } else {
-                    ctx.error("\(path).tapCount", "tapCount 必须是整数")
+                    ctx.error("\(path).tapCount", L10n.tr("diag.codec.tapCountMustBeInt"))
                     return nil
                 }
             }
@@ -1322,7 +1377,7 @@ public enum ProfileCodec {
                 case "systemDefault": return .os(.setVoiceMicSource(.systemDefault))
                 case "remoteMic": return .os(.setVoiceMicSource(.remoteMic))
                 default:
-                    ctx.error("\(path).source", "source 可选值：systemDefault / remoteMic；指定物理麦请填 deviceUID 与 deviceName")
+                    ctx.error("\(path).source", L10n.tr("diag.codec.invalidVoiceSource"))
                     return nil
                 }
             }
@@ -1330,19 +1385,19 @@ public enum ProfileCodec {
                 let name = (obj["deviceName"] as? String) ?? uid
                 return .os(.setVoiceMicSource(.audioDevice(uid: uid, name: name)))
             }
-            ctx.error(path, "setVoiceMic 必须提供 source 或 deviceUID")
+            ctx.error(path, L10n.tr("diag.codec.setVoiceMicNeedsField"))
             return nil
 
         case "activateApp":
             guard let bundleID = obj["bundleID"] as? String, !bundleID.isEmpty else {
-                ctx.error("\(path).bundleID", "activateApp 必须提供非空 bundleID")
+                ctx.error("\(path).bundleID", L10n.tr("diag.codec.activateAppNeedsBundleID"))
                 return nil
             }
             return .os(.activateApp(bundleID: bundleID))
 
         case "runCommand":
             guard let executable = obj["executable"] as? String, !executable.isEmpty else {
-                ctx.error("\(path).executable", "runCommand 必须提供非空 executable 路径")
+                ctx.error("\(path).executable", L10n.tr("diag.codec.runCommandNeedsExecutable"))
                 return nil
             }
             var args: [String] = []
@@ -1352,11 +1407,11 @@ public enum ProfileCodec {
                         if let s = item as? String {
                             args.append(s)
                         } else {
-                            ctx.error("\(path).arguments[\(i)]", "参数必须是字符串")
+                            ctx.error("\(path).arguments[\(i)]", L10n.tr("diag.codec.argMustBeString"))
                         }
                     }
                 } else {
-                    ctx.error("\(path).arguments", "arguments 必须是字符串数组")
+                    ctx.error("\(path).arguments", L10n.tr("diag.codec.argsMustBeStringArray"))
                 }
             }
             let label = obj["label"] as? String
@@ -1364,14 +1419,14 @@ public enum ProfileCodec {
 
         case "setLayer":
             guard let layer = obj["layer"] as? String, !layer.isEmpty else {
-                ctx.error("\(path).layer", "setLayer 必须提供 layer 字符串")
+                ctx.error("\(path).layer", L10n.tr("diag.codec.setLayerNeedsLayer"))
                 return nil
             }
             return .engine(.setLayer(LayerID(layer)))
 
         case "toggleLayer":
             guard let layer = obj["layer"] as? String, !layer.isEmpty else {
-                ctx.error("\(path).layer", "toggleLayer 必须提供 layer 字符串")
+                ctx.error("\(path).layer", L10n.tr("diag.codec.toggleLayerNeedsLayer"))
                 return nil
             }
             return .engine(.toggleLayer(LayerID(layer)))
@@ -1385,7 +1440,7 @@ public enum ProfileCodec {
 
         case "pushTransient":
             guard let layer = obj["layer"] as? String, !layer.isEmpty else {
-                ctx.error("\(path).layer", "pushTransient 必须提供 layer 字符串")
+                ctx.error("\(path).layer", L10n.tr("diag.codec.pushTransientNeedsLayer"))
                 return nil
             }
             let timeoutMs: Int?
@@ -1393,7 +1448,7 @@ public enum ProfileCodec {
                 if let n = asInt(rawT) {
                     timeoutMs = n
                 } else {
-                    ctx.error("\(path).timeoutMs", "timeoutMs 必须是整数")
+                    ctx.error("\(path).timeoutMs", L10n.tr("diag.codec.timeoutMustBeInt"))
                     timeoutMs = nil
                 }
             } else {
@@ -1409,7 +1464,7 @@ public enum ProfileCodec {
 
         case "openTool":
             guard let tool = obj["tool"] as? String, !tool.isEmpty else {
-                ctx.error("\(path).tool", "openTool 必须提供 tool 字符串")
+                ctx.error("\(path).tool", L10n.tr("diag.codec.openToolNeedsTool"))
                 return nil
             }
             return .engine(.openTool(ToolID(tool)))
@@ -1419,12 +1474,12 @@ public enum ProfileCodec {
 
         case "macro":
             guard let rawSteps = obj["steps"] as? [Any] else {
-                ctx.error("\(path).steps", "macro 必须提供 steps 数组")
+                ctx.error("\(path).steps", L10n.tr("diag.codec.macroNeedsSteps"))
                 return nil
             }
             var defaultDelayMs = 16
             if let rawDelay = obj["defaultDelayMs"] {
-                if let n = asInt(rawDelay) { defaultDelayMs = n } else { ctx.error("\(path).defaultDelayMs", "必须是整数") }
+                if let n = asInt(rawDelay) { defaultDelayMs = n } else { ctx.error("\(path).defaultDelayMs", L10n.tr("diag.codec.mustBeInt")) }
             }
             let label = obj["label"] as? String
             var steps: [MacroStep] = []
@@ -1434,7 +1489,7 @@ public enum ProfileCodec {
                     if let ms = asInt(delayVal) {
                         steps.append(.delay(ms: ms))
                     } else {
-                        ctx.error("\(sPath).delayMs", "delayMs 必须是整数")
+                        ctx.error("\(sPath).delayMs", L10n.tr("diag.codec.delayMustBeInt"))
                     }
                     continue
                 }
@@ -1445,15 +1500,15 @@ public enum ProfileCodec {
                 case .os(let os):
                     steps.append(.os(os))
                 case .engine:
-                    ctx.error(sPath, "macro 步骤不支持 engine 类调度动作")
+                    ctx.error(sPath, L10n.tr("diag.codec.macroNoEngine"))
                 case .macro:
-                    ctx.error(sPath, "macro 步骤不允许嵌套 macro")
+                    ctx.error(sPath, L10n.tr("diag.codec.macroNoNesting"))
                 }
             }
             return .macro(MacroAction(steps: steps, defaultDelayMs: defaultDelayMs, label: label))
 
         default:
-            ctx.error("\(path).type", "未知动作类型 \"\(typeStr)\"")
+            ctx.error("\(path).type", L10n.tr("diag.codec.unknownActionType", typeStr))
             return nil
         }
     }
@@ -1469,7 +1524,7 @@ public enum ProfileCodec {
         }
 
         guard let colonIdx = trimmed.firstIndex(of: ":") else {
-            ctx.error(path, "无效动作简写 \"\(trimmed)\"（格式如 \"key:cmd+w\"、\"mouse:left\"、\"os:missionControl\"）")
+            ctx.error(path, L10n.tr("diag.codec.invalidActionShorthand", trimmed))
             return nil
         }
         let prefix = String(trimmed[..<colonIdx])
@@ -1485,19 +1540,19 @@ public enum ProfileCodec {
             }
         case "mouse":
             guard let btn = MouseButton(rawValue: value) else {
-                ctx.error(path, "无效鼠标按键 \"\(value)\"（可选：left / right / middle）")
+                ctx.error(path, L10n.tr("diag.codec.invalidMouseShorthand", value))
                 return nil
             }
             return .input(.mouseClick(btn))
         case "media":
             guard let media = MediaKey(rawValue: value) else {
-                ctx.error(path, "无效媒体键 \"\(value)\"")
+                ctx.error(path, L10n.tr("diag.codec.invalidMediaShorthand", value))
                 return nil
             }
             return .input(.mediaKey(media))
         case "os":
             guard let osAct = parseSimpleOSAction(value) else {
-                ctx.error(path, "无效原生系统动作 \"\(value)\"")
+                ctx.error(path, L10n.tr("diag.codec.invalidOSShorthand", value))
                 return nil
             }
             return .os(osAct)
@@ -1508,7 +1563,7 @@ public enum ProfileCodec {
                 chordPart = String(value[..<starIdx])
                 let countPart = String(value[value.index(after: starIdx)...]).trimmingCharacters(in: .whitespacesAndNewlines)
                 guard let parsedCount = Int(countPart) else {
-                    ctx.error(path, "voiceToggle 重复次数必须是整数（格式如 \"voiceToggle:fn*2\"）")
+                    ctx.error(path, L10n.tr("diag.codec.voiceToggleRepeatMustBeInt"))
                     return nil
                 }
                 tapCount = parsedCount
@@ -1527,24 +1582,24 @@ public enum ProfileCodec {
             case "systemDefault": return .os(.setVoiceMicSource(.systemDefault))
             case "remoteMic": return .os(.setVoiceMicSource(.remoteMic))
             default:
-                ctx.error(path, "setVoiceMic 简写仅支持 systemDefault / remoteMic")
+                ctx.error(path, L10n.tr("diag.codec.setVoiceMicShorthandOnly"))
                 return nil
             }
         case "app":
             guard !value.isEmpty else {
-                ctx.error(path, "app 简写缺少 bundleID")
+                ctx.error(path, L10n.tr("diag.codec.appShorthandMissingID"))
                 return nil
             }
             return .os(.activateApp(bundleID: value))
         case "layer":
             guard !value.isEmpty else {
-                ctx.error(path, "layer 简写缺少目标层 ID")
+                ctx.error(path, L10n.tr("diag.codec.layerShorthandMissingID"))
                 return nil
             }
             return .engine(.setLayer(LayerID(value)))
         case "toggleLayer":
             guard !value.isEmpty else {
-                ctx.error(path, "toggleLayer 简写缺少目标层 ID")
+                ctx.error(path, L10n.tr("diag.codec.toggleLayerShorthandMissingID"))
                 return nil
             }
             return .engine(.toggleLayer(LayerID(value)))
@@ -1556,23 +1611,23 @@ public enum ProfileCodec {
                 if let n = Int(value), n != 0 {
                     return .engine(.cycleLayer(step: n))
                 }
-                ctx.error(path, "cycleLayer 简写仅支持 next / prev 或非零整数")
+                ctx.error(path, L10n.tr("diag.codec.cycleLayerShorthandInvalid"))
                 return nil
             }
         case "transient":
             guard !value.isEmpty else {
-                ctx.error(path, "transient 简写缺少目标层 ID")
+                ctx.error(path, L10n.tr("diag.codec.transientShorthandMissingID"))
                 return nil
             }
             return .engine(.pushTransient(LayerID(value), timeoutMs: nil))
         case "tool":
             guard !value.isEmpty else {
-                ctx.error(path, "tool 简写缺少工具 ID")
+                ctx.error(path, L10n.tr("diag.codec.toolShorthandMissingID"))
                 return nil
             }
             return .engine(.openTool(ToolID(value)))
         default:
-            ctx.error(path, "未知动作前缀 \"\(prefix):\"（来源：\"\(trimmed)\"）")
+            ctx.error(path, L10n.tr("diag.codec.unknownActionPrefix", prefix, trimmed))
             return nil
         }
     }
@@ -1813,24 +1868,24 @@ public enum ProfileCodec {
         ctx: inout ParseContext
     ) -> GridLevelSpec? {
         guard let obj = raw as? [String: Any] else {
-            ctx.error(path, "网格分级必须是对象")
+            ctx.error(path, L10n.tr("diag.codec.gridLevelMustBeObject"))
             return nil
         }
 
         let explicitMode = obj["mode"] as? String
         if obj["mode"] != nil, explicitMode == nil {
-            ctx.error("\(path).mode", "必须是字符串（\"single\" 或 \"combo\"）")
+            ctx.error("\(path).mode", L10n.tr("diag.codec.gridModeMustBeString"))
             return nil
         }
 
         let isCombo = explicitMode == "combo" || (explicitMode == nil && (obj["stage0"] != nil || obj["stage1"] != nil))
         if isCombo {
             guard let rawStage0 = obj["stage0"] else {
-                ctx.error("\(path).stage0", "combo 模式必须提供 stage0")
+                ctx.error("\(path).stage0", L10n.tr("diag.codec.comboNeedsStage0"))
                 return nil
             }
             guard let rawStage1 = obj["stage1"] else {
-                ctx.error("\(path).stage1", "combo 模式必须提供 stage1")
+                ctx.error("\(path).stage1", L10n.tr("diag.codec.comboNeedsStage1"))
                 return nil
             }
             let s0 = parseGridStageSpec(rawStage0, path: "\(path).stage0", ctx: &ctx)
@@ -1840,7 +1895,7 @@ public enum ProfileCodec {
         }
 
         if let explicitMode, explicitMode != "single" {
-            ctx.error("\(path).mode", "未知网格分级模式 \"\(explicitMode)\"（仅支持 \"single\" 或 \"combo\"）")
+            ctx.error("\(path).mode", L10n.tr("diag.codec.unknownGridMode", explicitMode))
             return nil
         }
 
@@ -1858,19 +1913,19 @@ public enum ProfileCodec {
         ctx: inout ParseContext
     ) -> GridStageSpec? {
         guard let obj = raw as? [String: Any] else {
-            ctx.error(path, "网格阶段定义必须是对象")
+            ctx.error(path, L10n.tr("diag.codec.gridStageMustBeObject"))
             return nil
         }
         guard let rows = asInt(obj["rows"]), rows >= 1 else {
-            ctx.error("\(path).rows", "必须是正整数")
+            ctx.error("\(path).rows", L10n.tr("diag.codec.mustBePositiveInt"))
             return nil
         }
         guard let cols = asInt(obj["cols"]), cols >= 1 else {
-            ctx.error("\(path).cols", "必须是正整数")
+            ctx.error("\(path).cols", L10n.tr("diag.codec.mustBePositiveInt"))
             return nil
         }
         guard let rawKeys = obj["keys"] as? [Any] else {
-            ctx.error("\(path).keys", "必须是按键名字符串数组")
+            ctx.error("\(path).keys", L10n.tr("diag.codec.mustBeKeyNameArray"))
             return nil
         }
         var keys: [KeyID] = []
@@ -1878,20 +1933,20 @@ public enum ProfileCodec {
             if let s = item as? String, !s.isEmpty {
                 keys.append(KeyID(s))
             } else {
-                ctx.error("\(path).keys[\(idx)]", "必须是非空按键名")
+                ctx.error("\(path).keys[\(idx)]", L10n.tr("diag.codec.mustBeNonEmptyKeyName"))
             }
         }
         var labels: [String] = []
         if let rawLabels = obj["labels"] {
             guard let arr = rawLabels as? [Any] else {
-                ctx.error("\(path).labels", "必须是字符串数组")
+                ctx.error("\(path).labels", L10n.tr("diag.codec.mustBeStringArray"))
                 return nil
             }
             for (idx, item) in arr.enumerated() {
                 if let s = item as? String {
                     labels.append(s)
                 } else {
-                    ctx.error("\(path).labels[\(idx)]", "必须是字符串")
+                    ctx.error("\(path).labels[\(idx)]", L10n.tr("diag.codec.mustBeString"))
                 }
             }
         } else {
@@ -1939,11 +1994,11 @@ public enum ProfileCodec {
             for (idx, item) in pageArray.enumerated() {
                 let pPath = "tools.virtualKeyboard.pages[\(idx)]"
                 guard let obj = item as? [String: Any] else {
-                    ctx.error(pPath, "页面定义必须是对象")
+                    ctx.error(pPath, L10n.tr("diag.codec.pageMustBeObject"))
                     continue
                 }
                 guard let id = obj["id"] as? String, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                    ctx.error("\(pPath).id", "页面对象必须提供非空 id")
+                    ctx.error("\(pPath).id", L10n.tr("diag.codec.pageNeedsID"))
                     continue
                 }
                 if let parsed = parseVirtualKeyboardPage(
@@ -1962,7 +2017,7 @@ public enum ProfileCodec {
 
         // Form B: Keyed object map by page ID for VS-Code-style incremental override / hide (`null`) / add
         guard let pagesDict = rawPages as? [String: Any] else {
-            ctx.error("tools.virtualKeyboard.pages", "必须是按页面 ID 映射的对象或完整页面数组")
+            ctx.error("tools.virtualKeyboard.pages", L10n.tr("diag.codec.pagesMustBeMapOrArray"))
             return
         }
 
@@ -1978,7 +2033,7 @@ public enum ProfileCodec {
                 continue
             }
             guard let obj = rawVal as? [String: Any] else {
-                ctx.error(pPath, "页面定义必须是对象或 null")
+                ctx.error(pPath, L10n.tr("diag.codec.pageMustBeObjectOrNull"))
                 continue
             }
             if let merged = parseVirtualKeyboardPage(
@@ -2004,7 +2059,7 @@ public enum ProfileCodec {
         ctx: inout ParseContext
     ) {
         guard let arr = rawPageOrder as? [Any] else {
-            ctx.error("tools.virtualKeyboard.pageOrder", "必须是页面 ID 字符串数组")
+            ctx.error("tools.virtualKeyboard.pageOrder", L10n.tr("diag.codec.pageOrderMustBeStringArray"))
             return
         }
         let byID = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0) })
@@ -2012,11 +2067,11 @@ public enum ProfileCodec {
         var seen = Set<String>()
         for (idx, item) in arr.enumerated() {
             guard let id = item as? String, !id.isEmpty else {
-                ctx.error("tools.virtualKeyboard.pageOrder[\(idx)]", "必须是非空页面 ID")
+                ctx.error("tools.virtualKeyboard.pageOrder[\(idx)]", L10n.tr("diag.codec.pageIDNonEmpty"))
                 continue
             }
             guard let page = byID[id] else {
-                ctx.error("tools.virtualKeyboard.pageOrder[\(idx)]", "引用的页面 \"\(id)\" 不存在")
+                ctx.error("tools.virtualKeyboard.pageOrder[\(idx)]", L10n.tr("diag.codec.pageNotFound", id))
                 continue
             }
             if seen.insert(id).inserted {
@@ -2035,17 +2090,17 @@ public enum ProfileCodec {
     ) -> VirtualKeyboardPageSpec? {
         let allowed: Set<String> = ["id", "name", "rows", "cols", "replace", "includeModifierRow", "grid", "cells"]
         for k in obj.keys.sorted() where !allowed.contains(k) {
-            ctx.warning("\(path).\(k)", "未知虚拟键盘页面字段 \"\(k)\"，已忽略")
+            ctx.warning("\(path).\(k)", L10n.tr("diag.codec.unknownVKPageField", k))
         }
 
         var replaceAll = false
         if let rawReplace = obj["replace"] {
-            if let b = asBool(rawReplace) { replaceAll = b } else { ctx.error("\(path).replace", "必须是布尔值") }
+            if let b = asBool(rawReplace) { replaceAll = b } else { ctx.error("\(path).replace", L10n.tr("diag.codec.mustBeBool")) }
         }
 
         var includeModifierRow = false
         if let rawModRow = obj["includeModifierRow"] {
-            if let b = asBool(rawModRow) { includeModifierRow = b } else { ctx.error("\(path).includeModifierRow", "必须是布尔值") }
+            if let b = asBool(rawModRow) { includeModifierRow = b } else { ctx.error("\(path).includeModifierRow", L10n.tr("diag.codec.mustBeBool")) }
         }
 
         var name = existing?.name ?? id
@@ -2053,26 +2108,26 @@ public enum ProfileCodec {
             if let s = rawName as? String {
                 name = s
             } else {
-                ctx.error("\(path).name", "必须是字符串")
+                ctx.error("\(path).name", L10n.tr("diag.codec.mustBeString"))
             }
         }
 
         // Case 1: 2D row matrix `grid: [[Cell | null]]`
         if let rawGrid = obj["grid"] {
             guard let rowList = rawGrid as? [Any], !rowList.isEmpty else {
-                ctx.error("\(path).grid", "必须是非空二维数组")
+                ctx.error("\(path).grid", L10n.tr("diag.codec.mustBeNonEmpty2DArray"))
                 return nil
             }
             var parsedCells: [VirtualKeyboardCell] = []
             var expectedCols: Int?
             for (rIdx, rawRow) in rowList.enumerated() {
                 guard let colList = rawRow as? [Any], !colList.isEmpty else {
-                    ctx.error("\(path).grid[\(rIdx)]", "每一行必须是非空数组")
+                    ctx.error("\(path).grid[\(rIdx)]", L10n.tr("diag.codec.eachRowNonEmptyArray"))
                     return nil
                 }
                 if let exp = expectedCols {
                     if colList.count != exp {
-                        ctx.error("\(path).grid[\(rIdx)]", "列数（\(colList.count)）与第 0 行列数（\(exp)）不一致")
+                        ctx.error("\(path).grid[\(rIdx)]", L10n.tr("diag.codec.colCountMismatch", colList.count, exp))
                         return nil
                     }
                 } else {
@@ -2093,14 +2148,14 @@ public enum ProfileCodec {
                     parsedCells.append(contentsOf: VirtualKeyboardConfig.sharedModifierRow)
                     rowsCount += 1
                 } else {
-                    ctx.error("\(path).includeModifierRow", "includeModifierRow 仅适用于 \(VirtualKeyboardConfig.sharedModifierRow.count) 列布局（当前为 \(colsCount) 列）")
+                    ctx.error("\(path).includeModifierRow", L10n.tr("diag.codec.includeModRowColsCount", VirtualKeyboardConfig.sharedModifierRow.count, colsCount))
                 }
             }
             if let explicitRows = asInt(obj["rows"]), explicitRows != rowsCount {
-                ctx.error("\(path).rows", "显式 rows（\(explicitRows)）与 grid 实际行数（\(rowsCount)）不一致")
+                ctx.error("\(path).rows", L10n.tr("diag.codec.rowsMismatch", explicitRows, rowsCount))
             }
             if let explicitCols = asInt(obj["cols"]), explicitCols != colsCount {
-                ctx.error("\(path).cols", "显式 cols（\(explicitCols)）与 grid 实际列数（\(colsCount)）不一致")
+                ctx.error("\(path).cols", L10n.tr("diag.codec.colsMismatch", explicitCols, colsCount))
             }
             return VirtualKeyboardPageSpec(id: id, name: name, rows: rowsCount, cols: colsCount, cells: parsedCells)
         }
@@ -2110,11 +2165,11 @@ public enum ProfileCodec {
             var rowsCount = asInt(obj["rows"]) ?? existing?.rows ?? 0
             let colsCount = asInt(obj["cols"]) ?? existing?.cols ?? 0
             guard rowsCount >= 1 else {
-                ctx.error("\(path).rows", "使用扁平 cells 数组时必须提供正整数 rows")
+                ctx.error("\(path).rows", L10n.tr("diag.codec.flatCellsNeedRows"))
                 return nil
             }
             guard colsCount >= 1 else {
-                ctx.error("\(path).cols", "使用扁平 cells 数组时必须提供正整数 cols")
+                ctx.error("\(path).cols", L10n.tr("diag.codec.flatCellsNeedCols"))
                 return nil
             }
             var parsedCells: [VirtualKeyboardCell] = []
@@ -2131,7 +2186,7 @@ public enum ProfileCodec {
                     parsedCells.append(contentsOf: VirtualKeyboardConfig.sharedModifierRow)
                     rowsCount += 1
                 } else {
-                    ctx.error("\(path).includeModifierRow", "includeModifierRow 仅适用于 \(VirtualKeyboardConfig.sharedModifierRow.count) 列布局")
+                    ctx.error("\(path).includeModifierRow", L10n.tr("diag.codec.includeModRowCols", VirtualKeyboardConfig.sharedModifierRow.count))
                 }
             }
             return VirtualKeyboardPageSpec(id: id, name: name, rows: rowsCount, cols: colsCount, cells: parsedCells)
@@ -2141,10 +2196,10 @@ public enum ProfileCodec {
         var rowsCount = existing?.rows ?? 5
         var colsCount = existing?.cols ?? 10
         if let rawR = obj["rows"] {
-            if let r = asInt(rawR), r >= 1 { rowsCount = r } else { ctx.error("\(path).rows", "必须是正整数") }
+            if let r = asInt(rawR), r >= 1 { rowsCount = r } else { ctx.error("\(path).rows", L10n.tr("diag.codec.mustBePositiveInt")) }
         }
         if let rawC = obj["cols"] {
-            if let c = asInt(rawC), c >= 1 { colsCount = c } else { ctx.error("\(path).cols", "必须是正整数") }
+            if let c = asInt(rawC), c >= 1 { colsCount = c } else { ctx.error("\(path).cols", L10n.tr("diag.codec.mustBePositiveInt")) }
         }
 
         var cells: [VirtualKeyboardCell]
@@ -2162,17 +2217,17 @@ public enum ProfileCodec {
 
         if let rawCellsObj = obj["cells"] {
             guard let patchMap = rawCellsObj as? [String: Any] else {
-                ctx.error("\(path).cells", "必须是坐标补丁对象（如 { \"r1c8\": ... }）或单元格数组")
+                ctx.error("\(path).cells", L10n.tr("diag.codec.cellsMustBePatchOrArray"))
                 return nil
             }
             for coordKey in patchMap.keys.sorted() {
                 let cPath = "\(path).cells.\(coordKey)"
                 guard let (r, c) = parseGridCoordinate(coordKey) else {
-                    ctx.error(cPath, "无效坐标键 \"\(coordKey)\"（支持格式：\"r1c8\" 或 \"1,8\"）")
+                    ctx.error(cPath, L10n.tr("diag.codec.invalidCoordKey", coordKey))
                     continue
                 }
                 guard r >= 0, r < rowsCount, c >= 0, c < colsCount else {
-                    ctx.error(cPath, "坐标 (\(r), \(c)) 超出页面范围（\(rowsCount)×\(colsCount)）")
+                    ctx.error(cPath, L10n.tr("diag.codec.coordOutOfRange", r, c, rowsCount, colsCount))
                     continue
                 }
                 if let cell = parseVirtualKeyboardCell(patchMap[coordKey] as Any, path: cPath, ctx: &ctx) {
@@ -2180,7 +2235,7 @@ public enum ProfileCodec {
                 }
             }
         } else if existing == nil {
-            ctx.error(path, "新增虚拟键盘页面必须提供 grid 或 cells")
+            ctx.error(path, L10n.tr("diag.codec.newPageNeedsGridOrCells"))
             return nil
         }
 
@@ -2217,11 +2272,11 @@ public enum ProfileCodec {
             if str.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 return .empty
             }
-            ctx.error(path, "单元格必须是对象、null 或空字符串（不能直接写非空字符串 \"\(str)\"）")
+            ctx.error(path, L10n.tr("diag.codec.cellNonEmptyString", str))
             return nil
         }
         guard let obj = raw as? [String: Any] else {
-            ctx.error(path, "单元格必须是对象或 null")
+            ctx.error(path, L10n.tr("diag.codec.cellMustBeObjectOrNull"))
             return nil
         }
 
@@ -2230,17 +2285,17 @@ public enum ProfileCodec {
             "action", "absorbsModifiers", "control", "modifier",
         ]
         for k in obj.keys.sorted() where !allowed.contains(k) {
-            ctx.warning("\(path).\(k)", "未知单元格字段 \"\(k)\"，已忽略")
+            ctx.warning("\(path).\(k)", L10n.tr("diag.codec.unknownCellField", k))
         }
 
         let hasAction = obj["action"] != nil && !(obj["action"] is NSNull)
         let hasControl = obj["control"] != nil && !(obj["control"] is NSNull)
         if hasAction && hasControl {
-            ctx.error(path, "单元格不能同时指定 action 与 control")
+            ctx.error(path, L10n.tr("diag.codec.cellBothActionAndControl"))
             return nil
         }
         if !hasAction && !hasControl {
-            ctx.error(path, "单元格必须指定 action 或 control")
+            ctx.error(path, L10n.tr("diag.codec.cellNeedsActionOrControl"))
             return nil
         }
 
@@ -2249,7 +2304,7 @@ public enum ProfileCodec {
             if let s = rawLabel as? String {
                 explicitLabel = s
             } else {
-                ctx.error("\(path).label", "必须是字符串")
+                ctx.error("\(path).label", L10n.tr("diag.codec.mustBeString"))
                 return nil
             }
         } else {
@@ -2258,20 +2313,20 @@ public enum ProfileCodec {
 
         var shiftedLabel: String?
         if let rawShifted = obj["shiftedLabel"], !(rawShifted is NSNull) {
-            if let s = rawShifted as? String { shiftedLabel = s } else { ctx.error("\(path).shiftedLabel", "必须是字符串") }
+            if let s = rawShifted as? String { shiftedLabel = s } else { ctx.error("\(path).shiftedLabel", L10n.tr("diag.codec.mustBeString")) }
         }
         var chineseLabel: String?
         if let rawZh = obj["chineseLabel"], !(rawZh is NSNull) {
-            if let s = rawZh as? String { chineseLabel = s } else { ctx.error("\(path).chineseLabel", "必须是字符串") }
+            if let s = rawZh as? String { chineseLabel = s } else { ctx.error("\(path).chineseLabel", L10n.tr("diag.codec.mustBeString")) }
         }
         var chineseShiftedLabel: String?
         if let rawZhShift = obj["chineseShiftedLabel"], !(rawZhShift is NSNull) {
-            if let s = rawZhShift as? String { chineseShiftedLabel = s } else { ctx.error("\(path).chineseShiftedLabel", "必须是字符串") }
+            if let s = rawZhShift as? String { chineseShiftedLabel = s } else { ctx.error("\(path).chineseShiftedLabel", L10n.tr("diag.codec.mustBeString")) }
         }
 
         if hasControl {
             guard let ctrlStr = obj["control"] as? String else {
-                ctx.error("\(path).control", "必须是字符串")
+                ctx.error("\(path).control", L10n.tr("diag.codec.mustBeString"))
                 return nil
             }
             let control: VirtualKeyboardControl
@@ -2280,33 +2335,33 @@ public enum ProfileCodec {
                 return .empty
             } else if ctrlStr == "clearModifiers" {
                 control = .clearModifiers
-                defaultLabel = "清饰"
+                defaultLabel = "Clr"
             } else if ctrlStr == "cycleDockPosition" {
                 control = .cycleDockPosition
-                defaultLabel = "移位"
+                defaultLabel = "Dock"
             } else if ctrlStr == "switchMonitor" {
                 control = .switchMonitor
-                defaultLabel = "切屏"
+                defaultLabel = "Disp"
             } else if ctrlStr == "dismiss" {
                 control = .dismiss
-                defaultLabel = "退出"
+                defaultLabel = "Exit"
             } else if ctrlStr == "modifier" {
                 guard let modStr = obj["modifier"] as? String, let mod = KeyChordDSL.parseModifier(modStr) else {
-                    ctx.error("\(path).modifier", "control=\"modifier\" 时必须提供有效修饰键名")
+                    ctx.error("\(path).modifier", L10n.tr("diag.codec.modifierControlNeedsMod"))
                     return nil
                 }
                 control = .modifier(mod)
-                defaultLabel = mod.shortSymbol
+                defaultLabel = mod.canonicalSymbol
             } else if ctrlStr.hasPrefix("modifier:") {
                 let modStr = String(ctrlStr.dropFirst("modifier:".count))
                 guard let mod = KeyChordDSL.parseModifier(modStr) else {
-                    ctx.error("\(path).control", "无效修饰键 \"\(modStr)\"")
+                    ctx.error("\(path).control", L10n.tr("diag.codec.invalidModifier", modStr))
                     return nil
                 }
                 control = .modifier(mod)
-                defaultLabel = mod.shortSymbol
+                defaultLabel = mod.canonicalSymbol
             } else {
-                ctx.error("\(path).control", "未知虚拟键盘控制类型 \"\(ctrlStr)\"")
+                ctx.error("\(path).control", L10n.tr("diag.codec.unknownVKControl", ctrlStr))
                 return nil
             }
 
@@ -2328,7 +2383,7 @@ public enum ProfileCodec {
             if let b = asBool(rawAbsorb) {
                 absorbsModifiers = b
             } else {
-                ctx.error("\(path).absorbsModifiers", "必须是布尔值")
+                ctx.error("\(path).absorbsModifiers", L10n.tr("diag.codec.mustBeBool"))
                 absorbsModifiers = false
             }
         } else {

@@ -186,14 +186,14 @@ struct OverviewOverlayView: View {
                 HStack(spacing: KM.Space.sm) {
                     RC003LegendSegment(
                         alternatives: [[.left, .right], [.volUp, .volDown]],
-                        label: "切换",
+                        label: L10n.tr("overview.footer.switch"),
                         iconSize: 13,
                         font: KM.TypeScale.label(.regular)
                     )
                     RC003LegendDot()
                     RC003LegendSegment(
                         [.up, .down],
-                        label: "切组",
+                        label: L10n.tr("overview.footer.group"),
                         iconSize: 13,
                         font: KM.TypeScale.label(.regular)
                     )
@@ -203,7 +203,7 @@ struct OverviewOverlayView: View {
                         RC003LegendDot()
                         RC003LegendSegment(
                             [.ok],
-                            label: "启动「\(hud.overviewTitle)」",
+                            label: L10n.tr("overview.footer.launchTool", hud.overviewTitle),
                             iconSize: 13,
                             font: KM.TypeScale.label(.regular)
                         )
@@ -211,7 +211,7 @@ struct OverviewOverlayView: View {
                         RC003LegendDot()
                         RC003LegendSegment(
                             [.ok],
-                            label: "切至「\(hud.overviewTitle)」",
+                            label: L10n.tr("overview.footer.switchLayer", hud.overviewTitle),
                             iconSize: 13,
                             font: KM.TypeScale.label(.regular)
                         )
@@ -222,23 +222,23 @@ struct OverviewOverlayView: View {
                     RC003LegendDot()
                     RC003LegendSegment(
                         alternatives: [[.back], [.power]],
-                        label: "关闭",
+                        label: L10n.tr("overview.footer.close"),
                         iconSize: 13,
                         font: KM.TypeScale.label(.regular)
                     )
                 }
             } else if case .transient = hud.source {
-                Text("按下目标键执行命令 · 未绑定键或超时自动关闭")
+                Text(L10n.tr("overview.footer.transientHint"))
                     .font(KM.TypeScale.label(.regular))
                     .foregroundStyle(KM.Overlay.inkSecondary)
             } else {
                 HStack(spacing: KM.Space.xxs) {
-                    Text("长按")
+                    Text(L10n.tr("overview.footer.holdPrefix"))
                         .font(KM.TypeScale.label(.regular))
                         .foregroundStyle(KM.Overlay.inkSecondary)
                     RC003KeyIcon(key: .power, size: 13)
                         .foregroundStyle(KM.Overlay.inkPrimary)
-                    Text("打开总览")
+                    Text(L10n.tr("overview.footer.holdSuffix"))
                         .font(KM.TypeScale.label(.regular))
                         .foregroundStyle(KM.Overlay.inkSecondary)
                 }
@@ -413,10 +413,10 @@ private struct ExpandedKeyGestureCard: View {
                     .foregroundStyle(isPressed || isBound ? KM.Overlay.inkPrimary : KM.Overlay.inkSecondary)
             }
 
-            // 3 expanded gesture wells: 单击 / 双击 / 长按(按住/连发) with top-right ms badge
+            // 3 expanded gesture wells: Tap / Double-Tap / Hold with top-right ms badge
             HStack(spacing: KM.Space.xs) {
-                gestureWell(title: "单击", thresholdMs: nil, value: summary?.tapLabel)
-                gestureWell(title: "双击", thresholdMs: summary?.doubleTapMs, value: summary?.doubleTapLabel)
+                gestureWell(title: L10n.tr("overview.slot.tap"), thresholdMs: nil, value: summary?.tapLabel)
+                gestureWell(title: L10n.tr("overview.slot.doubleTap"), thresholdMs: summary?.doubleTapMs, value: summary?.doubleTapLabel)
                 gestureWell(title: holdColumnTitle, thresholdMs: summary?.holdMs, value: summary?.holdLabel)
             }
         }
@@ -489,28 +489,13 @@ private struct ExpandedKeyGestureCard: View {
 
     private var holdColumnTitle: String {
         switch summary?.holdMode {
-        case .continuous: return "按住 (持续)"
-        case .repeat: return "按住 (连发)"
-        case .trigger, nil: return "长按"
+        case .continuous: return L10n.tr("overview.slot.holdContinuous")
+        case .repeat: return L10n.tr("overview.slot.holdRepeat")
+        case .trigger, nil: return L10n.tr("overview.slot.hold")
         }
     }
 
     private var fullKeyName: String {
-        switch key {
-        case .power: return "电源键"
-        case .voice: return "语音键"
-        case .up: return "上键"
-        case .down: return "下键"
-        case .left: return "左键"
-        case .right: return "右键"
-        case .ok: return "确认键"
-        case .back: return "返回键"
-        case .home: return "主页键"
-        case .menu: return "菜单键"
-        case .volUp: return "音量 +"
-        case .volDown: return "音量 -"
-        case .tv: return "TV 键"
-        default: return descriptor?.shortLabel ?? key.rawValue
-        }
+        key.localizedFullName
     }
 }

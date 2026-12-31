@@ -25,14 +25,14 @@ struct LayersAndKeysTabView: View {
         .sheet(isPresented: $viewModel.showNewLayerSheet) {
             newLayerSheet
         }
-        .alert("删除层", isPresented: Binding<Bool>(
+        .alert(L10n.tr("layersTab.deleteAlertTitle"), isPresented: Binding<Bool>(
             get: { viewModel.pendingDeleteLayerID != nil },
             set: { if !$0 { viewModel.pendingDeleteLayerID = nil } }
         )) {
-            Button("取消", role: .cancel) {
+            Button(L10n.tr("layersTab.cancel"), role: .cancel) {
                 viewModel.pendingDeleteLayerID = nil
             }
-            Button("删除并清理引用", role: .destructive) {
+            Button(L10n.tr("layersTab.deleteAndClean"), role: .destructive) {
                 if let id = viewModel.pendingDeleteLayerID {
                     viewModel.mutate { $0.deleteLayer(id, cascadeCleanup: true) }
                 }
@@ -41,9 +41,9 @@ struct LayersAndKeysTabView: View {
         } message: {
             if let id = viewModel.pendingDeleteLayerID, let layer = viewModel.draft.keymap.layers[id] {
                 if viewModel.pendingDeleteRefs.isEmpty {
-                    Text("确定删除「\(layer.name)」（\(id.rawValue)）吗？删除后可通过 ⌘Z 撤销。")
+                    Text(L10n.tr("layersTab.deleteConfirmNoRefs", layer.displayName, id.rawValue))
                 } else {
-                    Text("「\(layer.name)」正被以下位置引用，删除将一并清理这些引用：\n• " + viewModel.pendingDeleteRefs.prefix(5).joined(separator: "\n• "))
+                    Text(L10n.tr("layersTab.deleteConfirmWithRefs", layer.displayName, viewModel.pendingDeleteRefs.prefix(5).joined(separator: "\n• ")))
                 }
             }
         }
@@ -75,7 +75,7 @@ struct LayersAndKeysTabView: View {
                         if let layer = keymap.layers[layerID] {
                             layerTabChip(
                                 layer: layer,
-                                badge: layerID == keymap.baseLayerID ? "底座" : nil
+                                badge: layerID == keymap.baseLayerID ? L10n.tr("layer.badge.base") : nil
                             )
                         }
                     }
@@ -110,7 +110,7 @@ struct LayersAndKeysTabView: View {
             Spacer(minLength: KM.Space.xs)
 
             if let current = viewModel.currentLayer {
-                Button("层设置") {
+                Button(L10n.tr("layersTab.layerSettings")) {
                     viewModel.showLayerSettingsPopover.toggle()
                 }
                 .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
@@ -120,7 +120,7 @@ struct LayersAndKeysTabView: View {
                 }
             }
 
-            Button("+ 新建层") {
+            Button(L10n.tr("layersTab.newLayer")) {
                 viewModel.newLayerName = ""
                 viewModel.newLayerInCycle = true
                 viewModel.showNewLayerSheet = true
@@ -139,7 +139,7 @@ struct LayersAndKeysTabView: View {
             viewModel.selectedLayerID = layer.id
         } label: {
             HStack(spacing: KM.Space.xxs) {
-                Text(layer.name)
+                Text(layer.displayName)
                     .font(KM.TypeScale.label(selected ? .semibold : .medium))
                     .foregroundStyle(selected ? palette.activeInk : palette.inkPrimary)
                     .lineLimit(1)
@@ -160,19 +160,19 @@ struct LayersAndKeysTabView: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            Button("编辑当前层…") {
+            Button(L10n.tr("layersTab.ctx.edit")) {
                 viewModel.selectedLayerID = layer.id
                 viewModel.showLayerSettingsPopover = true
             }
-            Button("复制层") {
+            Button(L10n.tr("layersTab.ctx.duplicate")) {
                 duplicateLayer(layer)
             }
             if layer.id != viewModel.draft.keymap.baseLayerID {
-                Button("设为默认底座层") {
+                Button(L10n.tr("layersTab.ctx.setBase")) {
                     viewModel.mutate { $0.keymap.baseLayerID = layer.id }
                 }
                 Divider()
-                Button("删除层…", role: .destructive) {
+                Button(L10n.tr("layersTab.ctx.delete"), role: .destructive) {
                     viewModel.pendingDeleteRefs = viewModel.draft.referencesToLayer(layer.id)
                     viewModel.pendingDeleteLayerID = layer.id
                 }
@@ -189,7 +189,7 @@ struct LayersAndKeysTabView: View {
 
         return VStack(alignment: .leading, spacing: KM.Space.md) {
             HStack {
-                Text("层设置")
+                Text(L10n.tr("layersTab.popover.title"))
                     .font(KM.TypeScale.body(.semibold))
                     .foregroundStyle(palette.inkPrimary)
                 Spacer()
@@ -198,14 +198,20 @@ struct LayersAndKeysTabView: View {
                     .foregroundStyle(palette.inkMuted)
             }
 
-            KMFormRow(label: "显示名称", palette: palette, labelWidth: 56) {
+            KMFormRow(label: L10n.tr("layersTab.popover.displayName"), palette: palette, labelWidth: 64) {
                 KMTextField(
-                    placeholder: "层名称",
+                    placeholder: L10n.tr("layersTab.popover.namePlaceholder"),
                     text: Binding<String>(
-                        get: { viewModel.draft.keymap.layers[layer.id]?.name ?? "" },
+                        get: { viewModel.draft.keymap.layers[layer.id]?.displayName ?? "" },
                         set: { nextName in
                             viewModel.mutate(coalesceKey: "layer.name.\(layer.id.rawValue)") { profile in
-                                profile.keymap.layers[layer.id]?.name = nextName
+                                if let localizedDefault = DefaultKeymap.localizedDefaultLayerName(for: layer.id),
+                                   let canonical = DefaultKeymap.canonicalLayerName(for: layer.id),
+                                   nextName == localizedDefault {
+                                    profile.keymap.layers[layer.id]?.name = canonical
+                                } else {
+                                    profile.keymap.layers[layer.id]?.name = nextName
+                                }
                             }
                         }
                     ),
@@ -214,7 +220,7 @@ struct LayersAndKeysTabView: View {
             }
 
             KMCheckboxRow(
-                title: "加入 Power 键主循环轮切",
+                title: L10n.tr("layersTab.popover.inCycle"),
                 isOn: Binding<Bool>(
                     get: { inCycle },
                     set: { enable in
@@ -235,17 +241,17 @@ struct LayersAndKeysTabView: View {
 
             if let idx = cycleIndex, cycleIDs.count > 1 {
                 HStack(spacing: KM.Space.xs) {
-                    Text("轮切顺序")
+                    Text(L10n.tr("layersTab.popover.cycleOrder"))
                         .font(KM.TypeScale.caption(.medium))
                         .foregroundStyle(palette.inkSecondary)
                     Spacer()
-                    Button("← 前移") {
+                    Button(L10n.tr("layersTab.popover.moveLeft")) {
                         moveCycleLayer(at: idx, delta: -1)
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
                     .disabled(idx == 0)
 
-                    Button("后移 →") {
+                    Button(L10n.tr("layersTab.popover.moveRight")) {
                         moveCycleLayer(at: idx, delta: 1)
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
@@ -257,13 +263,13 @@ struct LayersAndKeysTabView: View {
 
             HStack(spacing: KM.Space.xs) {
                 if !isBase {
-                    Button("设为底座层") {
+                    Button(L10n.tr("layersTab.popover.setBase")) {
                         viewModel.mutate { $0.keymap.baseLayerID = layer.id }
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
                 }
 
-                Button("复制层") {
+                Button(L10n.tr("layersTab.popover.duplicate")) {
                     viewModel.showLayerSettingsPopover = false
                     duplicateLayer(layer)
                 }
@@ -272,7 +278,7 @@ struct LayersAndKeysTabView: View {
                 Spacer(minLength: 0)
 
                 if !isBase {
-                    Button("删除") {
+                    Button(L10n.tr("layersTab.popover.delete")) {
                         viewModel.showLayerSettingsPopover = false
                         viewModel.pendingDeleteRefs = viewModel.draft.referencesToLayer(layer.id)
                         viewModel.pendingDeleteLayerID = layer.id
@@ -282,7 +288,7 @@ struct LayersAndKeysTabView: View {
             }
         }
         .padding(KM.Space.lg)
-        .frame(width: 280)
+        .frame(width: 300)
         .background(palette.canvas)
     }
 
@@ -298,7 +304,7 @@ struct LayersAndKeysTabView: View {
                     .fill(viewModel.isRemotePickEnabled ? palette.inkPrimary : palette.inkMuted)
                     .frame(width: KM.Layout.settingsStatusDotSize, height: KM.Layout.settingsStatusDotSize)
 
-                Text(viewModel.isRemotePickEnabled ? "按遥控器直选按键" : "遥控器实时试运行")
+                Text(viewModel.isRemotePickEnabled ? L10n.tr("layersTab.remotePickOn") : L10n.tr("layersTab.remotePickOff"))
                     .font(KM.TypeScale.caption(.medium))
                     .foregroundStyle(palette.inkSecondary)
 
@@ -314,7 +320,7 @@ struct LayersAndKeysTabView: View {
             }
             .padding(.horizontal, KM.Space.lg)
             .padding(.top, KM.Space.lg)
-            .help("开启时按物理遥控器直接高亮选中对应按键并拦截系统动作（防止误触 ⌘Q 退出设置）")
+            .help(L10n.tr("layersTab.remotePickHelp"))
 
             // Open adaptive studio canvas (no dark rectangle backdrop)
             GeometryReader { geo in
@@ -336,7 +342,7 @@ struct LayersAndKeysTabView: View {
             }
 
             // Quiet bottom status caption
-            Text("\(boundKeys.count)/13 已绑定 · 点击机身按键切换")
+            Text(L10n.tr("layersTab.boundSummary", boundKeys.count))
                 .font(KM.TypeScale.micro(.regular, mono: true))
                 .foregroundStyle(palette.inkMuted)
                 .padding(.bottom, KM.Space.lg)
@@ -373,7 +379,7 @@ struct LayersAndKeysTabView: View {
                                     )
                             )
 
-                        Text(fullKeyName(keyID))
+                        Text(keyID.localizedFullName)
                             .font(KM.TypeScale.title(.semibold))
                             .foregroundStyle(palette.inkPrimary)
 
@@ -385,14 +391,14 @@ struct LayersAndKeysTabView: View {
 
                         if !otherLayers.isEmpty {
                             Menu {
-                                Button("复制到全部其他层（\(otherLayers.count) 层）") {
+                                Button(L10n.tr("layersTab.copyToAllOthers", otherLayers.count)) {
                                     viewModel.mutate { profile in
                                         profile.copyKeyBehavior(from: layerID, key: keyID, to: otherLayers.map(\.id))
                                     }
                                 }
                                 Divider()
                                 ForEach(otherLayers) { target in
-                                    Button("复制到「\(target.name)」") {
+                                    Button(L10n.tr("layersTab.copyToOne", target.displayName)) {
                                         viewModel.mutate { profile in
                                             profile.copyKeyBehavior(from: layerID, key: keyID, to: [target.id])
                                         }
@@ -400,7 +406,7 @@ struct LayersAndKeysTabView: View {
                                 }
                             } label: {
                                 HStack(spacing: KM.Space.xxs) {
-                                    Text("复制到其他层")
+                                    Text(L10n.tr("layersTab.copyToOtherLayers"))
                                     Image(systemName: "chevron.down")
                                         .font(KM.TypeScale.micro(.semibold))
                                 }
@@ -424,7 +430,7 @@ struct LayersAndKeysTabView: View {
                         }
 
                         if canRestoreBuiltin {
-                            Button("恢复默认") {
+                            Button(L10n.tr("layersTab.restoreDefault")) {
                                 updateBehavior { b in
                                     b = builtinDefaultBehavior ?? KeyBehavior()
                                 }
@@ -434,7 +440,7 @@ struct LayersAndKeysTabView: View {
                         }
 
                         if !behavior.isEmpty {
-                            Button("清空") {
+                            Button(L10n.tr("layersTab.clear")) {
                                 updateBehavior { $0 = KeyBehavior() }
                             }
                             .buttonStyle(KMMonochromeButtonStyle(palette: palette, muted: true, compact: true))
@@ -451,9 +457,9 @@ struct LayersAndKeysTabView: View {
 
                 // 1. Tap Gesture
                 gestureCard(
-                    title: "单击",
+                    title: L10n.tr("layersTab.gesture.tap"),
                     codeTag: "Tap",
-                    subtitle: behavior.tap?.defaultHUDLabel ?? "未绑定",
+                    subtitle: behavior.tap?.defaultHUDLabel ?? L10n.tr("layersTab.unbound"),
                     isEnabled: Binding<Bool>(
                         get: { behavior.tap != nil },
                         set: { on in
@@ -479,9 +485,9 @@ struct LayersAndKeysTabView: View {
 
                 // 2. Double-Tap Gesture
                 gestureCard(
-                    title: "双击",
+                    title: L10n.tr("layersTab.gesture.doubleTap"),
                     codeTag: "Double-Tap",
-                    subtitle: behavior.doubleTap?.defaultHUDLabel ?? "未绑定",
+                    subtitle: behavior.doubleTap?.defaultHUDLabel ?? L10n.tr("layersTab.unbound"),
                     isEnabled: Binding<Bool>(
                         get: { behavior.doubleTap != nil },
                         set: { on in
@@ -507,9 +513,9 @@ struct LayersAndKeysTabView: View {
 
                 // 3. Hold Gesture
                 gestureCard(
-                    title: "长按 / 按住",
+                    title: L10n.tr("layersTab.gesture.hold"),
                     codeTag: "Hold",
-                    subtitle: behavior.hold?.defaultHUDLabel ?? "未绑定",
+                    subtitle: behavior.hold?.defaultHUDLabel ?? L10n.tr("layersTab.unbound"),
                     isEnabled: Binding<Bool>(
                         get: { behavior.hold != nil },
                         set: { on in
@@ -536,14 +542,14 @@ struct LayersAndKeysTabView: View {
 
                 // 4. Per-key label & timing override card
                 KMSectionCard(
-                    title: "单键微调",
-                    badge: "可选",
+                    title: L10n.tr("layersTab.tuning.title"),
+                    badge: L10n.tr("layersTab.tuning.optional"),
                     palette: palette
                 ) {
                     VStack(alignment: .leading, spacing: KM.Space.sm) {
-                        KMFormRow(label: "短标题", palette: palette) {
+                        KMFormRow(label: L10n.tr("layersTab.tuning.shortLabel"), palette: palette) {
                             KMTextField(
-                                placeholder: "留空自动根据动作生成（用于总览与胶囊）",
+                                placeholder: L10n.tr("layersTab.tuning.shortLabelPlaceholder"),
                                 text: Binding<String>(
                                     get: { behavior.hudLabel ?? "" },
                                     set: { raw in
@@ -560,7 +566,7 @@ struct LayersAndKeysTabView: View {
                         HStack(spacing: KM.Space.xl) {
                             HStack(spacing: KM.Space.sm) {
                                 KMCheckboxRow(
-                                    title: "长按阈值",
+                                    title: L10n.tr("layersTab.tuning.holdThreshold"),
                                     isOn: Binding<Bool>(
                                         get: { behavior.timing?.holdMs != nil },
                                         set: { enabled in
@@ -596,7 +602,7 @@ struct LayersAndKeysTabView: View {
 
                             HStack(spacing: KM.Space.sm) {
                                 KMCheckboxRow(
-                                    title: "双击窗口",
+                                    title: L10n.tr("layersTab.tuning.doubleTapWindow"),
                                     isOn: Binding<Bool>(
                                         get: { behavior.timing?.doubleTapWindowMs != nil },
                                         set: { enabled in
@@ -687,30 +693,30 @@ struct LayersAndKeysTabView: View {
 
     private var newLayerSheet: some View {
         VStack(alignment: .leading, spacing: KM.Space.md) {
-            Text("新建层")
+            Text(L10n.tr("layersTab.sheet.title"))
                 .font(KM.TypeScale.title(.semibold))
                 .foregroundStyle(palette.inkPrimary)
 
-            KMTextField(placeholder: "例如：笔记 / 演示 / 剪辑", text: $viewModel.newLayerName, palette: palette)
+            KMTextField(placeholder: L10n.tr("layersTab.sheet.placeholder"), text: $viewModel.newLayerName, palette: palette)
 
             KMCheckboxRow(
-                title: "加入 Power 键主循环切换（取消则作为按需层）",
+                title: L10n.tr("layersTab.sheet.inCycle"),
                 isOn: $viewModel.newLayerInCycle,
                 palette: palette,
                 font: KM.TypeScale.label(.regular)
             )
 
-            Text("新层会自动预置 Power（切层/总览）、Voice（语音）与 TV（工具）锚点键，避免切入后无法切出。")
+            Text(L10n.tr("layersTab.sheet.note"))
                 .font(KM.TypeScale.caption(.regular))
                 .foregroundStyle(palette.inkSecondary)
 
             HStack {
                 Spacer()
-                Button("取消") { viewModel.showNewLayerSheet = false }
+                Button(L10n.tr("layersTab.cancel")) { viewModel.showNewLayerSheet = false }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette))
-                Button("创建") {
+                Button(L10n.tr("layersTab.sheet.create")) {
                     let trimmed = viewModel.newLayerName.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let displayName = trimmed.isEmpty ? "新层" : trimmed
+                    let displayName = trimmed.isEmpty ? L10n.tr("layer.newDefaultName") : trimmed
                     let newID = viewModel.draft.nextAvailableLayerID(suggestedName: displayName)
                     let baseVoice = viewModel.draft.keymap.baseLayer.bindings[.voice] ?? DefaultKeymap.voiceBehavior
                     let newLayer = Layer(
@@ -769,7 +775,7 @@ struct LayersAndKeysTabView: View {
     }
 
     private func duplicateLayer(_ source: Layer) {
-        let copyName = "\(source.name) 副本"
+        let copyName = L10n.tr("layer.copySuffix", source.displayName)
         let newID = viewModel.draft.nextAvailableLayerID(suggestedName: source.id.rawValue + "_copy")
         let copy = Layer(id: newID, name: copyName, accentHex: source.accentHex, bindings: source.bindings)
         viewModel.mutate { profile in
@@ -779,24 +785,5 @@ struct LayersAndKeysTabView: View {
             }
         }
         viewModel.selectedLayerID = newID
-    }
-
-    private func fullKeyName(_ key: KeyID) -> String {
-        switch key {
-        case .power: return "电源键"
-        case .voice: return "语音键"
-        case .up: return "上键"
-        case .down: return "下键"
-        case .left: return "左键"
-        case .right: return "右键"
-        case .ok: return "确认键"
-        case .back: return "返回键"
-        case .home: return "主页键"
-        case .menu: return "菜单键"
-        case .volUp: return "音量 +"
-        case .volDown: return "音量 -"
-        case .tv: return "TV 键"
-        default: return RC003HardwareSpec.descriptorByKey[key]?.shortLabel ?? key.rawValue
-        }
     }
 }

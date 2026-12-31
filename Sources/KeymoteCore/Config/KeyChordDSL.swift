@@ -17,7 +17,7 @@ public enum KeyChordDSL {
     public static func parseChord(_ raw: String) -> Result<KeyChord, KeyChordParseError> {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            return .failure(.init("快捷键字符串不能为空"))
+            return .failure(.init(L10n.tr("diag.chord.empty")))
         }
 
         let parts = trimmed.split(separator: "+", omittingEmptySubsequences: false)
@@ -27,7 +27,7 @@ public enum KeyChordDSL {
         for part in parts {
             let token = part.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !token.isEmpty else {
-                return .failure(.init("快捷键 \"\(raw)\" 包含空段（请勿出现多余的 '+'）"))
+                return .failure(.init(L10n.tr("diag.chord.emptySegment", raw)))
             }
 
             if let mod = parseModifier(token) {
@@ -39,17 +39,17 @@ public enum KeyChordDSL {
 
             if let parsedKey = parseKeyboardKey(token) {
                 if let existing = key {
-                    return .failure(.init("快捷键 \"\(raw)\" 包含多个主键（\(formatKey(existing)) 与 \(formatKey(parsedKey))），最多只能指定一个主键"))
+                    return .failure(.init(L10n.tr("diag.chord.multipleKeys", raw, formatKey(existing), formatKey(parsedKey))))
                 }
                 key = parsedKey
                 continue
             }
 
-            return .failure(.init("未知键名或修饰键 \"\(token)\"（来源：\"\(raw)\"）"))
+            return .failure(.init(L10n.tr("diag.chord.unknownToken", token, raw)))
         }
 
         if modifiers.isEmpty && key == nil {
-            return .failure(.init("快捷键 \"\(raw)\" 未包含任何有效按键"))
+            return .failure(.init(L10n.tr("diag.chord.noValidKeys", raw)))
         }
         return .success(KeyChord(modifiers: modifiers, key: key))
     }

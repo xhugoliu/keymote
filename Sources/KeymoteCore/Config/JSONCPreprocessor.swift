@@ -125,7 +125,7 @@ public enum JSONCPreprocessor {
                             error: ProfileDiagnostic(
                                 severity: .error,
                                 path: "",
-                                message: "未闭合的块注释 /* ... */",
+                                message: L10n.tr("diag.jsonc.unterminatedBlockComment"),
                                 line: startLine,
                                 column: startCol
                             ),
@@ -203,7 +203,7 @@ public enum JSONCPreprocessor {
             return ProfileDiagnostic(
                 severity: .error,
                 path: "",
-                message: "JSONC 语法错误（\(debugDesc)）",
+                message: L10n.tr("diag.jsonc.syntaxWithDesc", debugDesc),
                 line: lineNum,
                 column: colNum
             )
@@ -218,7 +218,7 @@ public enum JSONCPreprocessor {
             return ProfileDiagnostic(
                 severity: .error,
                 path: "",
-                message: "JSONC 语法错误（\(debugDesc)）",
+                message: L10n.tr("diag.jsonc.syntaxWithDesc", debugDesc),
                 line: l,
                 column: c
             )
@@ -227,7 +227,7 @@ public enum JSONCPreprocessor {
         return ProfileDiagnostic(
             severity: .error,
             path: "",
-            message: "JSONC 语法错误：\(debugDesc)"
+            message: L10n.tr("diag.jsonc.syntaxColon", debugDesc)
         )
     }
 

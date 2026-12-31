@@ -269,7 +269,8 @@ struct VoiceSessionCoordinatorTests {
         )
         coord.flushForTesting()
         #expect(synth.events.isEmpty)
-        #expect(coord.currentSnapshot.lastNotice == "遥控器麦请按住说话")
+        #expect(coord.currentSnapshot.lastNotice == L10n.tr("voice.notice.remoteHoldToTalk"))
+        #expect(coord.currentSnapshot.lastNoticeIsWarning == true)
         #expect(router.currentDefaultUID == "glasses-uid")
 
         // 2. Physical hold: BLE stream starts & delivers pre-roll BEFORE holdMs triggers beginVoicePushToTalk

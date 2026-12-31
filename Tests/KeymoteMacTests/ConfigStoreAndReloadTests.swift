@@ -237,10 +237,17 @@ struct ConfigStoreAndReloadTests {
 
     @Test("离散动作胶囊白名单精准覆盖媒体播控、序列宏与外部命令，静默高频键鼠与系统自带 OSD 动作")
     func discreteActionFeedbackSelection() {
-        // Plan A inclusions
-        #expect(ActionExecutor.discreteFeedbackLabel(for: .mediaKey(.playPause)) == "播放/暂停")
-        #expect(ActionExecutor.discreteFeedbackLabel(for: .mediaKey(.nextTrack)) == "下一曲")
-        #expect(ActionExecutor.discreteFeedbackLabel(for: .mediaKey(.previousTrack)) == "上一曲")
+        // Plan A inclusions (verified in both zh-Hans and en)
+        L10n.withLanguage(.zhHans) {
+            #expect(ActionExecutor.discreteFeedbackLabel(for: .mediaKey(.playPause)) == "播放/暂停")
+            #expect(ActionExecutor.discreteFeedbackLabel(for: .mediaKey(.nextTrack)) == "下一曲")
+            #expect(ActionExecutor.discreteFeedbackLabel(for: .mediaKey(.previousTrack)) == "上一曲")
+        }
+        L10n.withLanguage(.en) {
+            #expect(ActionExecutor.discreteFeedbackLabel(for: .mediaKey(.playPause)) == "Play/Pause")
+            #expect(ActionExecutor.discreteFeedbackLabel(for: .mediaKey(.nextTrack)) == "Next Track")
+            #expect(ActionExecutor.discreteFeedbackLabel(for: .mediaKey(.previousTrack)) == "Prev Track")
+        }
         #expect(
             ActionExecutor.discreteFeedbackLabel(
                 for: .macro(MacroAction(steps: [.keyChord(KeyChord(modifiers: [.leftCommand], key: .t))], label: "新建标签"))
@@ -371,8 +378,9 @@ struct ConfigStoreAndReloadTests {
 
         // Pressing menu triggers blocked notice while allowExternalCommands == false
         keySource.onKeyEdges?([PhysicalKeyEdge(key: .menu, kind: .down, timestampNs: MonotonicClock.nowNanoseconds())])
+        let expectedBlockedNotice = L10n.tr("runtime.commandBlocked", "左窗")
         try await waitUntil(timeoutMs: 1000) {
-            latestSnap.value?.config.lastNotice?.contains("已拦截外部命令") == true
+            latestSnap.value?.config.lastNotice == expectedBlockedNotice
         }
         #expect(executedCmds.value.isEmpty)
 

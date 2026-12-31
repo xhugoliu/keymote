@@ -115,19 +115,27 @@ struct AppSwitcherEngineTests {
         _ = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(1290))))
 
         // Power hold inside appSwitcher closes tool and opens Overview right on the App Switcher tab
-        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1350))))
-        let powerHold = engine.handle(.timerFired(.hold, atNs: ms(1610)))
-        #expect(powerHold.effects == [
-            .closeTool(.appSwitcher),
-            .scheduleTimer(.overlayIdle, fireAtNs: ms(31_610)),
-        ])
-        #expect(powerHold.hud.activeToolID == nil)
-        #expect(powerHold.hud.showOverview)
-        #expect(powerHold.hud.overviewTarget == .tool(.appSwitcher))
-        #expect(powerHold.hud.keySummaries[.ok]?.tapLabel == "切入选中应用")
-        #expect(powerHold.hud.keySummaries[.right]?.holdMs == 240)
-        #expect(powerHold.hud.keySummaries[.voice] == nil)
-        #expect(powerHold.hud.keySummaries[.power]?.holdLabel == "总览")
-        #expect(powerHold.hud.keySummaries[.power]?.holdMs == 260)
+        L10n.withLanguage(.zhHans) {
+            _ = engine.handle(.refreshLocalization(profile: .builtinDefault()))
+            _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1350))))
+            let powerHold = engine.handle(.timerFired(.hold, atNs: ms(1610)))
+            #expect(powerHold.effects == [
+                .closeTool(.appSwitcher),
+                .scheduleTimer(.overlayIdle, fireAtNs: ms(31_610)),
+            ])
+            #expect(powerHold.hud.activeToolID == nil)
+            #expect(powerHold.hud.showOverview)
+            #expect(powerHold.hud.overviewTarget == .tool(.appSwitcher))
+            #expect(powerHold.hud.keySummaries[.ok]?.tapLabel == "切入选中应用")
+            #expect(powerHold.hud.keySummaries[.right]?.holdMs == 240)
+            #expect(powerHold.hud.keySummaries[.voice] == nil)
+            #expect(powerHold.hud.keySummaries[.power]?.holdLabel == "总览")
+            #expect(powerHold.hud.keySummaries[.power]?.holdMs == 260)
+        }
+        L10n.withLanguage(.en) {
+            let refreshed = engine.handle(.refreshLocalization(profile: .builtinDefault()))
+            #expect(refreshed.hud.keySummaries[.ok]?.tapLabel == "Activate App")
+            #expect(refreshed.hud.keySummaries[.power]?.holdLabel == "Overview")
+        }
     }
 }

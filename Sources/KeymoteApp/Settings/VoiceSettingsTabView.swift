@@ -9,8 +9,8 @@ struct VoiceSettingsTabView: View {
     var body: some View {
         VStack(spacing: 0) {
             KMPageHeader(
-                title: "语音",
-                subtitle: "管理多源麦克风路由、全层语音快捷键向导与 ATVV 语音会话时序。",
+                title: L10n.tr("voiceTab.title"),
+                subtitle: L10n.tr("voiceTab.subtitle"),
                 palette: palette
             )
 
@@ -38,13 +38,13 @@ struct VoiceSettingsTabView: View {
         let options: [String] = ["system", "remote"] + voice.physicalInputs.map { "device:\($0.uid)" }
 
         return KMSectionCard(
-            title: "语音麦克风源与路由",
-            badge: "运行态 · 即时生效",
-            subtitle: "在耳机/桌面麦克风与 RC003 遥控器无线麦之间自由切换，不污染日常通话默认麦。",
+            title: L10n.tr("voiceTab.runtime.title"),
+            badge: L10n.tr("voiceTab.runtime.badge"),
+            subtitle: L10n.tr("voiceTab.runtime.subtitle"),
             palette: palette
         ) {
             VStack(alignment: .leading, spacing: KM.Space.sm) {
-                KMFormRow(label: "当前麦源", palette: palette, labelWidth: 88) {
+                KMFormRow(label: L10n.tr("voiceTab.runtime.source"), palette: palette, labelWidth: 96) {
                     KMMenuPicker(
                         options: options,
                         selection: Binding<String>(
@@ -76,7 +76,7 @@ struct VoiceSettingsTabView: View {
                 }
 
                 if selected != .systemDefault {
-                    KMFormRow(label: "路由模式", palette: palette, labelWidth: 88) {
+                    KMFormRow(label: L10n.tr("voiceTab.runtime.routing"), palette: palette, labelWidth: 96) {
                         KMSegmentedControl(
                             options: VoiceMicRoutingMode.allCases,
                             selection: Binding<VoiceMicRoutingMode>(
@@ -91,7 +91,7 @@ struct VoiceSettingsTabView: View {
                 }
 
                 if selected.isRemoteMic {
-                    KMFormRow(label: "遥控器增益", palette: palette, labelWidth: 88) {
+                    KMFormRow(label: L10n.tr("voiceTab.runtime.gain"), palette: palette, labelWidth: 96) {
                         HStack(spacing: KM.Space.sm) {
                             Slider(
                                 value: Binding<Double>(
@@ -109,18 +109,18 @@ struct VoiceSettingsTabView: View {
                         }
                     }
 
-                    KMFormRow(label: "蓝牙与虚拟麦", palette: palette, labelWidth: 88) {
+                    KMFormRow(label: L10n.tr("voiceTab.runtime.bleAndDriver"), palette: palette, labelWidth: 96) {
                         HStack(spacing: KM.Space.sm) {
-                            Text("蓝牙：\(voice.bleState.shortLabel)")
+                            Text(L10n.tr("voiceTab.runtime.bleLabel", voice.bleState.shortLabel))
                                 .font(KM.TypeScale.caption(.regular, mono: true))
                                 .foregroundStyle(palette.inkSecondary)
 
                             if let vmic = voice.activeVirtualMic {
-                                Text("· 通道：\(vmic.name)")
+                                Text(L10n.tr("voiceTab.runtime.channelLabel", vmic.name))
                                     .font(KM.TypeScale.caption(.regular, mono: true))
                                     .foregroundStyle(palette.inkSecondary)
                             } else {
-                                Text("· 未检测到虚拟麦驱动")
+                                Text(L10n.tr("voiceTab.runtime.noDriver"))
                                     .font(KM.TypeScale.caption(.regular, mono: true))
                                     .foregroundStyle(palette.warning)
                             }
@@ -128,7 +128,7 @@ struct VoiceSettingsTabView: View {
                             Spacer()
 
                             if snap.permissions.bluetooth != .authorized || voice.bleState == .unauthorized {
-                                Button("授权蓝牙") {
+                                Button(L10n.tr("voiceTab.runtime.authBT")) {
                                     if snap.permissions.bluetooth == .denied || snap.permissions.bluetooth == .restricted {
                                         Permissions.openSystemSettings(.bluetooth)
                                     } else {
@@ -139,7 +139,7 @@ struct VoiceSettingsTabView: View {
                             }
 
                             if voice.activeVirtualMic == nil || voice.activeVirtualMic?.isKeymoteVirtualMic == false {
-                                Button(viewModel.appViewModel.copiedDriverInstallToast ? "已复制命令" : "复制安装命令") {
+                                Button(viewModel.appViewModel.copiedDriverInstallToast ? L10n.tr("voiceTab.runtime.copiedCmd") : L10n.tr("voiceTab.runtime.copyInstallCmd")) {
                                     viewModel.appViewModel.copyDriverInstallCommand()
                                 }
                                 .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
@@ -157,32 +157,32 @@ struct VoiceSettingsTabView: View {
         let layerCount = viewModel.draft.keymap.layers.count
 
         return KMSectionCard(
-            title: "全层语音快捷键向导",
-            badge: "批量同步 \(layerCount) 个层",
-            subtitle: "无需逐层重复修改：选择或录制第三方语音输入法热键，一键应用到所有层的语音键。",
+            title: L10n.tr("voiceTab.wizard.title"),
+            badge: L10n.tr("voiceTab.wizard.badge", layerCount),
+            subtitle: L10n.tr("voiceTab.wizard.subtitle"),
             palette: palette
         ) {
             VStack(alignment: .leading, spacing: KM.Space.md) {
                 HStack(spacing: KM.Space.xs) {
-                    Text("快速预设")
+                    Text(L10n.tr("voiceTab.wizard.presets"))
                         .font(KM.TypeScale.caption(.medium))
                         .foregroundStyle(palette.inkSecondary)
 
-                    Button("原生听写 / 微信默认 (fn×2 · fn)") {
+                    Button(L10n.tr("voiceTab.wizard.presetDictation")) {
                         viewModel.wizardToggleChord = KeyChord(modifiers: [.fn], key: nil)
                         viewModel.wizardToggleTapCount = 2
                         viewModel.wizardPTTChord = KeyChord(modifiers: [.fn], key: nil)
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
 
-                    Button("纯修饰左右区分 (左⌃⇧⌘ · 右⌃⇧⌘)") {
+                    Button(L10n.tr("voiceTab.wizard.presetLRMods")) {
                         viewModel.wizardToggleChord = KeyChord(modifiers: [.leftControl, .leftShift, .leftCommand], key: nil)
                         viewModel.wizardToggleTapCount = 1
                         viewModel.wizardPTTChord = KeyChord(modifiers: [.rightControl, .rightShift, .rightCommand], key: nil)
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
 
-                    Button("Option+Space (左⌥Space · 右⌥Space)") {
+                    Button(L10n.tr("voiceTab.wizard.presetOptSpace")) {
                         viewModel.wizardToggleChord = KeyChord(modifiers: [.leftOption], key: .space)
                         viewModel.wizardToggleTapCount = 1
                         viewModel.wizardPTTChord = KeyChord(modifiers: [.rightOption], key: .space)
@@ -192,7 +192,7 @@ struct VoiceSettingsTabView: View {
 
                 HStack(alignment: .top, spacing: KM.Space.md) {
                     VStack(alignment: .leading, spacing: KM.Space.xs) {
-                        Text("短按 · 免提语音开关")
+                        Text(L10n.tr("voiceTab.wizard.tapTitle"))
                             .font(KM.TypeScale.caption(.semibold))
                             .foregroundStyle(palette.inkPrimary)
 
@@ -209,16 +209,16 @@ struct VoiceSettingsTabView: View {
                             palette: palette
                         ) { count in
                             switch count {
-                            case 1: return "单按 (×1)"
-                            case 2: return "双击 (×2)"
-                            default: return "三击 (×3)"
+                            case 1: return L10n.tr("actionEditor.tapCount.1")
+                            case 2: return L10n.tr("actionEditor.tapCount.2")
+                            default: return L10n.tr("actionEditor.tapCount.3")
                             }
                         }
                     }
                     .frame(maxWidth: .infinity)
 
                     VStack(alignment: .leading, spacing: KM.Space.xs) {
-                        Text("长按 · 按住说话 (PTT)")
+                        Text(L10n.tr("voiceTab.wizard.holdTitle"))
                             .font(KM.TypeScale.caption(.semibold))
                             .foregroundStyle(palette.inkPrimary)
 
@@ -230,7 +230,7 @@ struct VoiceSettingsTabView: View {
                         )
 
                         KMCheckboxRow(
-                            title: "双击语音键循环切换麦克风源",
+                            title: L10n.tr("voiceTab.wizard.doubleTapMic"),
                             isOn: $viewModel.wizardDoubleTapCyclesMic,
                             palette: palette,
                             font: KM.TypeScale.caption(.regular)
@@ -242,18 +242,17 @@ struct VoiceSettingsTabView: View {
 
                 HStack {
                     if viewModel.wizardAppliedFlash {
-                        Text("已同步至全部 \(layerCount) 个层")
+                        Text(L10n.tr("voiceTab.wizard.synced", layerCount))
                             .font(KM.TypeScale.caption(.medium, mono: true))
                             .foregroundStyle(palette.inkPrimary)
                     }
                     Spacer()
-                    Button("应用到全部 \(layerCount) 个层") {
+                    Button(L10n.tr("voiceTab.wizard.applyAll", layerCount)) {
                         let behavior = KeyBehavior(
                             tap: .voiceToggle(viewModel.wizardToggleChord, tapCount: viewModel.wizardToggleTapCount),
                             doubleTap: viewModel.wizardDoubleTapCyclesMic ? .cycleVoiceMicSource : nil,
                             hold: .continuous(.voicePushToTalk(viewModel.wizardPTTChord)),
-                            timing: TimingOverride(holdMs: 220, doubleTapWindowMs: 200),
-                            hudLabel: "语音"
+                            timing: TimingOverride(holdMs: 220, doubleTapWindowMs: 200)
                         )
                         viewModel.mutate { profile in
                             profile.applyVoiceKeyBindingToAllLayers(behavior)
@@ -276,12 +275,12 @@ struct VoiceSettingsTabView: View {
         let vt = viewModel.draft.voiceTiming
 
         return KMSectionCard(
-            title: "语音会话时序与回退策略",
-            badge: "随配置保存",
-            subtitle: "控制遥控器麦首尾音频缓冲、提交保护窗及麦源不可用时的自动兜底。",
+            title: L10n.tr("voiceTab.timing.title"),
+            badge: L10n.tr("voiceTab.timing.badge"),
+            subtitle: L10n.tr("voiceTab.timing.subtitle"),
             palette: palette,
             headerAccessory: {
-                Button("恢复默认") {
+                Button(L10n.tr("gesturesTab.restoreDefault")) {
                     viewModel.mutate { $0.voiceTiming = .default }
                 }
                 .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
@@ -290,7 +289,7 @@ struct VoiceSettingsTabView: View {
         ) {
             VStack(alignment: .leading, spacing: KM.Space.md) {
                 KMCheckboxRow(
-                    title: "指定物理麦或遥控器麦不可用时，自动回退至系统默认麦克风",
+                    title: L10n.tr("voiceTab.timing.fallback"),
                     isOn: Binding<Bool>(
                         get: { vt.fallbackToSystemWhenUnavailable },
                         set: { enabled in viewModel.mutate { $0.voiceTiming.fallbackToSystemWhenUnavailable = enabled } }
@@ -301,7 +300,7 @@ struct VoiceSettingsTabView: View {
 
                 HStack(spacing: KM.Space.lg) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("提交恢复窗")
+                        Text(L10n.tr("voiceTab.timing.commitGrace"))
                             .font(KM.TypeScale.caption(.medium))
                             .foregroundStyle(palette.inkSecondary)
                         KMStepperPill(
@@ -317,7 +316,7 @@ struct VoiceSettingsTabView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("尾音排空上限")
+                        Text(L10n.tr("voiceTab.timing.drainTimeout"))
                             .font(KM.TypeScale.caption(.medium))
                             .foregroundStyle(palette.inkSecondary)
                         KMStepperPill(
@@ -333,7 +332,7 @@ struct VoiceSettingsTabView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Pre-Roll 上限")
+                        Text(L10n.tr("voiceTab.timing.preRollMax"))
                             .font(KM.TypeScale.caption(.medium))
                             .foregroundStyle(palette.inkSecondary)
                         KMStepperPill(
@@ -366,8 +365,10 @@ struct VoiceSettingsTabView: View {
 
     private func remoteMicTitle(_ voice: VoiceSessionSnapshot) -> String {
         if let vmic = voice.activeVirtualMic {
-            return vmic.isKeymoteVirtualMic ? "遥控器麦（KeymoteMic）" : "遥控器麦（经 \(vmic.name)）"
+            return vmic.isKeymoteVirtualMic
+                ? L10n.tr("voiceTab.runtime.remoteTitleNative")
+                : L10n.tr("voiceTab.runtime.remoteTitleVia", vmic.name)
         }
-        return "遥控器麦（需安装虚拟麦驱动）"
+        return L10n.tr("voiceTab.runtime.remoteTitleNeedDriver")
     }
 }

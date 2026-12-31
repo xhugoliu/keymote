@@ -224,13 +224,13 @@ public final class ActionExecutor: VoiceChordSynthesizing, @unchecked Sendable {
                     InputSourceManager.switchToNextInputSource()
                 }
                 if emitFeedback {
-                    onActionFeedback?("输入法 · \(badge.shortLabel)")
+                    onActionFeedback?(L10n.tr("action.notice.ime", badge.shortLabel))
                 }
             } else {
                 DispatchQueue.main.async { [weak self] in
                     let badge = InputSourceManager.switchToNextInputSource()
                     if emitFeedback {
-                        self?.onActionFeedback?("输入法 · \(badge.shortLabel)")
+                        self?.onActionFeedback?(L10n.tr("action.notice.ime", badge.shortLabel))
                     }
                 }
             }

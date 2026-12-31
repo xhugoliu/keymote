@@ -19,20 +19,90 @@ public enum VirtualKeyboardDockPosition: String, Codable, Equatable, Hashable, S
 
     public var displayLabel: String {
         switch self {
-        case .bottom: return "底部"
-        case .top: return "顶部"
-        case .left: return "左侧"
-        case .right: return "右侧"
+        case .bottom: return L10n.tr("vk.dock.bottom")
+        case .top: return L10n.tr("vk.dock.top")
+        case .left: return L10n.tr("vk.dock.left")
+        case .right: return L10n.tr("vk.dock.right")
         }
     }
 
     public var shortBadge: String {
         switch self {
-        case .bottom: return "底"
-        case .top: return "顶"
-        case .left: return "左"
-        case .right: return "右"
+        case .bottom: return L10n.tr("vk.dock.short.bottom")
+        case .top: return L10n.tr("vk.dock.short.top")
+        case .left: return L10n.tr("vk.dock.short.left")
+        case .right: return L10n.tr("vk.dock.short.right")
         }
+    }
+}
+
+/// Language-independent localization resolver for built-in Virtual Keyboard page names and keycap labels.
+/// Built-in presets store canonical English labels so `ProfilePatchEncoder` stays deterministic across languages;
+/// custom user overrides in `config.jsonc` always pass through verbatim.
+public enum VirtualKeyboardLocalization {
+    private static let canonicalPageInfo: [String: (canonical: String, l10nKey: String)] = [
+        "input": ("Type", "vk.page.input"),
+        "nav": ("Nav", "vk.page.nav"),
+        "symbols": ("Sym", "vk.page.symbols"),
+        "keypad": ("Num", "vk.page.keypad"),
+        "system": ("Sys", "vk.page.system"),
+    ]
+
+    private static let canonicalCellLabelKeys: [String: String] = [
+        "Clr": "vk.cell.clearModifiers",
+        "All": "vk.cell.selectAll",
+        "Copy": "vk.cell.copy",
+        "Paste": "vk.cell.paste",
+        "Cut": "vk.cell.cut",
+        "Undo": "vk.cell.undo",
+        "Redo": "vk.cell.redo",
+        "Find": "vk.cell.find",
+        "Save": "vk.cell.save",
+        "Spot": "vk.cell.spotlight",
+        "Clip": "vk.cell.clipboard",
+        "IME": "vk.cell.switchIME",
+        "MC": "vk.cell.missionControl",
+        "Desk": "vk.cell.showDesktop",
+        "Win": "vk.cell.appExpose",
+        "Apps": "vk.cell.launchpad",
+        "Lock": "vk.cell.lockScreen",
+        "Shot": "vk.cell.shotToolbar",
+        "Area": "vk.cell.shotArea",
+        "WShot": "vk.cell.shotWindow",
+        "Full": "vk.cell.shotFull",
+        "Kill": "vk.cell.forceQuit",
+        "Vol-": "vk.cell.volDown",
+        "Mute": "vk.cell.mute",
+        "Vol+": "vk.cell.volUp",
+        "Dock": "vk.cell.dock",
+        "Disp": "vk.cell.display",
+        "Prev": "vk.cell.prevTrack",
+        "Play": "vk.cell.playPause",
+        "Next": "vk.cell.nextTrack",
+        "Exit": "vk.cell.exit",
+    ]
+
+    public static func displayPageName(id: String, rawName: String) -> String {
+        if let info = canonicalPageInfo[id], rawName == info.canonical {
+            return L10n.tr(info.l10nKey)
+        }
+        return rawName
+    }
+
+    public static func displayBuiltinCellLabel(_ rawLabel: String, kind: VirtualKeyboardKeyKind) -> String {
+        if case .control(.modifier(let mod)) = kind, rawLabel == mod.canonicalSymbol {
+            return mod.shortSymbol
+        }
+        // Only localize canonical labels on non-alphanumeric controls, shortcuts, OS/media/sequence cells
+        // (never touch raw Keypad `Clr` which is an ANSI `.keyChord(.keypadClear)` keycap).
+        if case .action(.input(.keyChord(let chord)), _) = kind,
+           chord.modifiers.isEmpty {
+            return rawLabel
+        }
+        if let key = canonicalCellLabelKeys[rawLabel] {
+            return L10n.tr(key)
+        }
+        return rawLabel
     }
 }
 
@@ -53,8 +123,8 @@ public enum ModifierLatchState: String, Codable, Equatable, Hashable, Sendable {
     public var badgeLabel: String? {
         switch self {
         case .off: return nil
-        case .sticky: return "单"
-        case .locked: return "锁"
+        case .sticky: return L10n.tr("vk.latch.sticky")
+        case .locked: return L10n.tr("vk.latch.locked")
         }
     }
 }
@@ -137,7 +207,7 @@ public struct VirtualKeyboardCell: Codable, Equatable, Hashable, Sendable {
         if chineseMode, let chineseLabel {
             return chineseLabel
         }
-        return label
+        return VirtualKeyboardLocalization.displayBuiltinCellLabel(label, kind: kind)
     }
 
     public func secondaryHintLabel(shiftActive: Bool, chineseMode: Bool = false) -> String? {
@@ -206,7 +276,7 @@ public struct VirtualKeyboardCell: Codable, Equatable, Hashable, Sendable {
     }
 
     public static func modifier(_ mod: ModifierKey) -> VirtualKeyboardCell {
-        VirtualKeyboardCell(label: mod.shortSymbol, kind: .control(.modifier(mod)))
+        VirtualKeyboardCell(label: mod.canonicalSymbol, kind: .control(.modifier(mod)))
     }
 
     public static func shortcut(_ label: String, modifiers: [ModifierKey], key: KeyboardKey) -> VirtualKeyboardCell {
@@ -372,25 +442,21 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
         .modifier(.leftShift),
         .modifier(.leftControl),
         .modifier(.fn),
-        .control("清饰", .clearModifiers),
+        .control("Clr", .clearModifiers),
         .modifier(.rightControl),
         .modifier(.rightShift),
         .modifier(.rightCommand),
         .modifier(.rightOption),
     ]
 
-    /// Default RC003 10×5 uniform orthographic layout across 5 focused pages (`页`):
-    /// 1. `输入`: Full 60% alphanumeric QWERTY (`1–0` top-row digits, `Q–P`, `A–;` with Shuangpin `;`, `Z–/`) + `p31n` modifier row
-    /// 2. `导航`: Left 5×4 custom navigation (`Esc/PgUp/Del`, `` ` ``/`Home/PgDn/End/⌫`, `Tab/↑/↩`, `Space/←↓→/Space`) + Right 4×4 editing shortcuts (`全选/复制/粘贴/剪切/撤销/重做/搜索/保存`)
-    /// 3. `符号`: Single ASCII symbols + dedicated paired auto-center macros (`()` `[]` `{}` `<>` / `""` `''` `` `` ``) inspired by `p31n`
-    /// 4. `数字`: Pure macOS `kVK_ANSI_Keypad*` hardware numpad centered in Cols 3–7 (18/18 Apple Keypad keys)
-    /// 5. `系统`: Left 5×4 `F1–F20` + Right 5×4 direct native macOS system actions (`调度/桌面/窗览/应用/锁屏/截栏/强退`), screenshots, volume/media, and OSK controls
+    /// Default RC003 10×5 uniform orthographic layout across 5 focused pages (`Type / Nav / Sym / Num / Sys`):
+    /// Canonical English labels are stored in the value model and dynamically localized at display time.
     public static func rc003Default() -> VirtualKeyboardConfig {
         let e = VirtualKeyboardCell.empty
 
         let inputPage = VirtualKeyboardPageSpec(
             id: "input",
-            name: "输入",
+            name: "Type",
             rows: 5,
             cols: 10,
             cells: [
@@ -423,7 +489,7 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
 
         let symbolsPage = VirtualKeyboardPageSpec(
             id: "symbols",
-            name: "符号",
+            name: "Sym",
             rows: 5,
             cols: 10,
             cells: [
@@ -475,7 +541,7 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
 
         let keypadPage = VirtualKeyboardPageSpec(
             id: "keypad",
-            name: "数字",
+            name: "Num",
             rows: 5,
             cols: 10,
             cells: [
@@ -500,34 +566,34 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
 
         let navEditPage = VirtualKeyboardPageSpec(
             id: "nav",
-            name: "导航",
+            name: "Nav",
             rows: 5,
             cols: 10,
             cells: [
-                // Row 0: Esc  [ ]  PgUp [ ]  Del  [ ]  全选  复制  粘贴  剪切
+                // Row 0: Esc  [ ]  PgUp [ ]  Del  [ ]  All  Copy Paste Cut
                 .ansi("Esc", key: .escape), e, .ansi("PgUp", key: .pageUp), e, .ansi("Del", key: .forwardDelete),
                 e,
-                .shortcut("全选", modifiers: [.leftCommand], key: .a),
-                .shortcut("复制", modifiers: [.leftCommand], key: .c),
-                .shortcut("粘贴", modifiers: [.leftCommand], key: .v),
-                .shortcut("剪切", modifiers: [.leftCommand], key: .x),
-                // Row 1:  `   Home PgDn End  ⌫   [ ]  撤销  重做  搜索  保存
+                .shortcut("All", modifiers: [.leftCommand], key: .a),
+                .shortcut("Copy", modifiers: [.leftCommand], key: .c),
+                .shortcut("Paste", modifiers: [.leftCommand], key: .v),
+                .shortcut("Cut", modifiers: [.leftCommand], key: .x),
+                // Row 1:  `   Home PgDn End  ⌫   [ ]  Undo Redo Find Save
                 .ansi("`", shifted: "~", key: .grave),
                 .ansi("Home", key: .home),
                 .ansi("PgDn", key: .pageDown),
                 .ansi("End", key: .end),
                 .ansi("⌫", key: .delete),
                 e,
-                .shortcut("撤销", modifiers: [.leftCommand], key: .z),
-                .shortcut("重做", modifiers: [.leftShift, .leftCommand], key: .z),
-                .shortcut("搜索", modifiers: [.leftCommand], key: .f),
-                .shortcut("保存", modifiers: [.leftCommand], key: .s),
-                // Row 2: Tab  [ ]   ↑   [ ]  ↩   [ ]  聚焦  剪贴  中英  [ ]
+                .shortcut("Undo", modifiers: [.leftCommand], key: .z),
+                .shortcut("Redo", modifiers: [.leftShift, .leftCommand], key: .z),
+                .shortcut("Find", modifiers: [.leftCommand], key: .f),
+                .shortcut("Save", modifiers: [.leftCommand], key: .s),
+                // Row 2: Tab  [ ]   ↑   [ ]  ↩   [ ]  Spot Clip IME  [ ]
                 .ansi("Tab", key: .tab), e, .ansi("↑", key: .upArrow), e, .ansi("↩", key: .return),
                 e,
-                .shortcut("聚焦", modifiers: [.leftCommand], key: .space),
-                .shortcut("剪贴", modifiers: [.leftCommand], key: .semicolon),
-                .os("中英", action: .switchInputSource),
+                .shortcut("Spot", modifiers: [.leftCommand], key: .space),
+                .shortcut("Clip", modifiers: [.leftCommand], key: .semicolon),
+                .os("IME", action: .switchInputSource),
                 e,
                 // Row 3: Space ←    ↓    →  Space [ ]  [ ]  [ ]  [ ]  [ ]
                 .ansi("Space", key: .space),
@@ -541,37 +607,37 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
 
         let systemPage = VirtualKeyboardPageSpec(
             id: "system",
-            name: "系统",
+            name: "Sys",
             rows: 5,
             cols: 10,
             cells: [
-                // Row 0: F1   F2   F3   F4   F5  | 调度  桌面  窗览  应用  锁屏
+                // Row 0: F1   F2   F3   F4   F5  | MC   Desk Win  Apps Lock
                 .ansi("F1", key: .f1), .ansi("F2", key: .f2), .ansi("F3", key: .f3), .ansi("F4", key: .f4), .ansi("F5", key: .f5),
-                .os("调度", action: .missionControl),
-                .os("桌面", action: .showDesktop),
-                .os("窗览", action: .appExpose),
-                .os("应用", action: .launchpad),
-                .shortcut("锁屏", modifiers: [.leftControl, .leftCommand], key: .q),
-                // Row 1: F6   F7   F8   F9   F10 | 截栏  截区  截窗  截全  强退
+                .os("MC", action: .missionControl),
+                .os("Desk", action: .showDesktop),
+                .os("Win", action: .appExpose),
+                .os("Apps", action: .launchpad),
+                .shortcut("Lock", modifiers: [.leftControl, .leftCommand], key: .q),
+                // Row 1: F6   F7   F8   F9   F10 | Shot Area WShot Full Kill
                 .ansi("F6", key: .f6), .ansi("F7", key: .f7), .ansi("F8", key: .f8), .ansi("F9", key: .f9), .ansi("F10", key: .f10),
-                .os("截栏", action: .screenshotToolbar),
-                .shortcut("截区", modifiers: [.leftShift, .leftCommand], key: .digit4),
-                .sequence("截窗", chords: [
+                .os("Shot", action: .screenshotToolbar),
+                .shortcut("Area", modifiers: [.leftShift, .leftCommand], key: .digit4),
+                .sequence("WShot", chords: [
                     KeyChord(modifiers: [.leftShift, .leftCommand], key: .digit4),
                     KeyChord(key: .space),
                 ], stepDelayMs: 100),
-                .shortcut("截全", modifiers: [.leftShift, .leftCommand], key: .digit3),
-                .shortcut("强退", modifiers: [.leftOption, .leftCommand], key: .escape),
-                // Row 2: F11  F12  F13  F14  F15 | 音-   静音  音+   移位  切屏
+                .shortcut("Full", modifiers: [.leftShift, .leftCommand], key: .digit3),
+                .shortcut("Kill", modifiers: [.leftOption, .leftCommand], key: .escape),
+                // Row 2: F11  F12  F13  F14  F15 | Vol- Mute Vol+ Dock Disp
                 .ansi("F11", key: .f11), .ansi("F12", key: .f12), .ansi("F13", key: .f13), .ansi("F14", key: .f14), .ansi("F15", key: .f15),
-                .media("音-", key: .volumeDown), .media("静音", key: .mute), .media("音+", key: .volumeUp),
-                .control("移位", .cycleDockPosition),
-                .control("切屏", .switchMonitor),
-                // Row 3: F16  F17  F18  F19  F20 | 上曲  播停  下曲  中英  退出
+                .media("Vol-", key: .volumeDown), .media("Mute", key: .mute), .media("Vol+", key: .volumeUp),
+                .control("Dock", .cycleDockPosition),
+                .control("Disp", .switchMonitor),
+                // Row 3: F16  F17  F18  F19  F20 | Prev Play Next IME  Exit
                 .ansi("F16", key: .f16), .ansi("F17", key: .f17), .ansi("F18", key: .f18), .ansi("F19", key: .f19), .ansi("F20", key: .f20),
-                .media("上曲", key: .previousTrack), .media("播停", key: .playPause), .media("下曲", key: .nextTrack),
-                .os("中英", action: .switchInputSource),
-                .control("退出", .dismiss),
+                .media("Prev", key: .previousTrack), .media("Play", key: .playPause), .media("Next", key: .nextTrack),
+                .os("IME", action: .switchInputSource),
+                .control("Exit", .dismiss),
             ] + sharedModifierRow
         )
 
@@ -598,7 +664,7 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
             slots[key] = HUDKeySlotSummary(
                 key: key,
                 primaryLabel: primary,
-                secondaryLabel: hold.map { "长:\($0)" },
+                secondaryLabel: hold.map { L10n.tr("behavior.secondaryHold", $0) },
                 tapLabel: tap,
                 doubleTapLabel: doubleTap,
                 holdLabel: hold,
@@ -608,26 +674,66 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
             )
         }
 
-        setSlot(.up, primary: "上移/跳顶", tap: "上移 1 格", hold: "跳顶行/修饰", holdMode: .trigger, holdMs: directionHoldJumpMs)
-        setSlot(.down, primary: "下移/修饰", tap: "下移 1 格", hold: "跳修饰/顶行", holdMode: .trigger, holdMs: directionHoldJumpMs)
-        setSlot(.left, primary: "左移/半行", tap: "左移 1 格", hold: "左跳半行", holdMode: .trigger, holdMs: directionHoldJumpMs)
-        setSlot(.right, primary: "右移/半行", tap: "右移 1 格", hold: "右跳半行", holdMode: .trigger, holdMs: directionHoldJumpMs)
-        setSlot(confirmKey, primary: "确认/修饰", tap: "输入/切修饰", hold: "连发输入", holdMode: .repeat, holdMs: okRepeatDelayMs)
-        setSlot(backspaceKey, primary: "退格/\(backHoldModifier.compactSymbol)", tap: "退格 ⌫", hold: "\(backHoldModifier.compactSymbol)(单/锁)", holdMode: .trigger, holdMs: physicalHoldMs)
-        setSlot(spaceKey, primary: "空格/\(homeHoldModifier.compactSymbol)", tap: "空格 Space", hold: "\(homeHoldModifier.compactSymbol)(单/锁)", holdMode: .trigger, holdMs: physicalHoldMs)
-        setSlot(returnKey, primary: "回车/中英", tap: "回车 ↩", hold: "切换中英", holdMode: .trigger, holdMs: physicalHoldMs)
-        setSlot(prevPageKey, primary: "上页/\(prevPageHoldModifier.compactSymbol)", tap: "上一页", hold: "\(prevPageHoldModifier.compactSymbol)(单/锁)", holdMode: .trigger, holdMs: physicalHoldMs)
-        setSlot(nextPageKey, primary: "下页/\(nextPageHoldModifier.compactSymbol)", tap: "下一页", hold: "\(nextPageHoldModifier.compactSymbol)(单/锁)", holdMode: .trigger, holdMs: physicalHoldMs)
-        setSlot(closeKey, primary: "退出/移位", tap: "退出键盘", hold: "移位(下上左右)", holdMode: .trigger, holdMs: closeHoldDockMs)
+        setSlot(.up, primary: L10n.tr("vk.ref.upPrimary"), tap: L10n.tr("vk.ref.upTap"), hold: L10n.tr("vk.ref.upHold"), holdMode: .trigger, holdMs: directionHoldJumpMs)
+        setSlot(.down, primary: L10n.tr("vk.ref.downPrimary"), tap: L10n.tr("vk.ref.downTap"), hold: L10n.tr("vk.ref.downHold"), holdMode: .trigger, holdMs: directionHoldJumpMs)
+        setSlot(.left, primary: L10n.tr("vk.ref.leftPrimary"), tap: L10n.tr("vk.ref.leftTap"), hold: L10n.tr("vk.ref.leftHold"), holdMode: .trigger, holdMs: directionHoldJumpMs)
+        setSlot(.right, primary: L10n.tr("vk.ref.rightPrimary"), tap: L10n.tr("vk.ref.rightTap"), hold: L10n.tr("vk.ref.rightHold"), holdMode: .trigger, holdMs: directionHoldJumpMs)
+        setSlot(confirmKey, primary: L10n.tr("vk.ref.confirmPrimary"), tap: L10n.tr("vk.ref.confirmTap"), hold: L10n.tr("vk.ref.confirmHold"), holdMode: .repeat, holdMs: okRepeatDelayMs)
+        setSlot(backspaceKey, primary: L10n.tr("vk.ref.backspacePrimary", backHoldModifier.compactSymbol), tap: L10n.tr("vk.ref.backspaceTap"), hold: L10n.tr("vk.ref.modLatchHold", backHoldModifier.compactSymbol), holdMode: .trigger, holdMs: physicalHoldMs)
+        setSlot(spaceKey, primary: L10n.tr("vk.ref.spacePrimary", homeHoldModifier.compactSymbol), tap: L10n.tr("vk.ref.spaceTap"), hold: L10n.tr("vk.ref.modLatchHold", homeHoldModifier.compactSymbol), holdMode: .trigger, holdMs: physicalHoldMs)
+        setSlot(returnKey, primary: L10n.tr("vk.ref.returnPrimary"), tap: L10n.tr("vk.ref.returnTap"), hold: L10n.tr("vk.ref.returnHold"), holdMode: .trigger, holdMs: physicalHoldMs)
+        setSlot(prevPageKey, primary: L10n.tr("vk.ref.prevPagePrimary", prevPageHoldModifier.compactSymbol), tap: L10n.tr("vk.ref.prevPageTap"), hold: L10n.tr("vk.ref.modLatchHold", prevPageHoldModifier.compactSymbol), holdMode: .trigger, holdMs: physicalHoldMs)
+        setSlot(nextPageKey, primary: L10n.tr("vk.ref.nextPagePrimary", nextPageHoldModifier.compactSymbol), tap: L10n.tr("vk.ref.nextPageTap"), hold: L10n.tr("vk.ref.modLatchHold", nextPageHoldModifier.compactSymbol), holdMode: .trigger, holdMs: physicalHoldMs)
+        setSlot(closeKey, primary: L10n.tr("vk.ref.closePrimary"), tap: L10n.tr("vk.ref.closeTap"), hold: L10n.tr("vk.ref.closeHold"), holdMode: .trigger, holdMs: closeHoldDockMs)
 
         return HUDToolReference(
             id: .virtualKeyboard,
             name: ToolID.virtualKeyboard.displayName,
             symbolName: "keyboard",
             accentHex: nil,
-            subtitle: "5 页 10×5 正交布局 · 顶排数字、中英标点与配对宏、Keypad、常用编辑快捷及 F1–F20 / 原生系统（全量接管）",
+            subtitle: L10n.tr("vk.ref.subtitle"),
             keySummaries: slots
         )
+    }
+}
+
+/// Structured transient hint emitted by `VirtualKeyboardEngine` so UI layers decide display/suppression
+/// without matching localized display text.
+public enum VirtualKeyboardHint: Equatable, Hashable, Sendable {
+    case pageChanged(id: String, name: String)
+    case modifierChanged(ModifierKey, ModifierLatchState)
+    case modifiersCleared
+    case dockMoved(VirtualKeyboardDockPosition)
+    case singleMonitorOnly
+
+    /// High-frequency hints whose visual state already updates in-place on the keyboard panel.
+    public var isRedundantWithInPlaceUI: Bool {
+        switch self {
+        case .pageChanged, .modifierChanged, .modifiersCleared, .dockMoved:
+            return true
+        case .singleMonitorOnly:
+            return false
+        }
+    }
+
+    public var localizedText: String {
+        switch self {
+        case .pageChanged(let id, let name):
+            return VirtualKeyboardLocalization.displayPageName(id: id, rawName: name)
+        case .modifierChanged(let mod, let state):
+            let stateKey: String = switch state {
+            case .sticky: "vk.latch.sticky"
+            case .locked: "vk.latch.locked"
+            case .off: "vk.latch.off"
+            }
+            return L10n.tr("vk.hint.modChanged", mod.shortSymbol, L10n.tr(stateKey))
+        case .modifiersCleared:
+            return L10n.tr("vk.hint.modifiersCleared")
+        case .dockMoved(let pos):
+            return L10n.tr("vk.hint.dockMoved", pos.displayLabel)
+        case .singleMonitorOnly:
+            return L10n.tr("vk.hint.singleMonitor")
+        }
     }
 }
 
@@ -649,13 +755,14 @@ public enum VirtualKeyboardEffect: Equatable, Sendable {
     case switchMonitor(nextIndex: Int)
     case scheduleTimer(VirtualKeyboardTimerKind, fireAtNs: UInt64)
     case cancelTimer(VirtualKeyboardTimerKind)
-    case flashHint(String)
+    case flashHint(VirtualKeyboardHint)
     case dismissed
 }
 
 /// Immutable read-only UI projection emitted by `VirtualKeyboardEngine`.
 public struct VirtualKeyboardSnapshot: Equatable, Sendable {
     public let pageIndex: Int
+    public let pageID: String
     public let pageName: String
     public let pageNames: [String]
     public let rows: Int
@@ -674,6 +781,7 @@ public struct VirtualKeyboardSnapshot: Equatable, Sendable {
 
     public init(
         pageIndex: Int,
+        pageID: String = "",
         pageName: String,
         pageNames: [String],
         rows: Int,
@@ -691,6 +799,7 @@ public struct VirtualKeyboardSnapshot: Equatable, Sendable {
         isDone: Bool
     ) {
         self.pageIndex = pageIndex
+        self.pageID = pageID
         self.pageName = pageName
         self.pageNames = pageNames
         self.rows = rows
@@ -979,19 +1088,14 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
             switch holdAction {
             case .toggleModifier(let mod):
                 let nextState = cycleModifierLatch(mod)
-                let stateLabel: String = switch nextState {
-                case .sticky: "单"
-                case .locked: "锁"
-                case .off: "释放"
-                }
-                effects.append(.flashHint("\(mod.shortSymbol) · \(stateLabel)"))
+                effects.append(.flashHint(.modifierChanged(mod, nextState)))
 
             case .performAction(let action):
                 effects.append(.performAction(action))
 
             case .cycleDockPosition:
                 dockPosition = dockPosition.nextCycle
-                effects.append(.flashHint("已移至\(dockPosition.displayLabel)"))
+                effects.append(.flashHint(.dockMoved(dockPosition)))
             }
         }
     }
@@ -1030,13 +1134,13 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
             let hadAny = !modifierStates.isEmpty
             modifierStates.removeAll()
             if hadAny {
-                effects.append(.flashHint("已清空修饰键"))
+                effects.append(.flashHint(.modifiersCleared))
             }
             activePress = .consumed(key: config.confirmKey, pressedCell: cellIndex)
 
         case .cycleDockPosition:
             dockPosition = dockPosition.nextCycle
-            effects.append(.flashHint("已移至\(dockPosition.displayLabel)"))
+            effects.append(.flashHint(.dockMoved(dockPosition)))
             activePress = .consumed(key: config.confirmKey, pressedCell: cellIndex)
 
         case .switchMonitor:
@@ -1044,7 +1148,7 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
                 let nextIdx = (monitorIndex + 1) % monitorCount
                 effects.append(.switchMonitor(nextIndex: nextIdx))
             } else {
-                effects.append(.flashHint("当前仅 1 块屏幕"))
+                effects.append(.flashHint(.singleMonitorOnly))
             }
             activePress = .consumed(key: config.confirmKey, pressedCell: cellIndex)
 
@@ -1273,7 +1377,7 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
         pageIndex = ((pageIndex + step) % count + count) % count
         if let page = currentPage {
             snapCursorToNavigableIfNeeded()
-            effects.append(.flashHint(page.name))
+            effects.append(.flashHint(.pageChanged(id: page.id, name: page.name)))
         }
     }
 
@@ -1369,8 +1473,9 @@ public struct VirtualKeyboardEngine: Equatable, Sendable {
 
         return VirtualKeyboardSnapshot(
             pageIndex: pageIndex,
-            pageName: page.name,
-            pageNames: config.pages.map(\.name),
+            pageID: page.id,
+            pageName: VirtualKeyboardLocalization.displayPageName(id: page.id, rawName: page.name),
+            pageNames: config.pages.map { VirtualKeyboardLocalization.displayPageName(id: $0.id, rawName: $0.name) },
             rows: page.rows,
             cols: page.cols,
             cells: page.cells,

@@ -15,11 +15,11 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .layersAndKeys: return "按键与层"
-        case .appRules: return "应用规则"
-        case .gesturesAndHUD: return "手势与外观"
-        case .voice: return "语音"
-        case .configAndSecurity: return "配置与安全"
+        case .layersAndKeys: return L10n.tr("settings.tab.layersAndKeys")
+        case .appRules: return L10n.tr("settings.tab.appRules")
+        case .gesturesAndHUD: return L10n.tr("settings.tab.gesturesAndHUD")
+        case .voice: return L10n.tr("settings.tab.voice")
+        case .configAndSecurity: return L10n.tr("settings.tab.configAndSecurity")
         }
     }
 
@@ -47,21 +47,21 @@ enum AutoSaveStatus: Equatable {
     var label: String {
         switch self {
         case .idle:
-            return "已同步"
+            return L10n.tr("autosave.idle")
         case .pendingDebounce:
-            return "正在保存…"
+            return L10n.tr("autosave.saving")
         case .saved:
-            return "已自动保存"
+            return L10n.tr("autosave.saved")
         case .blockedByValidation(let count):
-            return "\(count) 处校验错误 · 暂未保存"
+            return L10n.tr("autosave.blockedValidation", count)
         case .blockedByLoadError:
-            return "磁盘配置有误 · 已暂停保存"
+            return L10n.tr("autosave.blockedDiskError")
         case .awaitingBackupConsent:
-            return "待确认备份后写入"
+            return L10n.tr("autosave.awaitingBackup")
         case .externalConflict:
-            return "外部文件已更新"
+            return L10n.tr("autosave.externalConflict")
         case .failed(let msg):
-            return "保存失败：\(msg)"
+            return L10n.tr("autosave.failed", msg)
         }
     }
 
@@ -119,6 +119,7 @@ final class SettingsViewModel: ObservableObject {
     private var lastCoalesceAt: Date = .distantPast
     private var debounceTask: Task<Void, Never>?
     private var cancellable: AnyCancellable?
+    private var langCancellable: AnyCancellable?
 
     private var userConfirmedHandAuthoredOverwrite = false
     private var userConfirmedLoadErrorOverwrite = false
@@ -140,6 +141,18 @@ final class SettingsViewModel: ObservableObject {
             .sink { [weak self] snap in
                 self?.handleRuntimeSnapshotUpdate(snap)
             }
+
+        langCancellable = appViewModel.$resolvedLanguage
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.refreshLocalization()
+            }
+    }
+
+    func refreshLocalization() {
+        refreshDiagnostics()
+        objectWillChange.send()
     }
 
     var snapshot: RuntimeStateSnapshot {
@@ -168,7 +181,7 @@ final class SettingsViewModel: ObservableObject {
     var patchJSONPreview: String {
         let useFull = snapshot.config.sourceMetadata.usesExtendsNone
         return (try? ProfilePatchEncoder.exportPatchJSON(profile: draft, preserveFullExport: useFull))
-            ?? "// 无法生成预览"
+            ?? L10n.tr("settings.previewError")
     }
 
     // MARK: - Window & Hardware Capture Lifecycle
@@ -392,10 +405,10 @@ final class SettingsViewModel: ObservableObject {
             autoSaveStatus = .saved(Date())
 
             if draft.hud.pillPosition != previousPillPosition {
-                appViewModel.runtime.flashHUDNotice("状态胶囊 · \(draft.hud.pillPosition.displayLabel)")
+                appViewModel.runtime.flashHUDNotice(L10n.tr("hud.pill.positionPreview", draft.hud.pillPosition.displayLabel))
             }
         } else {
-            autoSaveStatus = .failed(result.errorMessage ?? "保存失败")
+            autoSaveStatus = .failed(result.errorMessage ?? L10n.tr("settings.saveFailedFallback"))
         }
     }
 

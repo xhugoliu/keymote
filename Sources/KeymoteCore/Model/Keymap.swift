@@ -119,10 +119,10 @@ public struct KeyBehavior: Codable, Equatable, Hashable, Sendable {
     public var resolvedSecondaryHUDLabel: String? {
         var parts: [String] = []
         if tap != nil, let hold {
-            parts.append("长:\(hold.defaultHUDLabel)")
+            parts.append(L10n.tr("behavior.secondaryHold", hold.defaultHUDLabel))
         }
         if let doubleTap {
-            parts.append("双:\(doubleTap.defaultHUDLabel)")
+            parts.append(L10n.tr("behavior.secondaryDouble", doubleTap.defaultHUDLabel))
         }
         return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
@@ -134,6 +134,11 @@ public struct Layer: Codable, Equatable, Identifiable, Sendable {
     public var name: String
     public var accentHex: String?
     public var bindings: [KeyID: KeyBehavior]
+
+    /// Dynamically localized display name for built-in layers when unmodified; custom user names pass through verbatim.
+    public var displayName: String {
+        DefaultKeymap.localizedLayerName(id: id, rawName: name)
+    }
 
     public init(
         id: LayerID,
@@ -186,7 +191,7 @@ public struct Keymap: Codable, Equatable, Sendable {
     }
 
     public var baseLayer: Layer {
-        layers[baseLayerID] ?? Layer(id: baseLayerID, name: "默认", bindings: [:])
+        layers[baseLayerID] ?? Layer(id: baseLayerID, name: L10n.tr("layer.defaultFallback"), bindings: [:])
     }
 
     /// Layers explicitly participating in `cycleLayer` rotation (`layerOrder`).
@@ -222,11 +227,11 @@ public struct Keymap: Codable, Equatable, Sendable {
         cycleLayerIDs.contains(id)
     }
 
-    /// Returns a concise role badge (`应用` / `前缀` / `按需`) for non-cycle on-demand layers, or `nil` for primary cycle layers.
+    /// Returns a concise localized role badge (`App` / `Prefix` / `On-Demand`) for non-cycle on-demand layers, or `nil` for primary cycle layers.
     public func onDemandRoleBadge(for id: LayerID) -> String? {
         guard !isCycleLayer(id) else { return nil }
         let isAppTarget = appRules.contains { $0.layerID == id }
-        if isAppTarget { return "应用" }
+        if isAppTarget { return L10n.tr("layer.role.app") }
 
         let isTransientTarget = layers.values.contains { layer in
             layer.bindings.values.contains { behavior in
@@ -235,8 +240,8 @@ public struct Keymap: Codable, Equatable, Sendable {
                     Self.holdActionReferencesTransientLayer(behavior.hold, target: id)
             }
         }
-        if isTransientTarget { return "前缀" }
-        return "按需"
+        if isTransientTarget { return L10n.tr("layer.role.prefix") }
+        return L10n.tr("layer.role.onDemand")
     }
 
     private static func actionReferencesTransientLayer(_ action: Action?, target: LayerID) -> Bool {

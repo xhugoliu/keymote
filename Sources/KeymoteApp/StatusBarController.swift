@@ -63,6 +63,10 @@ final class StatusBarController {
         button.toolTip = "Keymote · \(snapshot.hud.activeLayerName) · \(snapshot.statusMessage)"
     }
 
+    func refreshLocalization() {
+        updateStatusButton(snapshot: viewModel.snapshot)
+    }
+
     @objc private func togglePopover(_ sender: AnyObject?) {
         guard let button = statusItem.button else { return }
         if popover.isShown {
@@ -146,25 +150,25 @@ private struct MenuBarPopoverView: View {
             // 3. System Permissions (compact 1-line summary when all granted; actionable rows only when missing)
             if snap.permissions.allGranted {
                 HStack(spacing: KM.Space.md) {
-                    grantedPermissionChip("输入监控")
-                    grantedPermissionChip("辅助功能")
+                    grantedPermissionChip(L10n.tr("popover.perm.inputMonitoring"))
+                    grantedPermissionChip(L10n.tr("popover.perm.accessibility"))
                     Spacer(minLength: 0)
                 }
             } else {
                 VStack(alignment: .leading, spacing: KM.Space.xs) {
-                    Text("系统权限")
+                    Text(L10n.tr("popover.permissions"))
                         .font(KM.TypeScale.caption(.medium, mono: true))
                         .tracking(0.6)
                         .foregroundStyle(palette.inkSecondary)
 
                     if !snap.permissions.inputMonitoring {
-                        missingPermissionRow(title: "输入监控（读取按键）") {
+                        missingPermissionRow(title: L10n.tr("popover.perm.inputMonitoringMissing")) {
                             Permissions.requestInputMonitoring()
                             Permissions.openSystemSettings(.inputMonitoring)
                         }
                     }
                     if !snap.permissions.accessibility {
-                        missingPermissionRow(title: "辅助功能（键鼠合成）") {
+                        missingPermissionRow(title: L10n.tr("popover.perm.accessibilityMissing")) {
                             Permissions.requestAccessibilityPrompt()
                             Permissions.openSystemSettings(.accessibility)
                         }
@@ -185,22 +189,23 @@ private struct MenuBarPopoverView: View {
 
             // 5. Monochrome Actions
             HStack(spacing: KM.Space.xs) {
-                Button("复位") {
+                Button(L10n.tr("popover.reset")) {
                     viewModel.resetAll()
                 }
                 .buttonStyle(KMMonochromeButtonStyle(palette: palette))
 
                 Spacer()
 
-                Button("退出") {
+                Button(L10n.tr("popover.quit")) {
                     NSApp.terminate(nil)
                 }
                 .buttonStyle(KMMonochromeButtonStyle(palette: palette, muted: true))
             }
         }
         .padding(KM.Space.lg)
-        .frame(width: 300)
+        .frame(width: 316)
         .background(palette.canvas.ignoresSafeArea())
+        .environment(\.locale, viewModel.resolvedLanguage.locale)
     }
 
     private var hairline: some View {
@@ -214,7 +219,7 @@ private struct MenuBarPopoverView: View {
         if let dev = snap.device {
             parts.append("\(dev.modelNumber) · FW \(dev.firmwareRevision)")
         } else {
-            parts.append("未连接 · 按任意键唤醒")
+            parts.append(L10n.tr("popover.disconnected"))
         }
         if let batteryLabel = snap.voice.battery.compactLabel {
             parts.append(batteryLabel)
@@ -231,7 +236,7 @@ private struct MenuBarPopoverView: View {
 
         VStack(alignment: .leading, spacing: KM.Space.xs) {
             HStack {
-                Text("当前层")
+                Text(L10n.tr("popover.currentLayer"))
                     .font(KM.TypeScale.caption(.medium, mono: true))
                     .tracking(0.6)
                     .foregroundStyle(palette.inkSecondary)
@@ -344,7 +349,7 @@ private struct MenuBarPopoverView: View {
 
         VStack(alignment: .leading, spacing: KM.Space.xs) {
             HStack(spacing: KM.Space.xs) {
-                Text("配置")
+                Text(L10n.tr("popover.config"))
                     .font(KM.TypeScale.caption(.medium, mono: true))
                     .tracking(0.6)
                     .foregroundStyle(palette.inkSecondary)
@@ -365,7 +370,7 @@ private struct MenuBarPopoverView: View {
                         .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
                     if cfg.errors.count > 1 {
-                        Text("共 \(cfg.errors.count) 处错误 · 已保持上一有效版本")
+                        Text(L10n.tr("popover.configErrorsCount", cfg.errors.count))
                             .font(KM.TypeScale.micro(.regular, mono: true))
                             .foregroundStyle(palette.inkMuted)
                     }
@@ -394,14 +399,14 @@ private struct MenuBarPopoverView: View {
                         .fill(cfg.allowExternalCommands ? palette.inkPrimary : palette.warning)
                         .frame(width: 5, height: 5)
 
-                    Text("外部命令（\(cfg.externalCommands.count)）")
+                    Text(L10n.tr("popover.externalCommandsCount", cfg.externalCommands.count))
                         .font(KM.TypeScale.caption(.regular))
                         .foregroundStyle(palette.inkPrimary)
                         .lineLimit(1)
 
                     Spacer(minLength: 0)
 
-                    Button(cfg.allowExternalCommands ? "已允许" : "允许执行") {
+                    Button(cfg.allowExternalCommands ? L10n.tr("popover.allowed") : L10n.tr("popover.allow")) {
                         viewModel.setAllowExternalCommands(!cfg.allowExternalCommands)
                     }
                     .buttonStyle(
@@ -429,18 +434,18 @@ private struct MenuBarPopoverView: View {
             }
 
             HStack(spacing: KM.Space.xs) {
-                Button("设置") {
+                Button(L10n.tr("popover.settings")) {
                     onOpenSettings(cfg.hasLoadErrors ? .configAndSecurity : nil)
                 }
                 .buttonStyle(KMMonochromeButtonStyle(palette: palette, prominent: true, compact: true))
 
-                Button("打开文件") {
+                Button(L10n.tr("popover.openFile")) {
                     viewModel.openConfigFile()
                 }
                 .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
 
                 if cfg.isCustomFilePresent || cfg.hasLoadErrors {
-                    Button("重载") {
+                    Button(L10n.tr("popover.reload")) {
                         viewModel.reloadConfigFromDisk()
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
@@ -449,32 +454,32 @@ private struct MenuBarPopoverView: View {
                 Spacer(minLength: 0)
 
                 if viewModel.copiedToast {
-                    Text("已复制配置")
+                    Text(L10n.tr("popover.copiedConfig"))
                         .font(KM.TypeScale.caption(.medium, mono: true))
                         .foregroundStyle(palette.inkSecondary)
                 } else if viewModel.copiedBundleIDToast {
-                    Text("已复制 App ID")
+                    Text(L10n.tr("popover.copiedAppID"))
                         .font(KM.TypeScale.caption(.medium, mono: true))
                         .foregroundStyle(palette.inkSecondary)
                 }
 
                 Menu {
-                    Button("复制完整生效配置（JSON）") {
+                    Button(L10n.tr("popover.copyEffectiveJSON")) {
                         viewModel.copyEffectiveConfigJSON()
                     }
 
-                    Button("在访达中显示配置目录") {
+                    Button(L10n.tr("popover.revealInFinder")) {
                         viewModel.revealConfigInFinder()
                     }
 
                     Divider()
 
                     if let bundleID = snap.frontmostBundleID {
-                        Button("复制前台 App ID：\(bundleID)") {
+                        Button(L10n.tr("popover.copyFrontmostAppID", bundleID)) {
                             viewModel.copyFrontmostBundleID()
                         }
                     } else {
-                        Button("复制前台 App ID（暂无）") {}
+                        Button(L10n.tr("popover.copyFrontmostAppIDNone")) {}
                             .disabled(true)
                     }
                 } label: {
@@ -506,7 +511,7 @@ private struct MenuBarPopoverView: View {
 
         VStack(alignment: .leading, spacing: KM.Space.xs) {
             HStack(spacing: KM.Space.xs) {
-                Text("语音麦源")
+                Text(L10n.tr("popover.voiceMic"))
                     .font(KM.TypeScale.caption(.medium, mono: true))
                     .tracking(0.6)
                     .foregroundStyle(palette.inkSecondary)
@@ -623,7 +628,7 @@ private struct MenuBarPopoverView: View {
         VStack(alignment: .leading, spacing: KM.Space.xs) {
             // Gain stepper (50%..400% in 25% steps)
             HStack(spacing: KM.Space.xs) {
-                Text("遥控器增益")
+                Text(L10n.tr("popover.remoteGain"))
                     .font(KM.TypeScale.caption(.regular))
                     .foregroundStyle(palette.inkSecondary)
 
@@ -649,7 +654,7 @@ private struct MenuBarPopoverView: View {
 
             // Bluetooth authorization row if needed
             if snap.permissions.bluetooth != .authorized || voice.bleState == .unauthorized {
-                missingPermissionRow(title: "蓝牙（遥控器收音）") {
+                missingPermissionRow(title: L10n.tr("popover.perm.bluetoothMissing")) {
                     if snap.permissions.bluetooth == .denied || snap.permissions.bluetooth == .restricted {
                         Permissions.openSystemSettings(.bluetooth)
                     } else {
@@ -665,14 +670,14 @@ private struct MenuBarPopoverView: View {
                         .fill(palette.warning)
                         .frame(width: 5, height: 5)
 
-                    Text("未检测到虚拟麦驱动")
+                    Text(L10n.tr("popover.driverMissing"))
                         .font(KM.TypeScale.caption(.regular))
                         .foregroundStyle(palette.inkPrimary)
                         .lineLimit(1)
 
                     Spacer(minLength: 0)
 
-                    Button(viewModel.copiedDriverInstallToast ? "已复制命令" : "复制安装命令") {
+                    Button(viewModel.copiedDriverInstallToast ? L10n.tr("popover.copiedCmd") : L10n.tr("popover.copyInstallCmd")) {
                         viewModel.copyDriverInstallCommand()
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, warningHighlight: true, compact: true))
@@ -690,12 +695,12 @@ private struct MenuBarPopoverView: View {
                 )
             } else if let vmic = voice.activeVirtualMic, !vmic.isKeymoteVirtualMic {
                 HStack(spacing: KM.Space.xs) {
-                    Text("回环通道：\(vmic.name)")
+                    Text(L10n.tr("popover.loopbackChannel", vmic.name))
                         .font(KM.TypeScale.caption(.regular, mono: true))
                         .foregroundStyle(palette.inkMuted)
                         .lineLimit(1)
                     Spacer(minLength: 0)
-                    Button(viewModel.copiedDriverInstallToast ? "已复制" : "装原生驱动") {
+                    Button(viewModel.copiedDriverInstallToast ? L10n.tr("popover.copiedCmd") : L10n.tr("popover.installNativeDriver")) {
                         viewModel.copyDriverInstallCommand()
                     }
                     .buttonStyle(KMMonochromeButtonStyle(palette: palette, muted: true, compact: true))
@@ -706,10 +711,11 @@ private struct MenuBarPopoverView: View {
 
     private func remoteMicMenuTitle(_ voice: VoiceSessionSnapshot) -> String {
         if let vmic = voice.activeVirtualMic {
-            let suffix = vmic.isKeymoteVirtualMic ? "（KeymoteMic）" : "（经 \(vmic.name)）"
-            return "遥控器麦\(suffix)"
+            return vmic.isKeymoteVirtualMic
+                ? L10n.tr("popover.remoteMicTitleNative")
+                : L10n.tr("popover.remoteMicTitleVia", vmic.name)
         }
-        return "遥控器麦（需装驱动）"
+        return L10n.tr("popover.remoteMicTitleNeedDriver")
     }
 
     private func menuItemLabel(_ title: String, selected: Bool) -> some View {
@@ -725,15 +731,15 @@ private struct MenuBarPopoverView: View {
         let voice = snap.voice
         switch voice.config.selectedSource {
         case .systemDefault:
-            return voice.defaultSystemInputName != nil ? "已就绪" : "系统默认"
+            return voice.defaultSystemInputName != nil ? L10n.tr("popover.voiceStatus.ready") : L10n.tr("popover.voiceStatus.systemDefault")
         case .audioDevice(let uid, _):
             if voice.availableInputs.contains(where: { $0.uid == uid }) {
-                return voice.isToggleSessionActive ? "语音中" : "已就绪"
+                return voice.isToggleSessionActive ? L10n.tr("popover.voiceStatus.active") : L10n.tr("popover.voiceStatus.ready")
             }
-            return "设备已断开"
+            return L10n.tr("popover.voiceStatus.disconnected")
         case .remoteMic:
             if voice.activeVirtualMic == nil {
-                return "缺虚拟麦"
+                return L10n.tr("popover.voiceStatus.noDriver")
             }
             return voice.bleState.shortLabel
         }
@@ -753,19 +759,9 @@ private struct MenuBarPopoverView: View {
 
     /// Suppresses routine connection messages already represented in the header; surfaces only real alerts.
     private func actionableStatusMessage(for snap: RuntimeStateSnapshot) -> String? {
+        guard snap.statusIsAlert else { return nil }
         let msg = snap.statusMessage.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !msg.isEmpty else { return nil }
-        let routinePrefixes = [
-            "已连接 ",
-            "等待 RC003",
-            "RC003 已断开",
-            "正在初始化",
-            "已恢复 RC003 原生按键屏蔽",
-        ]
-        if routinePrefixes.contains(where: { msg.hasPrefix($0) }) {
-            return nil
-        }
-        return msg
+        return msg.isEmpty ? nil : msg
     }
 
     private func grantedPermissionChip(_ title: String) -> some View {
@@ -792,7 +788,7 @@ private struct MenuBarPopoverView: View {
 
             Spacer(minLength: KM.Space.xxs)
 
-            Button("授权") {
+            Button(L10n.tr("popover.perm.grant")) {
                 onGrant()
             }
             .buttonStyle(KMMonochromeButtonStyle(palette: palette, warningHighlight: true, compact: true))

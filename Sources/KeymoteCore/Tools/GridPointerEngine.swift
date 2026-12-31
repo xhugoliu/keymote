@@ -40,11 +40,11 @@ public enum GridClickAction: String, Codable, CaseIterable, Equatable, Hashable,
 
     public func displayLabel(dragStartPicked: Bool = false) -> String {
         switch self {
-        case .left: return "左键"
-        case .right: return "右键"
-        case .doubleLeft: return "双击"
-        case .moveOnly: return "仅移动"
-        case .drag: return dragStartPicked ? "拖拽 · 选终点" : "拖拽 · 选起点"
+        case .left: return L10n.tr("grid.action.left")
+        case .right: return L10n.tr("grid.action.right")
+        case .doubleLeft: return L10n.tr("grid.action.doubleLeft")
+        case .moveOnly: return L10n.tr("grid.action.moveOnly")
+        case .drag: return dragStartPicked ? L10n.tr("grid.action.dragEnd") : L10n.tr("grid.action.dragStart")
         }
     }
 }
@@ -193,7 +193,7 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
             slots[key] = HUDKeySlotSummary(
                 key: key,
                 primaryLabel: primary,
-                secondaryLabel: hold.map { "长:\($0)" },
+                secondaryLabel: hold.map { L10n.tr("behavior.secondaryHold", $0) },
                 tapLabel: tap,
                 doubleTapLabel: doubleTap,
                 holdLabel: hold,
@@ -211,11 +211,11 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
             }
             for key in stageKeys {
                 let label: String = switch key {
-                case .up: "裁剪左上"
-                case .right: "裁剪右上"
-                case .left: "裁剪左下"
-                case .down: "裁剪右下"
-                default: "裁剪选区"
+                case .up: L10n.tr("grid.ref.topLeft")
+                case .right: L10n.tr("grid.ref.topRight")
+                case .left: L10n.tr("grid.ref.bottomLeft")
+                case .down: L10n.tr("grid.ref.bottomRight")
+                default: L10n.tr("grid.ref.cropRegion")
                 }
                 setSlot(key, primary: label, tap: label)
             }
@@ -223,23 +223,23 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
 
         setSlot(
             directClickKey,
-            primary: "点击/退出",
-            tap: "点击中心",
-            hold: "退出工具",
+            primary: L10n.tr("grid.ref.clickOrExit"),
+            tap: L10n.tr("grid.ref.clickCenter"),
+            hold: L10n.tr("grid.ref.exitTool"),
             holdMode: .trigger,
             holdMs: directClickHoldCancelMs
         )
-        setSlot(undoKey, primary: "撤销", tap: "撤销/退出")
-        setSlot(switchActionKey, primary: "切动作", tap: "下个动作")
+        setSlot(undoKey, primary: L10n.tr("grid.ref.undo"), tap: L10n.tr("grid.ref.undoOrExit"))
+        setSlot(switchActionKey, primary: L10n.tr("grid.ref.switchAction"), tap: L10n.tr("grid.ref.nextAction"))
         if let prevKey = prevActionAltKey {
-            setSlot(prevKey, primary: "上个动作", tap: "上个动作")
+            setSlot(prevKey, primary: L10n.tr("grid.ref.prevAction"), tap: L10n.tr("grid.ref.prevAction"))
         }
         if let nextKey = nextActionAltKey {
-            setSlot(nextKey, primary: "下个动作", tap: "下个动作")
+            setSlot(nextKey, primary: L10n.tr("grid.ref.nextAction"), tap: L10n.tr("grid.ref.nextAction"))
         }
-        setSlot(nextMonitorKey, primary: "切屏", tap: "切换屏幕")
+        setSlot(nextMonitorKey, primary: L10n.tr("grid.ref.switchMonitor"), tap: L10n.tr("grid.ref.switchMonitorLong"))
         if let cancelKey {
-            setSlot(cancelKey, primary: "退出", tap: "退出工具")
+            setSlot(cancelKey, primary: L10n.tr("grid.ref.exit"), tap: L10n.tr("grid.ref.exitTool"))
         }
 
         return HUDToolReference(
@@ -247,7 +247,7 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
             name: ToolID.gridPointer.displayName,
             symbolName: "viewfinder",
             accentHex: nil,
-            subtitle: "6 级四叉树 3+2+1 网格裁剪 · 5 态点击与两段拖拽（全量接管）",
+            subtitle: L10n.tr("grid.ref.subtitle"),
             keySummaries: slots
         )
     }

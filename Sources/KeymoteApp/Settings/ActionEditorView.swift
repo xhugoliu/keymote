@@ -55,17 +55,26 @@ struct ActionEditorView: View {
         case .engine:
             action = .engine(.cycleLayer(step: 1))
         case .macro:
-            action = .macro(MacroAction(steps: [.keyChord(KeyChord(key: .space))], defaultDelayMs: 16, label: "自定义宏"))
+            action = .macro(MacroAction(steps: [.keyChord(KeyChord(key: .space))], defaultDelayMs: 16, label: L10n.tr("actionEditor.defaultMacroLabel")))
         }
     }
 
     // MARK: - 1. Input Actions
 
-    private enum InputKind: String, CaseIterable {
-        case keyChord = "快捷键"
-        case mouseClick = "鼠标点击"
-        case mediaKey = "媒体键"
-        case scrollStep = "单步滚轮"
+    private enum InputKind: CaseIterable {
+        case keyChord
+        case mouseClick
+        case mediaKey
+        case scrollStep
+
+        var displayName: String {
+            switch self {
+            case .keyChord: return L10n.tr("actionEditor.inputKind.keyChord")
+            case .mouseClick: return L10n.tr("actionEditor.inputKind.mouseClick")
+            case .mediaKey: return L10n.tr("actionEditor.inputKind.mediaKey")
+            case .scrollStep: return L10n.tr("actionEditor.inputKind.scrollStep")
+            }
+        }
     }
 
     private func inputKind(of act: InputAction) -> InputKind {
@@ -80,7 +89,7 @@ struct ActionEditorView: View {
     @ViewBuilder
     private func inputActionEditor(_ current: InputAction) -> some View {
         VStack(alignment: .leading, spacing: KM.Space.xs) {
-            KMFormRow(label: "输入类型", palette: palette) {
+            KMFormRow(label: L10n.tr("actionEditor.label.inputType"), palette: palette) {
                 KMMenuPicker(
                     options: InputKind.allCases,
                     selection: Binding<InputKind>(
@@ -95,13 +104,13 @@ struct ActionEditorView: View {
                         }
                     ),
                     palette: palette,
-                    title: \.rawValue
+                    title: \.displayName
                 )
             }
 
             switch current {
             case .keyChord(let chord):
-                KMFormRow(label: "按键组合", palette: palette) {
+                KMFormRow(label: L10n.tr("actionEditor.label.chord"), palette: palette) {
                     KeyChordRecorderView(
                         chord: Binding(
                             get: { chord },
@@ -114,7 +123,7 @@ struct ActionEditorView: View {
                 }
 
             case .mouseClick(let btn):
-                KMFormRow(label: "鼠标按键", palette: palette) {
+                KMFormRow(label: L10n.tr("actionEditor.label.mouseButton"), palette: palette) {
                     KMSegmentedControl(
                         options: [MouseButton.left, .right, .middle],
                         selection: Binding<MouseButton>(
@@ -127,7 +136,7 @@ struct ActionEditorView: View {
                 }
 
             case .mediaKey(let media):
-                KMFormRow(label: "媒体键", palette: palette) {
+                KMFormRow(label: L10n.tr("actionEditor.label.mediaKey"), palette: palette) {
                     KMMenuPicker(
                         options: [MediaKey.playPause, .nextTrack, .previousTrack, .volumeUp, .volumeDown, .mute, .brightnessUp, .brightnessDown],
                         selection: Binding<MediaKey>(
@@ -140,7 +149,7 @@ struct ActionEditorView: View {
                 }
 
             case .scrollStep(let dir, let pixels):
-                KMFormRow(label: "方向与步距", palette: palette) {
+                KMFormRow(label: L10n.tr("actionEditor.label.scrollDirStep"), palette: palette) {
                     HStack(spacing: KM.Space.xs) {
                         KMMenuPicker(
                             options: [ScrollDirection.up, .down, .left, .right],
@@ -151,7 +160,7 @@ struct ActionEditorView: View {
                             palette: palette,
                             title: \.displayLabel
                         )
-                        .frame(width: 96)
+                        .frame(width: 112)
 
                         KMStepperPill(
                             value: Binding<Int>(
@@ -171,18 +180,34 @@ struct ActionEditorView: View {
 
     // MARK: - 2. OS Actions
 
-    private enum OSKind: String, CaseIterable {
-        case missionControl = "调度中心"
-        case showDesktop = "显示桌面"
-        case appExpose = "应用窗口"
-        case launchpad = "应用启动台"
-        case screenshotToolbar = "截屏工具栏"
-        case switchInputSource = "切换输入法"
-        case voiceToggle = "语音开关热键"
-        case cycleVoiceMicSource = "循环切换语音麦源"
-        case setVoiceMicSource = "指定语音麦源"
-        case activateApp = "激活应用"
-        case runCommand = "执行外部命令"
+    private enum OSKind: CaseIterable {
+        case missionControl
+        case showDesktop
+        case appExpose
+        case launchpad
+        case screenshotToolbar
+        case switchInputSource
+        case voiceToggle
+        case cycleVoiceMicSource
+        case setVoiceMicSource
+        case activateApp
+        case runCommand
+
+        var displayName: String {
+            switch self {
+            case .missionControl: return L10n.tr("actionEditor.osKind.missionControl")
+            case .showDesktop: return L10n.tr("actionEditor.osKind.showDesktop")
+            case .appExpose: return L10n.tr("actionEditor.osKind.appExpose")
+            case .launchpad: return L10n.tr("actionEditor.osKind.launchpad")
+            case .screenshotToolbar: return L10n.tr("actionEditor.osKind.screenshotToolbar")
+            case .switchInputSource: return L10n.tr("actionEditor.osKind.switchInputSource")
+            case .voiceToggle: return L10n.tr("actionEditor.osKind.voiceToggle")
+            case .cycleVoiceMicSource: return L10n.tr("actionEditor.osKind.cycleVoiceMicSource")
+            case .setVoiceMicSource: return L10n.tr("actionEditor.osKind.setVoiceMicSource")
+            case .activateApp: return L10n.tr("actionEditor.osKind.activateApp")
+            case .runCommand: return L10n.tr("actionEditor.osKind.runCommand")
+            }
+        }
     }
 
     private func osKind(of act: OSAction) -> OSKind {
@@ -204,7 +229,7 @@ struct ActionEditorView: View {
     @ViewBuilder
     private func osActionEditor(_ current: OSAction) -> some View {
         VStack(alignment: .leading, spacing: KM.Space.xs) {
-            KMFormRow(label: "系统动作", palette: palette) {
+            KMFormRow(label: L10n.tr("actionEditor.label.osAction"), palette: palette) {
                 KMMenuPicker(
                     options: OSKind.allCases,
                     selection: Binding<OSKind>(
@@ -226,13 +251,13 @@ struct ActionEditorView: View {
                         }
                     ),
                     palette: palette,
-                    title: \.rawValue
+                    title: \.displayName
                 )
             }
 
             switch current {
             case .voiceToggle(let chord, let tapCount):
-                KMFormRow(label: "唤醒热键", palette: palette) {
+                KMFormRow(label: L10n.tr("actionEditor.label.wakeChord"), palette: palette) {
                     KeyChordRecorderView(
                         chord: Binding(
                             get: { chord },
@@ -244,7 +269,7 @@ struct ActionEditorView: View {
                     )
                 }
 
-                KMFormRow(label: "连按次数", palette: palette) {
+                KMFormRow(label: L10n.tr("actionEditor.label.tapCount"), palette: palette) {
                     KMSegmentedControl(
                         options: [1, 2, 3],
                         selection: Binding<Int>(
@@ -254,16 +279,16 @@ struct ActionEditorView: View {
                         palette: palette
                     ) { count in
                         switch count {
-                        case 1: return "单按 (×1)"
-                        case 2: return "双击 (×2)"
-                        default: return "三击 (×3)"
+                        case 1: return L10n.tr("actionEditor.tapCount.1")
+                        case 2: return L10n.tr("actionEditor.tapCount.2")
+                        default: return L10n.tr("actionEditor.tapCount.3")
                         }
                     }
                 }
 
             case .setVoiceMicSource(let src):
                 let sourceOptions: [String] = ["system", "remote"] + availableAudioInputs.map { "device:\($0.uid)" }
-                KMFormRow(label: "目标麦源", palette: palette) {
+                KMFormRow(label: L10n.tr("actionEditor.label.targetMic"), palette: palette) {
                     KMMenuPicker(
                         options: sourceOptions,
                         selection: Binding<String>(
@@ -282,8 +307,8 @@ struct ActionEditorView: View {
                         ),
                         palette: palette
                     ) { id in
-                        if id == "system" { return "跟随系统默认麦" }
-                        if id == "remote" { return "遥控器麦克风（RC003）" }
+                        if id == "system" { return L10n.tr("actionEditor.micOption.system") }
+                        if id == "remote" { return L10n.tr("actionEditor.micOption.remote") }
                         let uid = String(id.dropFirst("device:".count))
                         if let dev = availableAudioInputs.first(where: { $0.uid == uid }) {
                             return "\(dev.name) · \(dev.transport.shortLabel)"
@@ -293,7 +318,7 @@ struct ActionEditorView: View {
                 }
 
             case .activateApp(let bundleID):
-                KMFormRow(label: "应用 ID", palette: palette) {
+                KMFormRow(label: L10n.tr("actionEditor.label.appID"), palette: palette) {
                     HStack(spacing: KM.Space.xs) {
                         KMTextField(
                             placeholder: "com.apple.Safari",
@@ -305,7 +330,7 @@ struct ActionEditorView: View {
                             mono: true
                         )
 
-                        Button("选应用") {
+                        Button(L10n.tr("actionEditor.pickApp")) {
                             if let picked = pickApplicationBundleID() {
                                 action = .os(.activateApp(bundleID: picked))
                             }
@@ -329,7 +354,7 @@ struct ActionEditorView: View {
         let executableExists = !spec.executable.isEmpty && FileManager.default.isExecutableFile(atPath: spec.executable)
 
         VStack(alignment: .leading, spacing: KM.Space.xs) {
-            KMFormRow(label: "程序路径", palette: palette) {
+            KMFormRow(label: L10n.tr("actionEditor.label.executable"), palette: palette) {
                 HStack(spacing: KM.Space.xs) {
                     KMTextField(
                         placeholder: "/usr/local/bin/tool",
@@ -345,7 +370,7 @@ struct ActionEditorView: View {
                         mono: true
                     )
 
-                    Button("浏览") {
+                    Button(L10n.tr("actionEditor.browse")) {
                         let panel = NSOpenPanel()
                         panel.canChooseFiles = true
                         panel.canChooseDirectories = false
@@ -362,18 +387,18 @@ struct ActionEditorView: View {
             }
 
             HStack(spacing: KM.Space.xs) {
-                Spacer().frame(width: 68)
+                Spacer().frame(width: 72)
                 Circle()
                     .fill(executableExists ? palette.inkPrimary : palette.warning)
                     .frame(width: 5, height: 5)
-                Text(executableExists ? "可执行文件路径有效" : "路径不存在或不可执行（需绝对路径）")
+                Text(executableExists ? L10n.tr("actionEditor.execValid") : L10n.tr("actionEditor.execInvalid"))
                     .font(KM.TypeScale.micro(.regular, mono: true))
                     .foregroundStyle(executableExists ? palette.inkMuted : palette.warning)
             }
 
-            KMFormRow(label: "命令参数", palette: palette) {
+            KMFormRow(label: L10n.tr("actionEditor.label.arguments"), palette: palette) {
                 KMTextField(
-                    placeholder: "空格分隔，如 focus left",
+                    placeholder: L10n.tr("actionEditor.argumentsPlaceholder"),
                     text: Binding<String>(
                         get: { spec.arguments.joined(separator: " ") },
                         set: { raw in
@@ -387,9 +412,9 @@ struct ActionEditorView: View {
                 )
             }
 
-            KMFormRow(label: "短标题", palette: palette) {
+            KMFormRow(label: L10n.tr("actionEditor.label.shortTitle"), palette: palette) {
                 KMTextField(
-                    placeholder: "可选，显示于胶囊与总览",
+                    placeholder: L10n.tr("actionEditor.shortTitlePlaceholder"),
                     text: Binding<String>(
                         get: { spec.label ?? "" },
                         set: { raw in
@@ -407,12 +432,12 @@ struct ActionEditorView: View {
                     Circle()
                         .fill(palette.warning)
                         .frame(width: 5, height: 5)
-                    Text("外部命令当前处于安全拦截状态")
+                    Text(L10n.tr("actionEditor.commandsBlocked"))
                         .font(KM.TypeScale.micro(.regular))
                         .foregroundStyle(palette.warning)
                     Spacer()
                     if let onEnableExternalCommands {
-                        Button("立即允许") {
+                        Button(L10n.tr("actionEditor.allowNow")) {
                             onEnableExternalCommands()
                         }
                         .buttonStyle(KMMonochromeButtonStyle(palette: palette, warningHighlight: true, compact: true))
@@ -435,17 +460,32 @@ struct ActionEditorView: View {
 
     // MARK: - 3. Engine Actions
 
-    private enum EngineKind: String, CaseIterable {
-        case cycleLayerNext = "切换下一层"
-        case cycleLayerPrev = "切换上一层"
-        case setLayer = "切到指定层"
-        case toggleLayer = "切换/回弹指定层"
-        case resetLayer = "回到默认底座层"
-        case pushTransient = "临时前缀层 (&osl)"
-        case popTransient = "退出当前前缀层"
-        case toggleOverview = "开关全屏总览"
-        case openTool = "打开内置工具"
-        case resetAll = "全局安全复位"
+    private enum EngineKind: CaseIterable {
+        case cycleLayerNext
+        case cycleLayerPrev
+        case setLayer
+        case toggleLayer
+        case resetLayer
+        case pushTransient
+        case popTransient
+        case toggleOverview
+        case openTool
+        case resetAll
+
+        var displayName: String {
+            switch self {
+            case .cycleLayerNext: return L10n.tr("actionEditor.engineKind.cycleNext")
+            case .cycleLayerPrev: return L10n.tr("actionEditor.engineKind.cyclePrev")
+            case .setLayer: return L10n.tr("actionEditor.engineKind.setLayer")
+            case .toggleLayer: return L10n.tr("actionEditor.engineKind.toggleLayer")
+            case .resetLayer: return L10n.tr("actionEditor.engineKind.resetLayer")
+            case .pushTransient: return L10n.tr("actionEditor.engineKind.pushTransient")
+            case .popTransient: return L10n.tr("actionEditor.engineKind.popTransient")
+            case .toggleOverview: return L10n.tr("actionEditor.engineKind.toggleOverview")
+            case .openTool: return L10n.tr("actionEditor.engineKind.openTool")
+            case .resetAll: return L10n.tr("actionEditor.engineKind.resetAll")
+            }
+        }
     }
 
     private func engineKind(of act: EngineAction) -> EngineKind {
@@ -467,7 +507,7 @@ struct ActionEditorView: View {
         let fallbackLayerID = availableLayers.first?.id ?? .window
 
         VStack(alignment: .leading, spacing: KM.Space.xs) {
-            KMFormRow(label: "引擎动作", palette: palette) {
+            KMFormRow(label: L10n.tr("actionEditor.label.engineAction"), palette: palette) {
                 KMMenuPicker(
                     options: EngineKind.allCases,
                     selection: Binding<EngineKind>(
@@ -488,7 +528,7 @@ struct ActionEditorView: View {
                         }
                     ),
                     palette: palette,
-                    title: \.rawValue
+                    title: \.displayName
                 )
             }
 
@@ -501,10 +541,10 @@ struct ActionEditorView: View {
 
             case .pushTransient(let id, let timeoutMs):
                 layerPickerRow(selected: id) { action = .engine(.pushTransient($0, timeoutMs: timeoutMs)) }
-                KMFormRow(label: "前缀超时", palette: palette) {
+                KMFormRow(label: L10n.tr("actionEditor.label.prefixTimeout"), palette: palette) {
                     HStack(spacing: KM.Space.sm) {
                         KMCheckboxRow(
-                            title: "自定义",
+                            title: L10n.tr("actionEditor.custom"),
                             isOn: Binding<Bool>(
                                 get: { timeoutMs != nil },
                                 set: { action = .engine(.pushTransient(id, timeoutMs: $0 ? 1500 : nil)) }
@@ -527,7 +567,7 @@ struct ActionEditorView: View {
                 }
 
             case .openTool(let toolID):
-                KMFormRow(label: "目标工具", palette: palette) {
+                KMFormRow(label: L10n.tr("actionEditor.label.targetTool"), palette: palette) {
                     KMMenuPicker(
                         options: [ToolID.gridPointer, .virtualKeyboard, .appSwitcher],
                         selection: Binding<ToolID>(
@@ -537,9 +577,9 @@ struct ActionEditorView: View {
                         palette: palette
                     ) { tool in
                         switch tool {
-                        case .gridPointer: return "网格指针"
-                        case .virtualKeyboard: return "虚拟键盘"
-                        case .appSwitcher: return "应用切换（⌘Tab）"
+                        case .gridPointer: return ToolID.gridPointer.displayName
+                        case .virtualKeyboard: return ToolID.virtualKeyboard.displayName
+                        case .appSwitcher: return L10n.tr("actionEditor.tool.appSwitcher")
                         default: return tool.displayName
                         }
                     }
@@ -553,7 +593,7 @@ struct ActionEditorView: View {
 
     private func layerPickerRow(selected: LayerID, onChange: @escaping (LayerID) -> Void) -> some View {
         let ids = availableLayers.map(\.id)
-        return KMFormRow(label: "目标层", palette: palette) {
+        return KMFormRow(label: L10n.tr("actionEditor.label.targetLayer"), palette: palette) {
             KMMenuPicker(
                 options: ids.isEmpty ? [selected] : ids,
                 selection: Binding<LayerID>(
@@ -563,7 +603,7 @@ struct ActionEditorView: View {
                 palette: palette
             ) { id in
                 if let layer = availableLayers.first(where: { $0.id == id }) {
-                    return "\(layer.name) (\(layer.id.rawValue))"
+                    return "\(layer.displayName) (\(layer.id.rawValue))"
                 }
                 return id.rawValue
             }
@@ -575,10 +615,10 @@ struct ActionEditorView: View {
     @ViewBuilder
     private func macroActionEditor(_ current: MacroAction) -> some View {
         VStack(alignment: .leading, spacing: KM.Space.xs) {
-            KMFormRow(label: "宏短标题", palette: palette) {
+            KMFormRow(label: L10n.tr("actionEditor.label.macroTitle"), palette: palette) {
                 HStack(spacing: KM.Space.xs) {
                     KMTextField(
-                        placeholder: "可选",
+                        placeholder: L10n.tr("actionEditor.optional"),
                         text: Binding<String>(
                             get: { current.label ?? "" },
                             set: { raw in
@@ -614,21 +654,21 @@ struct ActionEditorView: View {
             }
 
             HStack(spacing: KM.Space.xs) {
-                Button("+ 快捷键") {
+                Button(L10n.tr("actionEditor.macro.addKey")) {
                     var next = current
                     next.steps.append(.keyChord(KeyChord(key: .space)))
                     action = .macro(next)
                 }
                 .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
 
-                Button("+ 系统动作") {
+                Button(L10n.tr("actionEditor.macro.addOS")) {
                     var next = current
                     next.steps.append(.os(.missionControl))
                     action = .macro(next)
                 }
                 .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
 
-                Button("+ 延时") {
+                Button(L10n.tr("actionEditor.macro.addDelay")) {
                     var next = current
                     next.steps.append(.delay(ms: 60))
                     action = .macro(next)
@@ -642,7 +682,7 @@ struct ActionEditorView: View {
     private func macroStepRow(index: Int, step: MacroStep, macro: MacroAction) -> some View {
         VStack(alignment: .leading, spacing: KM.Space.xs) {
             HStack(spacing: KM.Space.xs) {
-                Text("步骤 #\(index + 1)")
+                Text(L10n.tr("actionEditor.macro.step", index + 1))
                     .font(KM.TypeScale.micro(.semibold, mono: true))
                     .foregroundStyle(palette.inkMuted)
 
@@ -689,7 +729,7 @@ struct ActionEditorView: View {
 
             switch step {
             case .delay(let ms):
-                KMFormRow(label: "等待延时", palette: palette) {
+                KMFormRow(label: L10n.tr("actionEditor.macro.delay"), palette: palette) {
                     KMStepperPill(
                         value: Binding<Int>(
                             get: { ms },
@@ -789,10 +829,18 @@ struct HoldActionEditorView: View {
     var onEnableExternalCommands: (() -> Void)? = nil
     var onRecordingStateChanged: ((Bool) -> Void)? = nil
 
-    private enum HoldMode: String, CaseIterable {
-        case trigger = "单次触发"
-        case `repeat` = "按住连发"
-        case continuous = "持续状态"
+    private enum HoldMode: CaseIterable {
+        case trigger
+        case `repeat`
+        case continuous
+
+        var displayName: String {
+            switch self {
+            case .trigger: return L10n.tr("actionEditor.holdMode.trigger")
+            case .repeat: return L10n.tr("actionEditor.holdMode.repeat")
+            case .continuous: return L10n.tr("actionEditor.holdMode.continuous")
+            }
+        }
     }
 
     private var currentMode: HoldMode {
@@ -812,7 +860,7 @@ struct HoldActionEditorView: View {
                     set: { switchMode(to: $0) }
                 ),
                 palette: palette,
-                title: \.rawValue
+                title: \.displayName
             )
 
             switch hold {
@@ -839,7 +887,7 @@ struct HoldActionEditorView: View {
                 )
 
                 KMCheckboxRow(
-                    title: "按下立即触发首拍（无单击绑定时 0ms 瞬发）",
+                    title: L10n.tr("actionEditor.repeat.fireOnDown"),
                     isOn: Binding<Bool>(
                         get: { fireOnDown },
                         set: { hold = .repeat(act, fireOnDown: $0, delayMs: delayMs, intervalMs: intervalMs) }
@@ -848,7 +896,7 @@ struct HoldActionEditorView: View {
                 )
 
                 KMCheckboxRow(
-                    title: "自定义连发起连延时与间隔",
+                    title: L10n.tr("actionEditor.repeat.customTiming"),
                     isOn: Binding<Bool>(
                         get: { delayMs != nil || intervalMs != nil },
                         set: { enabled in
@@ -866,7 +914,7 @@ struct HoldActionEditorView: View {
                 if delayMs != nil || intervalMs != nil {
                     HStack(spacing: KM.Space.md) {
                         HStack(spacing: KM.Space.xs) {
-                            Text("起连")
+                            Text(L10n.tr("actionEditor.repeat.delay"))
                                 .font(KM.TypeScale.caption(.medium))
                                 .foregroundStyle(palette.inkSecondary)
                             KMStepperPill(
@@ -882,7 +930,7 @@ struct HoldActionEditorView: View {
                         }
 
                         HStack(spacing: KM.Space.xs) {
-                            Text("间隔")
+                            Text(L10n.tr("actionEditor.repeat.interval"))
                                 .font(KM.TypeScale.caption(.medium))
                                 .foregroundStyle(palette.inkSecondary)
                             KMStepperPill(
@@ -905,12 +953,22 @@ struct HoldActionEditorView: View {
         }
     }
 
-    private enum ContinuousKind: String, CaseIterable {
-        case movePointer = "平滑移动光标"
-        case smoothScroll = "平滑滚屏"
-        case voicePushToTalk = "按住语音说话 (PTT)"
-        case holdChord = "按住组合键"
-        case peekOverview = "按住预览总览"
+    private enum ContinuousKind: CaseIterable {
+        case movePointer
+        case smoothScroll
+        case voicePushToTalk
+        case holdChord
+        case peekOverview
+
+        var displayName: String {
+            switch self {
+            case .movePointer: return L10n.tr("actionEditor.contKind.movePointer")
+            case .smoothScroll: return L10n.tr("actionEditor.contKind.smoothScroll")
+            case .voicePushToTalk: return L10n.tr("actionEditor.contKind.voicePTT")
+            case .holdChord: return L10n.tr("actionEditor.contKind.holdChord")
+            case .peekOverview: return L10n.tr("actionEditor.contKind.peekOverview")
+            }
+        }
     }
 
     private func continuousKind(of c: ContinuousAction) -> ContinuousKind {
@@ -926,7 +984,7 @@ struct HoldActionEditorView: View {
     @ViewBuilder
     private func continuousActionEditor(_ current: ContinuousAction) -> some View {
         VStack(alignment: .leading, spacing: KM.Space.xs) {
-            KMFormRow(label: "持续类型", palette: palette) {
+            KMFormRow(label: L10n.tr("actionEditor.label.contType"), palette: palette) {
                 KMMenuPicker(
                     options: ContinuousKind.allCases,
                     selection: Binding<ContinuousKind>(
@@ -942,13 +1000,13 @@ struct HoldActionEditorView: View {
                         }
                     ),
                     palette: palette,
-                    title: \.rawValue
+                    title: \.displayName
                 )
             }
 
             switch current {
             case .movePointer(let dir, let profile):
-                KMFormRow(label: "移动方向", palette: palette) {
+                KMFormRow(label: L10n.tr("actionEditor.label.moveDir"), palette: palette) {
                     KMSegmentedControl(
                         options: [Direction2D.up, .down, .left, .right],
                         selection: Binding<Direction2D>(
@@ -956,16 +1014,16 @@ struct HoldActionEditorView: View {
                             set: { hold = .continuous(.movePointer($0, profile: profile)) }
                         ),
                         palette: palette
-                    ) { "指针 \($0.symbol)" }
+                    ) { L10n.tr("actionEditor.pointerDir", $0.symbol) }
                 }
 
                 if profile != defaultMotion.pointer {
                     HStack {
-                        Text("此键使用独立速度曲线（极速 \(Int(profile.maxSpeedPtPerSec)) pt/s）")
+                        Text(L10n.tr("actionEditor.customPointerCurve", Int(profile.maxSpeedPtPerSec)))
                             .font(KM.TypeScale.micro(.regular, mono: true))
                             .foregroundStyle(palette.inkMuted)
                         Spacer()
-                        Button("恢复跟随全局") {
+                        Button(L10n.tr("actionEditor.followGlobal")) {
                             hold = .continuous(.movePointer(dir, profile: defaultMotion.pointer))
                         }
                         .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
@@ -973,7 +1031,7 @@ struct HoldActionEditorView: View {
                 }
 
             case .smoothScroll(let dir, let profile):
-                KMFormRow(label: "滚动方向", palette: palette) {
+                KMFormRow(label: L10n.tr("actionEditor.label.scrollDir"), palette: palette) {
                     KMSegmentedControl(
                         options: [ScrollDirection.up, .down, .left, .right],
                         selection: Binding<ScrollDirection>(
@@ -987,11 +1045,11 @@ struct HoldActionEditorView: View {
 
                 if profile != defaultMotion.scroll {
                     HStack {
-                        Text("此键使用独立滚轮曲线（极速 \(Int(profile.maxSpeedPxPerSec)) px/s）")
+                        Text(L10n.tr("actionEditor.customScrollCurve", Int(profile.maxSpeedPxPerSec)))
                             .font(KM.TypeScale.micro(.regular, mono: true))
                             .foregroundStyle(palette.inkMuted)
                         Spacer()
-                        Button("恢复跟随全局") {
+                        Button(L10n.tr("actionEditor.followGlobal")) {
                             hold = .continuous(.smoothScroll(dir, profile: defaultMotion.scroll))
                         }
                         .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
@@ -999,7 +1057,7 @@ struct HoldActionEditorView: View {
                 }
 
             case .voicePushToTalk(let chord):
-                KMFormRow(label: "PTT 热键", palette: palette) {
+                KMFormRow(label: L10n.tr("actionEditor.label.pttChord"), palette: palette) {
                     KeyChordRecorderView(
                         chord: Binding(
                             get: { chord },
@@ -1012,7 +1070,7 @@ struct HoldActionEditorView: View {
                 }
 
             case .holdChord(let chord):
-                KMFormRow(label: "按住热键", palette: palette) {
+                KMFormRow(label: L10n.tr("actionEditor.label.holdChord"), palette: palette) {
                     KeyChordRecorderView(
                         chord: Binding(
                             get: { chord },

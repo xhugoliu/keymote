@@ -52,6 +52,7 @@ public final class VoiceSessionCoordinator: VoiceActionHandling, @unchecked Send
     private var pendingRestoreWorkItem: DispatchWorkItem?
 
     private var lastNotice: String?
+    private var lastNoticeIsWarning: Bool = false
     private var noticeSequence: UInt64 = 0
     private var onSnapshotChanged: (@Sendable (VoiceSessionSnapshot) -> Void)?
 
@@ -292,7 +293,7 @@ public final class VoiceSessionCoordinator: VoiceActionHandling, @unchecked Send
         }
         if announce {
             let label = makeSnapshotLocked().formattedSourceLabel(source)
-            postNoticeLocked("麦源：\(label)")
+            postNoticeLocked(L10n.tr("voice.notice.sourceSelected", label), isWarning: false)
         }
         emitSnapshotLocked()
     }
@@ -321,17 +322,17 @@ public final class VoiceSessionCoordinator: VoiceActionHandling, @unchecked Send
             // Verified RC003 hardware constraint: HTT-only (MIC_OPEN produces no audio).
             // Discard brief pre-roll and remind user to hold for remote mic.
             preRollBuffer.removeAll(keepingCapacity: true)
-            postNoticeLocked("遥控器麦请按住说话")
+            postNoticeLocked(L10n.tr("voice.notice.remoteHoldToTalk"), isWarning: true)
             emitSnapshotLocked()
 
         case .unavailable(let reason):
             preRollBuffer.removeAll(keepingCapacity: true)
-            postNoticeLocked(reason)
+            postNoticeLocked(reason, isWarning: true)
             emitSnapshotLocked()
 
         case .systemDefault(let fallbackReason):
             if let fallbackReason {
-                postNoticeLocked(fallbackReason)
+                postNoticeLocked(fallbackReason, isWarning: true)
             }
             chordSynthesizer?.tapVoiceChord(chord, tapCount: tapCount)
             emitSnapshotLocked()
@@ -364,12 +365,12 @@ public final class VoiceSessionCoordinator: VoiceActionHandling, @unchecked Send
         switch resolved {
         case .unavailable(let reason):
             preRollBuffer.removeAll(keepingCapacity: true)
-            postNoticeLocked(reason)
+            postNoticeLocked(reason, isWarning: true)
             emitSnapshotLocked()
 
         case .systemDefault(let fallbackReason):
             if let fallbackReason {
-                postNoticeLocked(fallbackReason)
+                postNoticeLocked(fallbackReason, isWarning: true)
             }
             isPushToTalkActive = true
             activePTTChord = chord
@@ -391,13 +392,13 @@ public final class VoiceSessionCoordinator: VoiceActionHandling, @unchecked Send
             let prepared = virtualMic.prepare(targetDeviceUID: virtualDev.uid)
             guard prepared else {
                 if config.fallbackToSystemWhenUnavailable {
-                    postNoticeLocked("虚拟麦初始化失败 · 已回退系统麦")
+                    postNoticeLocked(L10n.tr("voice.notice.virtualMicInitFailedFallback"), isWarning: true)
                     isPushToTalkActive = true
                     activePTTChord = chord
                     activePTTUsesRemoteMic = false
                     chordSynthesizer?.beginVoiceHoldChord(chord)
                 } else {
-                    postNoticeLocked("虚拟麦初始化失败")
+                    postNoticeLocked(L10n.tr("voice.notice.virtualMicInitFailed"), isWarning: true)
                 }
                 emitSnapshotLocked()
                 return
@@ -421,7 +422,7 @@ public final class VoiceSessionCoordinator: VoiceActionHandling, @unchecked Send
         }
     }
 
-    private func endVoicePushToTalkLocked(chord: KeyChord, noticeOverride: String? = nil) {
+    private func endVoicePushToTalkLocked(chord: KeyChord, noticeOverride: String? = nil, noticeIsWarning: Bool = false) {
         guard isPushToTalkActive else { return }
 
         let chordToRelease = activePTTChord ?? chord
@@ -432,7 +433,7 @@ public final class VoiceSessionCoordinator: VoiceActionHandling, @unchecked Send
         stopElapsedTimerLocked()
 
         if let noticeOverride {
-            postNoticeLocked(noticeOverride)
+            postNoticeLocked(noticeOverride, isWarning: noticeIsWarning)
         }
         emitSnapshotLocked()
 
@@ -494,10 +495,11 @@ public final class VoiceSessionCoordinator: VoiceActionHandling, @unchecked Send
         // If RC003 ended the ATVV stream while user is still holding PTT (e.g. ~60s firmware limit),
         // release the dictation hotkey & restore system default mic immediately so dictation submits cleanly.
         if isPushToTalkActive && activePTTUsesRemoteMic, let chord = activePTTChord {
-            let msg = elapsed >= (ATVVProtocol.firmwareSessionCapSeconds - 5)
-                ? "遥控器麦已达 60s 上限"
-                : "遥控器麦已停止收音"
-            endVoicePushToTalkLocked(chord: chord, noticeOverride: msg)
+            let hitCap = elapsed >= (ATVVProtocol.firmwareSessionCapSeconds - 5)
+            let msg = hitCap
+                ? L10n.tr("voice.notice.remoteCapReached")
+                : L10n.tr("voice.notice.remoteStopped")
+            endVoicePushToTalkLocked(chord: chord, noticeOverride: msg, noticeIsWarning: hitCap)
             return
         }
         stopElapsedTimerLocked()
@@ -564,7 +566,7 @@ public final class VoiceSessionCoordinator: VoiceActionHandling, @unchecked Send
             let elapsed = max(0, Int(Date().timeIntervalSince(start)))
             self.remoteStreamElapsedSec = elapsed
             if elapsed == 55 {
-                self.postNoticeLocked("遥控器麦剩余 5 秒")
+                self.postNoticeLocked(L10n.tr("voice.notice.remoteRemaining5s"), isWarning: true)
             }
             self.emitSnapshotLocked()
         }
@@ -614,9 +616,10 @@ public final class VoiceSessionCoordinator: VoiceActionHandling, @unchecked Send
         }
     }
 
-    private func postNoticeLocked(_ text: String) {
+    private func postNoticeLocked(_ text: String, isWarning: Bool = false) {
         noticeSequence &+= 1
         lastNotice = text
+        lastNoticeIsWarning = isWarning
     }
 
     private func persistConfigLocked() {
@@ -656,6 +659,7 @@ public final class VoiceSessionCoordinator: VoiceActionHandling, @unchecked Send
             isRemoteMicStreaming: isRemoteMicStreaming,
             remoteStreamElapsedSec: remoteStreamElapsedSec,
             lastNotice: lastNotice,
+            lastNoticeIsWarning: lastNoticeIsWarning,
             noticeSequence: noticeSequence
         )
     }

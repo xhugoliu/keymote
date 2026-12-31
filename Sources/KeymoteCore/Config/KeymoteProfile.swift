@@ -48,11 +48,11 @@ public enum HUDPillPosition: String, Codable, CaseIterable, Equatable, Hashable,
 
     public var displayLabel: String {
         switch self {
-        case .top: return "顶部"
-        case .bottom: return "底部"
-        case .left: return "左侧"
-        case .right: return "右侧"
-        case .center: return "居中"
+        case .top: return L10n.tr("hud.pos.top")
+        case .bottom: return L10n.tr("hud.pos.bottom")
+        case .left: return L10n.tr("hud.pos.left")
+        case .right: return L10n.tr("hud.pos.right")
+        case .center: return L10n.tr("hud.pos.center")
         }
     }
 }
@@ -197,9 +197,9 @@ public struct ProfileDiagnostic: Codable, Equatable, Hashable, Sendable {
         var prefix = path.isEmpty ? "" : "\(path): "
         if let line {
             if let column {
-                prefix = "第 \(line) 行第 \(column) 列 · " + prefix
+                prefix = L10n.tr("diag.locLineCol", line, column) + prefix
             } else {
-                prefix = "第 \(line) 行 · " + prefix
+                prefix = L10n.tr("diag.locLine", line) + prefix
             }
         }
         return prefix + message

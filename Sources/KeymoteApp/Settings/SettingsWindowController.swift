@@ -1,4 +1,5 @@
 import AppKit
+import KeymoteCore
 import SwiftUI
 
 /// Singleton window controller for Keymote's native GUI Settings window.
@@ -54,7 +55,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        win.title = "Keymote 设置"
+        win.title = L10n.tr("settings.windowTitle")
         win.titleVisibility = .hidden
         win.titlebarAppearsTransparent = true
         win.minSize = NSSize(width: 940, height: 600)
@@ -72,6 +73,11 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             NSApp.activate(ignoringOtherApps: true)
             win?.makeKeyAndOrderFront(nil)
         }
+    }
+
+    func refreshLocalization() {
+        window?.title = L10n.tr("settings.windowTitle")
+        settingsViewModel.refreshLocalization()
     }
 
     func performUndoIfActive() -> Bool {

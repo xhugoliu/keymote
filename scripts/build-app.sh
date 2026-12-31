@@ -51,6 +51,17 @@ chmod +x "$APP_DIR/Contents/MacOS/Keymote"
 if [[ -d "$REPO_ROOT/Sources/KeymoteApp/Resources/Icons" ]]; then
     cp -R "$REPO_ROOT/Sources/KeymoteApp/Resources/Icons" "$APP_DIR/Contents/Resources/Icons"
 fi
+if [[ -d "$REPO_ROOT/Sources/KeymoteCore/Resources/Localization" ]]; then
+    cp -R "$REPO_ROOT/Sources/KeymoteCore/Resources/Localization" "$APP_DIR/Contents/Resources/Localization"
+fi
+
+mkdir -p "$APP_DIR/Contents/Resources/en.lproj" "$APP_DIR/Contents/Resources/zh-Hans.lproj"
+cat > "$APP_DIR/Contents/Resources/en.lproj/InfoPlist.strings" <<'EOF'
+"NSBluetoothAlwaysUsageDescription" = "Keymote needs Bluetooth access to stream audio from the Xiaomi RC003 remote microphone over ATVV and read its battery status.";
+EOF
+cat > "$APP_DIR/Contents/Resources/zh-Hans.lproj/InfoPlist.strings" <<'EOF'
+"NSBluetoothAlwaysUsageDescription" = "Keymote 需要蓝牙权限以连接小米遥控器 RC003 的 ATVV 麦克风语音流并读取电量状态。";
+EOF
 
 echo "==> Generating AppIcon.icns..."
 "$SCRIPT_DIR/build-icon.sh" "$APP_DIR/Contents/Resources/AppIcon.icns"
@@ -60,19 +71,21 @@ import plistlib, sys
 
 with open(sys.argv[1], "wb") as f:
     plistlib.dump({
+        "CFBundleDevelopmentRegion": "en",
+        "CFBundleLocalizations": ["en", "zh-Hans"],
         "CFBundleIdentifier": "com.xhugoliu.keymote",
         "CFBundleName": "Keymote",
         "CFBundleDisplayName": "Keymote",
         "CFBundleExecutable": "Keymote",
         "CFBundleIconFile": "AppIcon",
         "CFBundlePackageType": "APPL",
-        "CFBundleVersion": "20",
-        "CFBundleShortVersionString": "0.10.0",
+        "CFBundleVersion": "21",
+        "CFBundleShortVersionString": "0.11.0",
         "LSMinimumSystemVersion": "14.0",
         "LSUIElement": True,
         "NSHighResolutionCapable": True,
         "NSPrincipalClass": "NSApplication",
-        "NSBluetoothAlwaysUsageDescription": "Keymote 需要蓝牙权限以连接小米遥控器 RC003 的 ATVV 麦克风语音流并读取电量状态。",
+        "NSBluetoothAlwaysUsageDescription": "Keymote needs Bluetooth access to stream audio from the Xiaomi RC003 remote microphone over ATVV and read its battery status.",
     }, f)
 PY
 

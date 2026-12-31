@@ -161,8 +161,14 @@ struct ATVVAndVoiceSourceTests {
         #expect(physicals.map(\.uid) == ["bt-glasses-uid", "usb-mic-uid"])
 
         let snap = VoiceSessionSnapshot(availableInputs: [glasses, keymoteMic], activeVirtualMic: keymoteMic)
-        #expect(snap.formattedSourceLabel(.systemDefault) == "跟随系统（Mijia Audio Glasses 2）")
-        #expect(snap.formattedSourceLabel(.remoteMic) == "遥控器麦")
+        L10n.withLanguage(.zhHans) {
+            #expect(snap.formattedSourceLabel(.systemDefault) == "跟随系统（Mijia Audio Glasses 2）")
+            #expect(snap.formattedSourceLabel(.remoteMic) == "遥控器麦")
+        }
+        L10n.withLanguage(.en) {
+            #expect(snap.formattedSourceLabel(.systemDefault) == "System (Mijia Audio Glasses 2)")
+            #expect(snap.formattedSourceLabel(.remoteMic) == "Remote Mic")
+        }
 
         // Remote mic resolves when virtual mic + BLE ready; falls back cleanly when BLE not ready
         let ready = VoiceMicSourceResolver.resolve(
@@ -173,21 +179,41 @@ struct ATVVAndVoiceSourceTests {
         )
         #expect(ready == .remoteMic(virtualDevice: keymoteMic))
 
-        let bleOfflineFallback = VoiceMicSourceResolver.resolve(
-            config: VoiceMicConfig(selectedSource: .remoteMic, fallbackToSystemWhenUnavailable: true),
-            availableInputs: [glasses, keymoteMic],
-            activeVirtualMic: keymoteMic,
-            bleReady: false
-        )
-        #expect(bleOfflineFallback == .systemDefault(fallbackReason: "遥控器 BLE 音频未就绪 · 已回退系统麦"))
+        L10n.withLanguage(.zhHans) {
+            let bleOfflineFallback = VoiceMicSourceResolver.resolve(
+                config: VoiceMicConfig(selectedSource: .remoteMic, fallbackToSystemWhenUnavailable: true),
+                availableInputs: [glasses, keymoteMic],
+                activeVirtualMic: keymoteMic,
+                bleReady: false
+            )
+            #expect(bleOfflineFallback == .systemDefault(fallbackReason: "遥控器 BLE 音频未就绪 · 已回退系统麦"))
 
-        let bleOfflineStrict = VoiceMicSourceResolver.resolve(
-            config: VoiceMicConfig(selectedSource: .remoteMic, fallbackToSystemWhenUnavailable: false),
-            availableInputs: [glasses, keymoteMic],
-            activeVirtualMic: keymoteMic,
-            bleReady: false
-        )
-        #expect(bleOfflineStrict == .unavailable(reason: "遥控器 BLE 音频未就绪"))
+            let bleOfflineStrict = VoiceMicSourceResolver.resolve(
+                config: VoiceMicConfig(selectedSource: .remoteMic, fallbackToSystemWhenUnavailable: false),
+                availableInputs: [glasses, keymoteMic],
+                activeVirtualMic: keymoteMic,
+                bleReady: false
+            )
+            #expect(bleOfflineStrict == .unavailable(reason: "遥控器 BLE 音频未就绪"))
+        }
+
+        L10n.withLanguage(.en) {
+            let bleOfflineFallbackEn = VoiceMicSourceResolver.resolve(
+                config: VoiceMicConfig(selectedSource: .remoteMic, fallbackToSystemWhenUnavailable: true),
+                availableInputs: [glasses, keymoteMic],
+                activeVirtualMic: keymoteMic,
+                bleReady: false
+            )
+            #expect(bleOfflineFallbackEn == .systemDefault(fallbackReason: "Remote BLE audio not ready · Using System Mic"))
+
+            let bleOfflineStrictEn = VoiceMicSourceResolver.resolve(
+                config: VoiceMicConfig(selectedSource: .remoteMic, fallbackToSystemWhenUnavailable: false),
+                availableInputs: [glasses, keymoteMic],
+                activeVirtualMic: keymoteMic,
+                bleReady: false
+            )
+            #expect(bleOfflineStrictEn == .unavailable(reason: "Remote BLE audio not ready"))
+        }
 
         // Cycle order with 2+ physical mics: systemDefault -> remoteMic -> glasses -> usbMic -> systemDefault
         let allDevices = [glasses, usbMic, keymoteMic]

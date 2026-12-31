@@ -149,6 +149,13 @@ public struct KeymoteEngine: Sendable {
 
         case .resetAll:
             performResetAll(effects: &effects)
+
+        case .refreshLocalization(let profile):
+            toolReferences = [
+                profile.gridPointer.keymapReference(),
+                profile.virtualKeyboard.keymapReference(),
+                AppSwitcherConfig.rc003Default().keymapReference(),
+            ]
         }
 
         syncOverlayIdleTimer(
@@ -454,6 +461,7 @@ public struct KeymoteEngine: Sendable {
         case .performEngineAction(_, let atNs): return atNs
         case .closeTool(let atNs): return atNs
         case .resetAll(let atNs): return atNs
+        case .refreshLocalization: return 0
         }
     }
 
@@ -763,7 +771,7 @@ public struct KeymoteEngine: Sendable {
         switch resolvedOverviewTarget {
         case .layer(let targetLayerID):
             let displayLayer = keymap.layers[targetLayerID] ?? layer
-            overviewTitle = displayLayer.name
+            overviewTitle = displayLayer.displayName
             overviewAccentHex = displayLayer.accentHex
             overviewSubtitle = nil
             for (key, behavior) in displayLayer.bindings where !behavior.isEmpty {
@@ -816,7 +824,7 @@ public struct KeymoteEngine: Sendable {
             guard let item = keymap.layers[id] else { return nil }
             return HUDLayerItem(
                 id: item.id,
-                name: item.name,
+                name: item.displayName,
                 accentHex: item.accentHex,
                 isCycleLayer: keymap.isCycleLayer(id),
                 roleBadge: keymap.onDemandRoleBadge(for: id)
@@ -832,7 +840,7 @@ public struct KeymoteEngine: Sendable {
 
         return HUDSnapshot(
             activeLayerID: layer.id,
-            activeLayerName: layer.name,
+            activeLayerName: layer.displayName,
             activeLayerAccentHex: layer.accentHex,
             source: source,
             activeToolID: activeToolID,

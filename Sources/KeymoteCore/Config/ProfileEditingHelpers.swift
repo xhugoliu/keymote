@@ -81,23 +81,23 @@ public extension KeymoteProfile {
     func referencesToLayer(_ layerID: LayerID) -> [String] {
         var refs: [String] = []
         for (idx, rule) in keymap.appRules.enumerated() where rule.layerID == layerID {
-            refs.append("应用规则 #\(idx + 1)（\(rule.bundleIDs.count) 个应用）")
+            refs.append(L10n.tr("ref.appRule", idx + 1, rule.bundleIDs.count))
         }
         for otherID in keymap.allOrderedLayerIDs where otherID != layerID {
             guard let layer = keymap.layers[otherID] else { continue }
             for key in layer.bindings.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
                 guard let behavior = layer.bindings[key] else { continue }
-                let keyLabel = RC003HardwareSpec.descriptorByKey[key]?.shortLabel ?? key.rawValue
+                let keyLabel = key.localizedShortLabel
                 if Self.actionReferencesLayer(behavior.tap, target: layerID) {
-                    refs.append("\(layer.name) · \(keyLabel) 单击")
+                    refs.append(L10n.tr("ref.layerTap", layer.displayName, keyLabel))
                 }
                 if Self.actionReferencesLayer(behavior.doubleTap, target: layerID) {
-                    refs.append("\(layer.name) · \(keyLabel) 双击")
+                    refs.append(L10n.tr("ref.layerDoubleTap", layer.displayName, keyLabel))
                 }
                 switch behavior.hold {
                 case .trigger(let action), .repeat(let action, _, _, _):
                     if Self.actionReferencesLayer(action, target: layerID) {
-                        refs.append("\(layer.name) · \(keyLabel) 长按")
+                        refs.append(L10n.tr("ref.layerHold", layer.displayName, keyLabel))
                     }
                 case .continuous, nil:
                     break
@@ -105,10 +105,11 @@ public extension KeymoteProfile {
             }
         }
         for page in virtualKeyboard.pages {
+            let pageDisplay = VirtualKeyboardLocalization.displayPageName(id: page.id, rawName: page.name)
             for cell in page.cells {
                 if case .action(let action, _) = cell.kind,
                    Self.actionReferencesLayer(action, target: layerID) {
-                    refs.append("虚拟键盘「\(page.name)」· \(cell.label)")
+                    refs.append(L10n.tr("ref.vkCell", pageDisplay, cell.displayLabel(shiftActive: false)))
                 }
             }
         }
@@ -323,7 +324,7 @@ public extension KeyBehavior {
         let effDoubleTapMs = timing?.doubleTapWindowMs ?? globalTiming.doubleTapWindowMs
 
         if isEmpty {
-            return "未绑定动作"
+            return L10n.tr("latency.unbound")
         }
 
         let hasTap = (tap != nil)
@@ -331,41 +332,41 @@ public extension KeyBehavior {
         let hasHold = (hold != nil)
 
         if hasTap && !hasDoubleTap && !hasHold {
-            return "按下 0ms 瞬发单击"
+            return L10n.tr("latency.tapInstant")
         }
 
         if !hasTap && !hasDoubleTap, let hold {
             switch hold {
             case .continuous:
-                return "按下 0ms 立即进入持续态，松手结束"
+                return L10n.tr("latency.continuousInstant")
             case .repeat(_, let fireOnDown, let delayMs, let intervalMs):
                 let d = delayMs ?? globalTiming.repeatDelayMs
                 let iv = intervalMs ?? globalTiming.repeatIntervalMs
                 return fireOnDown
-                    ? "按下 0ms 立即首拍，按住 \(d)ms 后每 \(iv)ms 连发"
-                    : "按住 \(d)ms 后开始每 \(iv)ms 连发"
+                    ? L10n.tr("latency.repeatInstant", d, iv)
+                    : L10n.tr("latency.repeatDelayed", d, iv)
             case .trigger:
-                return "按住满 \(effHoldMs)ms 触发长按"
+                return L10n.tr("latency.holdOnly", effHoldMs)
             }
         }
 
         if hasTap && !hasDoubleTap && hasHold {
-            return "松手即触单击（无双击等待）；按住满 \(effHoldMs)ms 触发长按"
+            return L10n.tr("latency.tapAndHold", effHoldMs)
         }
 
         if hasDoubleTap {
             var parts: [String] = []
             if hasTap {
-                parts.append("单击将在松手后等待 \(effDoubleTapMs)ms 双击窗确认")
+                parts.append(L10n.tr("latency.tapWaitsDouble", effDoubleTapMs))
             } else {
-                parts.append("双击窗 \(effDoubleTapMs)ms 内连按两下触发")
+                parts.append(L10n.tr("latency.doubleOnly", effDoubleTapMs))
             }
             if hasHold {
-                parts.append("按住满 \(effHoldMs)ms 触发长按")
+                parts.append(L10n.tr("latency.holdAfter", effHoldMs))
             }
-            return parts.joined(separator: "；")
+            return parts.joined(separator: L10n.tr("latency.joiner"))
         }
 
-        return "按住满 \(effHoldMs)ms 触发长按"
+        return L10n.tr("latency.holdOnly", effHoldMs)
     }
 }

@@ -37,6 +37,7 @@ public enum EngineInput: Equatable, Sendable {
     case performEngineAction(EngineAction, atNs: UInt64)
     case closeTool(atNs: UInt64)
     case resetAll(atNs: UInt64)
+    case refreshLocalization(profile: KeymoteProfile)
 }
 
 public enum EngineEffect: Equatable, Sendable {
@@ -58,7 +59,7 @@ public enum ActiveLayerSource: Equatable, Sendable {
     public var badgeText: String? {
         switch self {
         case .regular: return nil
-        case .transient(let depth): return depth > 1 ? "前缀×\(depth)" : "前缀"
+        case .transient(let depth): return depth > 1 ? L10n.tr("source.prefixDepth", depth) : L10n.tr("source.prefix")
         }
     }
 }
@@ -70,9 +71,9 @@ public enum HUDHoldMode: String, Equatable, Sendable {
 
     public var badgeLabel: String {
         switch self {
-        case .trigger: return "长按"
-        case .repeat: return "连发"
-        case .continuous: return "持续"
+        case .trigger: return L10n.tr("holdMode.trigger")
+        case .repeat: return L10n.tr("holdMode.repeat")
+        case .continuous: return L10n.tr("holdMode.continuous")
         }
     }
 }

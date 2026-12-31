@@ -184,7 +184,12 @@ struct ProfileConfigTests {
         #expect(profile.keymap.cycleLayerIDs == [.window, .tab, .media])
         #expect(profile.keymap.allOrderedLayerIDs == [.window, .tab, .media, notesID])
         #expect(!profile.keymap.isCycleLayer(notesID))
-        #expect(profile.keymap.onDemandRoleBadge(for: notesID) == "应用")
+        L10n.withLanguage(.zhHans) {
+            #expect(profile.keymap.onDemandRoleBadge(for: notesID) == "应用")
+        }
+        L10n.withLanguage(.en) {
+            #expect(profile.keymap.onDemandRoleBadge(for: notesID) == "App")
+        }
         #expect(profile.keymap.layers[notesID]?.bindings[.tv]?.tap == .openTool(.virtualKeyboard))
 
         // Tools & voice timing overrides applied
@@ -238,9 +243,18 @@ struct ProfileConfigTests {
         #expect(backWindow.hud.activeLayerID == .window)
 
         // HUD snapshot exposes cycle vs on-demand metadata cleanly
-        let safariItem = try #require(backWindow.hud.availableLayers.first { $0.id == LayerID("safari") })
-        #expect(!safariItem.isCycleLayer)
-        #expect(safariItem.roleBadge == "应用")
+        try L10n.withLanguage(.zhHans) {
+            let refreshed = engine.handle(.refreshLocalization(profile: profile))
+            let safariItem = try #require(refreshed.hud.availableLayers.first { $0.id == LayerID("safari") })
+            #expect(!safariItem.isCycleLayer)
+            #expect(safariItem.roleBadge == "应用")
+        }
+        try L10n.withLanguage(.en) {
+            let refreshed = engine.handle(.refreshLocalization(profile: profile))
+            let safariItem = try #require(refreshed.hud.availableLayers.first { $0.id == LayerID("safari") })
+            #expect(!safariItem.isCycleLayer)
+            #expect(safariItem.roleBadge == "App")
+        }
 
         // Reloading profile closes any open tool and updates toolReferences
         _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: 200_000_000)))
@@ -314,11 +328,18 @@ struct ProfileConfigTests {
           }
         }
         """
-        let warnRes = ProfileCodec.load(jsonc: warningJSONC, allowExternalCommands: false)
-        #expect(warnRes.isValid)
-        #expect(warnRes.profile?.externalCommands().count == 1)
-        #expect(warnRes.warnings.contains { $0.path == "futureHint" })
-        #expect(warnRes.warnings.contains { $0.message.contains("外部命令") })
+        L10n.withLanguage(.zhHans) {
+            let warnRes = ProfileCodec.load(jsonc: warningJSONC, allowExternalCommands: false)
+            #expect(warnRes.isValid)
+            #expect(warnRes.profile?.externalCommands().count == 1)
+            #expect(warnRes.warnings.contains { $0.path == "futureHint" })
+            #expect(warnRes.warnings.contains { $0.message.contains("外部命令") })
+        }
+        L10n.withLanguage(.en) {
+            let warnResEn = ProfileCodec.load(jsonc: warningJSONC, allowExternalCommands: false)
+            #expect(warnResEn.isValid)
+            #expect(warnResEn.warnings.contains { $0.message.contains("external command") })
+        }
     }
 
     @Test("虚拟键盘 pages 增量单格补丁、隐藏内置页、新增带共享修饰栏的自定义页与 pageOrder 往返无损")

@@ -23,10 +23,17 @@ final class KeymoteAppDelegate: NSObject, NSApplicationDelegate {
         let settings = SettingsWindowController(appViewModel: viewModel)
         settingsWindowController = settings
 
-        statusBarController = StatusBarController(viewModel: viewModel) { [weak settings] tab in
+        let statusBar = StatusBarController(viewModel: viewModel) { [weak settings] tab in
             settings?.show(initialTab: tab)
         }
+        statusBarController = statusBar
         hudController = HUDWindowController(viewModel: viewModel)
+
+        viewModel.onLanguageChanged = { [weak self, weak settings, weak statusBar] in
+            self?.installMinimalMainMenu()
+            settings?.refreshLocalization()
+            statusBar?.refreshLocalization()
+        }
 
         let initialProfile = viewModel.runtime.currentProfile
         let gridTool = GridPointerController(runtime: viewModel.runtime, config: initialProfile.gridPointer)
@@ -98,39 +105,39 @@ final class KeymoteAppDelegate: NSObject, NSApplicationDelegate {
         // App Menu
         let appMenuItem = NSMenuItem()
         let appMenu = NSMenu(title: "Keymote")
-        let prefsItem = NSMenuItem(title: "设置…", action: #selector(openSettingsMenuAction(_:)), keyEquivalent: ",")
+        let prefsItem = NSMenuItem(title: L10n.tr("menu.settings"), action: #selector(openSettingsMenuAction(_:)), keyEquivalent: ",")
         prefsItem.target = self
         appMenu.addItem(prefsItem)
         appMenu.addItem(.separator())
-        appMenu.addItem(NSMenuItem(title: "隐藏 Keymote", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
+        appMenu.addItem(NSMenuItem(title: L10n.tr("menu.hide"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
         appMenu.addItem(.separator())
-        appMenu.addItem(NSMenuItem(title: "退出 Keymote", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        appMenu.addItem(NSMenuItem(title: L10n.tr("menu.quit"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         appMenuItem.submenu = appMenu
         mainMenu.addItem(appMenuItem)
 
         // Edit Menu (enables standard copy/paste/select-all in TextFields + Undo/Redo in Settings)
         let editMenuItem = NSMenuItem()
-        let editMenu = NSMenu(title: "编辑")
-        let undoItem = NSMenuItem(title: "撤销", action: #selector(undoSettingsMenuAction(_:)), keyEquivalent: "z")
+        let editMenu = NSMenu(title: L10n.tr("menu.edit"))
+        let undoItem = NSMenuItem(title: L10n.tr("menu.undo"), action: #selector(undoSettingsMenuAction(_:)), keyEquivalent: "z")
         undoItem.target = self
         editMenu.addItem(undoItem)
-        let redoItem = NSMenuItem(title: "重做", action: #selector(redoSettingsMenuAction(_:)), keyEquivalent: "Z")
+        let redoItem = NSMenuItem(title: L10n.tr("menu.redo"), action: #selector(redoSettingsMenuAction(_:)), keyEquivalent: "Z")
         redoItem.keyEquivalentModifierMask = [.command, .shift]
         redoItem.target = self
         editMenu.addItem(redoItem)
         editMenu.addItem(.separator())
-        editMenu.addItem(NSMenuItem(title: "剪切", action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
-        editMenu.addItem(NSMenuItem(title: "复制", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
-        editMenu.addItem(NSMenuItem(title: "粘贴", action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
-        editMenu.addItem(NSMenuItem(title: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
+        editMenu.addItem(NSMenuItem(title: L10n.tr("menu.cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
+        editMenu.addItem(NSMenuItem(title: L10n.tr("menu.copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
+        editMenu.addItem(NSMenuItem(title: L10n.tr("menu.paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
+        editMenu.addItem(NSMenuItem(title: L10n.tr("menu.selectAll"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
         editMenuItem.submenu = editMenu
         mainMenu.addItem(editMenuItem)
 
         // Window Menu (enables ⌘W close window)
         let windowMenuItem = NSMenuItem()
-        let windowMenu = NSMenu(title: "窗口")
-        windowMenu.addItem(NSMenuItem(title: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
-        windowMenu.addItem(NSMenuItem(title: "最小化", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"))
+        let windowMenu = NSMenu(title: L10n.tr("menu.window"))
+        windowMenu.addItem(NSMenuItem(title: L10n.tr("menu.closeWindow"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
+        windowMenu.addItem(NSMenuItem(title: L10n.tr("menu.minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"))
         windowMenuItem.submenu = windowMenu
         mainMenu.addItem(windowMenuItem)
 
@@ -393,6 +400,13 @@ enum KeymoteSelfTest {
             return 1
         }
 
+        // 9. Verify packaged localization catalogs (en + zh-Hans) are present and loadable
+        let missingL10n = L10n.missingLocalizationResources()
+        guard missingL10n.isEmpty else {
+            fputs("Self-test failed: Missing localization resources: \(missingL10n.joined(separator: ", "))\n", stderr)
+            return 1
+        }
+
         print("Keymote self-test passed.")
         return 0
     }
@@ -425,7 +439,7 @@ enum KeymoteCLI {
         let fileExists = FileManager.default.fileExists(atPath: targetURL.path)
         if !fileExists {
             if explicitPath != nil {
-                let diag = ProfileDiagnostic(severity: .error, path: "", message: "配置文件不存在：\(targetURL.path)")
+                let diag = ProfileDiagnostic(severity: .error, path: "", message: L10n.tr("config.error.fileMissing", targetURL.path))
                 emitValidationReport(
                     valid: false,
                     url: targetURL,
@@ -455,7 +469,7 @@ enum KeymoteCLI {
         do {
             rawText = try String(contentsOf: targetURL, encoding: .utf8)
         } catch {
-            let diag = ProfileDiagnostic(severity: .error, path: "", message: "无法读取配置文件：\(error.localizedDescription)")
+            let diag = ProfileDiagnostic(severity: .error, path: "", message: L10n.tr("config.error.readFailed", error.localizedDescription))
             emitValidationReport(
                 valid: false,
                 url: targetURL,
@@ -560,6 +574,7 @@ enum KeymoteCLI {
 @main
 enum KeymoteMain {
     static func main() {
+        _ = L10n.loadSavedPreference()
         let args = CommandLine.arguments
         if args.contains("--self-test") {
             exit(KeymoteSelfTest.run())

@@ -13,13 +13,13 @@ public enum AudioTransportKind: String, Codable, Equatable, Hashable, Sendable {
 
     public var shortLabel: String {
         switch self {
-        case .builtIn: return "内置"
-        case .usb: return "USB"
-        case .bluetooth, .bluetoothLE: return "蓝牙"
-        case .virtual: return "虚拟"
-        case .aggregate: return "聚合"
-        case .hdmi: return "HDMI"
-        case .other: return "外接"
+        case .builtIn: return L10n.tr("transport.builtIn")
+        case .usb: return L10n.tr("transport.usb")
+        case .bluetooth, .bluetoothLE: return L10n.tr("transport.bluetooth")
+        case .virtual: return L10n.tr("transport.virtual")
+        case .aggregate: return L10n.tr("transport.aggregate")
+        case .hdmi: return L10n.tr("transport.hdmi")
+        case .other: return L10n.tr("transport.other")
         }
     }
 }
@@ -128,16 +128,16 @@ public enum VoiceMicSource: Codable, Equatable, Hashable, Sendable {
 
     public var displayName: String {
         switch self {
-        case .systemDefault: return "跟随系统"
-        case .remoteMic: return "遥控器麦"
+        case .systemDefault: return L10n.tr("voice.source.systemDefault")
+        case .remoteMic: return L10n.tr("voice.source.remoteMic")
         case .audioDevice(_, let name): return name
         }
     }
 
     public var shortLabel: String {
         switch self {
-        case .systemDefault: return "系统麦"
-        case .remoteMic: return "遥控器麦"
+        case .systemDefault: return L10n.tr("voice.source.systemDefaultShort")
+        case .remoteMic: return L10n.tr("voice.source.remoteMic")
         case .audioDevice(_, let name):
             return name.count > 16 ? String(name.prefix(15)) + "…" : name
         }
@@ -153,15 +153,15 @@ public enum VoiceMicRoutingMode: String, Codable, CaseIterable, Hashable, Sendab
 
     public var displayName: String {
         switch self {
-        case .scopedDefaultSwitch: return "会话自动切麦"
-        case .virtualMicOnly: return "仅驱动虚拟麦"
+        case .scopedDefaultSwitch: return L10n.tr("voice.routing.scoped")
+        case .virtualMicOnly: return L10n.tr("voice.routing.virtualOnly")
         }
     }
 
     public var shortDescription: String {
         switch self {
-        case .scopedDefaultSwitch: return "说话时临时切换系统默认麦，结束后自动恢复"
-        case .virtualMicOnly: return "不改系统默认麦（适合在语音工具内固定选虚拟麦）"
+        case .scopedDefaultSwitch: return L10n.tr("voice.routing.scopedDesc")
+        case .virtualMicOnly: return L10n.tr("voice.routing.virtualOnlyDesc")
         }
     }
 }
@@ -205,8 +205,8 @@ public enum RC003PowerState: String, Codable, Equatable, Hashable, Sendable {
     public var shortLabel: String? {
         switch self {
         case .unknown, .battery: return nil
-        case .charging: return "充电中"
-        case .externalPowerNotCharging: return "外接电源"
+        case .charging: return L10n.tr("voice.power.charging")
+        case .externalPowerNotCharging: return L10n.tr("voice.power.external")
         }
     }
 }
@@ -250,13 +250,13 @@ public enum BLEAudioConnectionState: Equatable, Hashable, Sendable {
 
     public var shortLabel: String {
         switch self {
-        case .idle: return "待机"
-        case .unauthorized: return "待蓝牙授权"
-        case .bluetoothOff: return "蓝牙未开启"
-        case .scanning: return "搜索遥控器…"
-        case .connecting: return "连接蓝牙音频…"
-        case .ready: return "音频就绪"
-        case .streaming: return "遥控器收音中"
+        case .idle: return L10n.tr("voice.ble.idle")
+        case .unauthorized: return L10n.tr("voice.ble.unauthorized")
+        case .bluetoothOff: return L10n.tr("voice.ble.off")
+        case .scanning: return L10n.tr("voice.ble.scanning")
+        case .connecting: return L10n.tr("voice.ble.connecting")
+        case .ready: return L10n.tr("voice.ble.ready")
+        case .streaming: return L10n.tr("voice.ble.streaming")
         case .error(let msg): return msg
         }
     }
@@ -315,24 +315,24 @@ public enum VoiceMicSourceResolver {
             if let found = availableInputs.first(where: { $0.uid == uid && $0.inputChannelCount > 0 }) {
                 return .physicalDevice(found)
             }
-            let reason = "\(savedName) 已断开"
+            let reason = L10n.tr("voice.reason.disconnected", savedName)
             if config.fallbackToSystemWhenUnavailable {
-                return .systemDefault(fallbackReason: "\(reason) · 已回退系统麦")
+                return .systemDefault(fallbackReason: L10n.tr("voice.reason.fallbackSuffix", reason))
             }
             return .unavailable(reason: reason)
 
         case .remoteMic:
             guard let virtualDevice = activeVirtualMic else {
-                let reason = "未安装遥控器虚拟麦驱动"
+                let reason = L10n.tr("voice.reason.noDriver")
                 if config.fallbackToSystemWhenUnavailable {
-                    return .systemDefault(fallbackReason: "\(reason) · 已回退系统麦")
+                    return .systemDefault(fallbackReason: L10n.tr("voice.reason.fallbackSuffix", reason))
                 }
                 return .unavailable(reason: reason)
             }
             guard bleReady else {
-                let reason = "遥控器 BLE 音频未就绪"
+                let reason = L10n.tr("voice.reason.bleNotReady")
                 if config.fallbackToSystemWhenUnavailable {
-                    return .systemDefault(fallbackReason: "\(reason) · 已回退系统麦")
+                    return .systemDefault(fallbackReason: L10n.tr("voice.reason.fallbackSuffix", reason))
                 }
                 return .unavailable(reason: reason)
             }
@@ -395,6 +395,7 @@ public struct VoiceSessionSnapshot: Equatable, Sendable {
     public let isRemoteMicStreaming: Bool
     public let remoteStreamElapsedSec: Int?
     public let lastNotice: String?
+    public let lastNoticeIsWarning: Bool
     public let noticeSequence: UInt64
 
     public init(
@@ -409,6 +410,7 @@ public struct VoiceSessionSnapshot: Equatable, Sendable {
         isRemoteMicStreaming: Bool = false,
         remoteStreamElapsedSec: Int? = nil,
         lastNotice: String? = nil,
+        lastNoticeIsWarning: Bool = false,
         noticeSequence: UInt64 = 0
     ) {
         self.config = config
@@ -422,6 +424,7 @@ public struct VoiceSessionSnapshot: Equatable, Sendable {
         self.isRemoteMicStreaming = isRemoteMicStreaming
         self.remoteStreamElapsedSec = remoteStreamElapsedSec
         self.lastNotice = lastNotice
+        self.lastNoticeIsWarning = lastNoticeIsWarning
         self.noticeSequence = noticeSequence
     }
 
@@ -438,11 +441,11 @@ public struct VoiceSessionSnapshot: Equatable, Sendable {
         switch source {
         case .systemDefault:
             if let name = defaultSystemInputName, !name.isEmpty {
-                return "跟随系统（\(name)）"
+                return L10n.tr("voice.source.systemDefaultWithDevice", name)
             }
-            return "跟随系统"
+            return L10n.tr("voice.source.systemDefault")
         case .remoteMic:
-            return "遥控器麦"
+            return L10n.tr("voice.source.remoteMic")
         case .audioDevice(_, let name):
             return name
         }

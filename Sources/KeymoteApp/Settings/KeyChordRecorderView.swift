@@ -120,7 +120,7 @@ struct KeyChordRecorderView: View {
 
                         Spacer(minLength: 0)
 
-                        Text(controller.isRecording ? "Esc 取消" : "录制")
+                        Text(controller.isRecording ? L10n.tr("recorder.escCancel") : L10n.tr("recorder.record"))
                             .font(KM.TypeScale.micro(.medium, mono: true))
                             .foregroundStyle(palette.inkMuted)
                     }
@@ -143,25 +143,25 @@ struct KeyChordRecorderView: View {
 
                 // Quick presets menu for shortcuts intercepted by macOS WindowServer
                 Menu {
-                    Section("系统高频快捷键") {
-                        presetButton("⌘Tab · 切换应用", KeyChord(modifiers: [.leftCommand], key: .tab))
-                        presetButton("⌘⇧Tab · 逆向切换", KeyChord(modifiers: [.leftCommand, .leftShift], key: .tab))
-                        presetButton("⌘Space · 聚焦搜索", KeyChord(modifiers: [.leftCommand], key: .space))
-                        presetButton("⌃← · 左桌面空间", KeyChord(modifiers: [.leftControl], key: .leftArrow))
-                        presetButton("⌃→ · 右桌面空间", KeyChord(modifiers: [.leftControl], key: .rightArrow))
-                        presetButton("⌘` · 同应用多窗", KeyChord(modifiers: [.leftCommand], key: .grave))
-                        presetButton("⌘Q · 退出应用", KeyChord(modifiers: [.leftCommand], key: .q))
-                        presetButton("⌘W · 关闭标签/窗", KeyChord(modifiers: [.leftCommand], key: .w))
-                        presetButton("⌘H · 隐藏应用", KeyChord(modifiers: [.leftCommand], key: .h))
+                    Section(L10n.tr("recorder.section.system")) {
+                        presetButton(L10n.tr("recorder.preset.cmdTab"), KeyChord(modifiers: [.leftCommand], key: .tab))
+                        presetButton(L10n.tr("recorder.preset.cmdShiftTab"), KeyChord(modifiers: [.leftCommand, .leftShift], key: .tab))
+                        presetButton(L10n.tr("recorder.preset.cmdSpace"), KeyChord(modifiers: [.leftCommand], key: .space))
+                        presetButton(L10n.tr("recorder.preset.ctrlLeft"), KeyChord(modifiers: [.leftControl], key: .leftArrow))
+                        presetButton(L10n.tr("recorder.preset.ctrlRight"), KeyChord(modifiers: [.leftControl], key: .rightArrow))
+                        presetButton(L10n.tr("recorder.preset.cmdGrave"), KeyChord(modifiers: [.leftCommand], key: .grave))
+                        presetButton(L10n.tr("recorder.preset.cmdQ"), KeyChord(modifiers: [.leftCommand], key: .q))
+                        presetButton(L10n.tr("recorder.preset.cmdW"), KeyChord(modifiers: [.leftCommand], key: .w))
+                        presetButton(L10n.tr("recorder.preset.cmdH"), KeyChord(modifiers: [.leftCommand], key: .h))
                     }
                     if allowModifierOnly {
                         Divider()
-                        Section("语音 / 纯修饰键热键") {
-                            presetButton("fn · 单键修饰", KeyChord(modifiers: [.fn], key: nil))
-                            presetButton("左⌃左⇧左⌘", KeyChord(modifiers: [.leftControl, .leftShift, .leftCommand], key: nil))
-                            presetButton("右⌃右⇧右⌘", KeyChord(modifiers: [.rightControl, .rightShift, .rightCommand], key: nil))
-                            presetButton("左⌥+Space", KeyChord(modifiers: [.leftOption], key: .space))
-                            presetButton("右⌥+Space", KeyChord(modifiers: [.rightOption], key: .space))
+                        Section(L10n.tr("recorder.section.voice")) {
+                            presetButton(L10n.tr("recorder.preset.fn"), KeyChord(modifiers: [.fn], key: nil))
+                            presetButton(L10n.tr("recorder.preset.leftMod"), KeyChord(modifiers: [.leftControl, .leftShift, .leftCommand], key: nil))
+                            presetButton(L10n.tr("recorder.preset.rightMod"), KeyChord(modifiers: [.rightControl, .rightShift, .rightCommand], key: nil))
+                            presetButton(L10n.tr("recorder.preset.leftOptSpace"), KeyChord(modifiers: [.leftOption], key: .space))
+                            presetButton(L10n.tr("recorder.preset.rightOptSpace"), KeyChord(modifiers: [.rightOption], key: .space))
                         }
                     }
                 } label: {
@@ -181,7 +181,7 @@ struct KeyChordRecorderView: View {
                 .menuStyle(.button)
                 .buttonStyle(.plain)
                 .menuIndicator(.hidden)
-                .help("常用及系统拦截快捷键预设")
+                .help(L10n.tr("recorder.help.presets"))
 
                 Button {
                     controller.showManualEditor.toggle()
@@ -200,7 +200,7 @@ struct KeyChordRecorderView: View {
                         )
                 }
                 .buttonStyle(.plain)
-                .help("手动切换左右修饰键 / fn / 特殊键")
+                .help(L10n.tr("recorder.help.manual"))
             }
 
             if controller.showManualEditor {
@@ -217,14 +217,14 @@ struct KeyChordRecorderView: View {
             if !controller.tracker.peakModifiers.isEmpty {
                 return controller.tracker.peakModifiers.map(\.shortSymbol).joined() + " …"
             }
-            return allowModifierOnly ? "请按下组合键或纯修饰键…" : "请按下组合键…"
+            return allowModifierOnly ? L10n.tr("recorder.promptAny") : L10n.tr("recorder.promptKey")
         }
         return chord.displayLabel
     }
 
     private var manualEditorPanel: some View {
         VStack(alignment: .leading, spacing: KM.Space.xs) {
-            Text("修饰键（区分左右）")
+            Text(L10n.tr("recorder.manual.modifiers"))
                 .font(KM.TypeScale.micro(.medium, mono: true))
                 .foregroundStyle(palette.inkMuted)
 
@@ -255,7 +255,7 @@ struct KeyChordRecorderView: View {
                 }
             }
 
-            KMFormRow(label: "主按键", palette: palette, labelWidth: 50) {
+            KMFormRow(label: L10n.tr("recorder.manual.mainKey"), palette: palette, labelWidth: 64) {
                 let options: [KeyboardKey?] = (allowModifierOnly ? [nil] : []) + KeyboardKey.allCases.map { Optional($0) }
                 KMMenuPicker(
                     options: options,
@@ -275,7 +275,7 @@ struct KeyChordRecorderView: View {
                     if let key {
                         return "\(key.displayLabel)  (\(KeyChordDSL.formatKey(key)))"
                     }
-                    return "无（纯修饰键组合）"
+                    return L10n.tr("recorder.manual.none")
                 }
             }
         }

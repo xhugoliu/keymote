@@ -137,6 +137,7 @@ final class AppSwitcherController: ToolRouter, @unchecked Sendable {
     private func showHintPill() {
         let panel: NSPanel
         if let existing = hintPanel {
+            existing.contentView = NSHostingView(rootView: AppSwitcherHintPillView())
             panel = existing
         } else {
             let p = NSPanel(
@@ -189,7 +190,7 @@ private struct AppSwitcherHintPillView: View {
                 .fill(KM.Overlay.inkPrimary)
                 .frame(width: 5, height: 5)
 
-            Text("应用切换")
+            Text(L10n.tr("switcher.pill.title"))
                 .font(KM.TypeScale.body(.semibold))
                 .foregroundStyle(KM.Overlay.inkPrimary)
                 .lineLimit(1)
@@ -199,13 +200,13 @@ private struct AppSwitcherHintPillView: View {
                 .fill(KM.Overlay.lineSubtle)
                 .frame(width: KM.Stroke.regular, height: 12)
 
-            RC003LegendSegment([.left, .right], label: "选应用", iconSize: 12, font: KM.TypeScale.label(.regular))
+            RC003LegendSegment([.left, .right], label: L10n.tr("switcher.pill.select"), iconSize: 12, font: KM.TypeScale.label(.regular))
             RC003LegendDot()
-            RC003LegendSegment([.ok], label: "切入", iconSize: 12, font: KM.TypeScale.label(.regular))
+            RC003LegendSegment([.ok], label: L10n.tr("switcher.pill.confirm"), iconSize: 12, font: KM.TypeScale.label(.regular))
             RC003LegendDot()
-            RC003LegendSegment([.back], label: "取消", iconSize: 12, font: KM.TypeScale.label(.regular))
+            RC003LegendSegment([.back], label: L10n.tr("switcher.pill.cancel"), iconSize: 12, font: KM.TypeScale.label(.regular))
             RC003LegendDot()
-            RC003LegendSegment([.home], label: "隐藏", iconSize: 12, font: KM.TypeScale.label(.regular))
+            RC003LegendSegment([.home], label: L10n.tr("switcher.pill.hide"), iconSize: 12, font: KM.TypeScale.label(.regular))
         }
         .fixedSize()
         .padding(.horizontal, KM.Layout.chromeBarPadX)

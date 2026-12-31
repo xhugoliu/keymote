@@ -220,7 +220,7 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
                     let badge = InputSourceManager.lastSwitchedBadge ?? InputSourceManager.currentBadge()
                     viewModel.inputSourceLabel = badge.shortLabel
                     viewModel.isChineseInputMode = badge.isChinese
-                    flashHint("输入法：\(badge.localizedName)", duration: 1.0)
+                    flashHint(L10n.tr("vk.hint.imeChanged", badge.localizedName), duration: 1.0)
                 }
 
             case .switchMonitor(let nextIdx):
@@ -232,7 +232,7 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
                 engine = eng
                 viewModel.snapshot = eng.snapshot
                 positionAndPresentPanel(on: allScreens[safeIdx], dockPosition: eng.dockPosition)
-                flashHint("屏幕 \(safeIdx + 1) / \(allScreens.count)", duration: 0.9)
+                flashHint(L10n.tr("vk.hint.screenChanged", safeIdx + 1, allScreens.count), duration: 0.9)
 
             case .scheduleTimer(let kind, let fireAtNs):
                 scheduleTimer(kind: kind, fireAtNs: fireAtNs)
@@ -240,9 +240,9 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
             case .cancelTimer(let kind):
                 cancelTimer(kind: kind)
 
-            case .flashHint(let text):
-                if Self.shouldDisplayHint(text, pageNames: eng.snapshot.pageNames) {
-                    flashHint(text, duration: 0.95)
+            case .flashHint(let hint):
+                if !hint.isRedundantWithInPlaceUI {
+                    flashHint(hint.localizedText, duration: 0.95)
                 }
 
             case .dismissed:
@@ -373,17 +373,6 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
         }
         hintWorkItem = item
         DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
-    }
-
-    /// Suppresses high-frequency engine hints whose visual state already updates in-place
-    /// (right vertical page rail, Row 4 modifier tiles, or panel dock jump).
-    private static func shouldDisplayHint(_ text: String, pageNames: [String]) -> Bool {
-        if pageNames.contains(text) { return false }
-        if text == "已清空修饰键" || text.hasSuffix(" · 单") || text.hasSuffix(" · 锁") || text.hasSuffix(" · 释放") {
-            return false
-        }
-        if text.hasPrefix("已移至") { return false }
-        return true
     }
 
     @MainActor
@@ -566,7 +555,7 @@ private struct VirtualKeyboardOverlayView: View {
                             isPressed: snap.pressedCellIndex == idx,
                             shiftActive: snap.isShiftActive,
                             modifierStates: snap.modifierStates,
-                            isSystemRightZone: snap.pageName == "系统" && row < snap.rows - 1 && col >= 5
+                            isSystemRightZone: snap.pageID == "system" && row < snap.rows - 1 && col >= 5
                         )
                     }
                 }
@@ -781,19 +770,19 @@ private struct VirtualKeyboardOverlayView: View {
                     .transition(.opacity)
             } else {
                 HStack(spacing: KM.Space.xs) {
-                    RC003LegendSegment([.up, .down, .left, .right], label: "选键", iconSize: 10.5)
+                    RC003LegendSegment([.up, .down, .left, .right], label: L10n.tr("vk.legend.move"), iconSize: 10.5)
                     RC003LegendDot()
-                    RC003LegendSegment([.ok], label: "输入", iconSize: 10.5)
+                    RC003LegendSegment([.ok], label: L10n.tr("vk.legend.type"), iconSize: 10.5)
                     RC003LegendDot()
                     RC003LegendSegment([.back], label: "⌫", iconSize: 10.5)
                     RC003LegendDot()
-                    RC003LegendSegment([.home], label: "空格", iconSize: 10.5)
+                    RC003LegendSegment([.home], label: L10n.tr("vk.legend.space"), iconSize: 10.5)
                     RC003LegendDot()
-                    RC003LegendSegment([.menu], label: "↩/长按中英", iconSize: 10.5)
+                    RC003LegendSegment([.menu], label: L10n.tr("vk.legend.returnIME"), iconSize: 10.5)
                     RC003LegendDot()
-                    RC003LegendSegment([.volUp, .volDown], label: "翻页", iconSize: 10.5)
+                    RC003LegendSegment([.volUp, .volDown], label: L10n.tr("vk.legend.page"), iconSize: 10.5)
                     RC003LegendDot()
-                    RC003LegendSegment([.tv], label: "退/长按移位", iconSize: 10.5)
+                    RC003LegendSegment([.tv], label: L10n.tr("vk.legend.exitDock"), iconSize: 10.5)
                 }
                 .transition(.opacity)
             }
