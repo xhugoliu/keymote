@@ -1,7 +1,7 @@
 # Keymote v1 架构与数据结构规范
 
-> 状态：**活跃设计基线（2026-12-31 同步，`v0.11.0`）**，作为 Keymote 模块边界、数据模型、工具解耦、国际化架构及多端演进约束的设计规范；语音麦克风源与 BLE ATVV 管线详见 [voice-mic-spec.md](voice-mic-spec.md)，外部声明式 JSONC 配置、热重载与 GUI 增量写回详见 [config-spec.md](config-spec.md)。  
-> **1.0.0 前快速迭代策略**：当前处于 `0.x.y` 快速演进期，**允许对内部 API、引擎语义及外部配置 DSL 做破坏性变更，不保留历史配置兼容或过渡别名**，优先保持设计简洁纯粹。  
+> 状态：**活跃设计基线（2026-12-31 同步，`v0.15.0`）**，作为 Keymote 模块边界、数据模型、工具解耦、国际化架构、图标体系及远期多端演进约束的设计规范；语音麦克风源与 BLE ATVV 管线详见 [voice-mic-spec.md](voice-mic-spec.md)，外部声明式 JSONC 配置、热重载与 GUI 增量写回详见 [config-spec.md](config-spec.md)。  
+> **1.0.0 前打磨策略**：当前处于 `0.x.y` 正式版前打磨期，优先保证架构、Schema 与交互口径简洁纯粹，不背负历史配置兼容包袱；当前聚焦 macOS 单端正式版，跨平台（Phase 3）暂不推进。  
 > 硬件真值边界遵循 [hardware-dossier.md](hardware-dossier.md) 与 [2026-12-21-hid-matrix-report.md](experiments/2026-12-21-hid-matrix-report.md)（严格 `1KRO`、`VID=0x2717 / PID=0x32B8`、`hidutil` 屏蔽与退出恢复、`AB5E0001` ATVV 16 kHz ADPCM HTT-only）。
 
 ---
@@ -10,10 +10,10 @@
 
 | Target | 依赖 | 职责 |
 | --- | --- | --- |
-| `KeymoteCore` | 仅 `Foundation`（**禁止 `AppKit`/`IOKit`/`CoreGraphics`**） | 零依赖国际化引擎 `Localization/L10n.swift` 与集中词典 `Resources/Localization/{en,zh-Hans}.json`（支持 `system / zh-Hans / en`、严格英文兜底与 `@TaskLocal` 测试隔离）、纯值类型配置模型（`Codable & Sendable`，`KeyID`/`LayerID`/`ToolID` 支持 `CodingKeyRepresentable`；内置预设存储语言无关的规范英文名称并在展示层动态本地化）、顶层 `KeymoteProfile` 与外部配置子系统（`JSONCPreprocessor` / `KeyChordDSL` / `ProfileCodec` / `ProfilePatchEncoder` / `ProfileEditingHelpers` / `ProfileValidator` / `ProfileJSONSchema`）、RC003 原始报文解析与边沿差分、ATVV v1.0 协议编解码与 IMA-ADPCM 纯解码器、语音麦源与路由策略模型、虚拟时钟驱动的纯状态机 `KeymoteEngine`（含 `refreshLocalization` 实时重投影）、内置网格指针引擎 `GridPointerEngine`、内置正交虚拟键盘引擎 `VirtualKeyboardEngine`、内置原生 `⌘Tab` 交互应用切换引擎 `AppSwitcherEngine`、内置默认预设 `DefaultKeymap` |
-| `KeymoteMac` | `KeymoteCore` + `IOKit` + `CoreGraphics` + `AppKit` + `Carbon` + `CoreAudio` + `AVFoundation` + `CoreBluetooth` + `CryptoKit` | 权限检查（输入监控/辅助功能/蓝牙）、`NativeKeyShield`（`hidutil`）、`RC003HIDSource`（`device+manager` 双路回调去重与强类型 `KeySourceStatus`）、前台应用监听（过滤自身菜单栏与设置窗激活）、`ConfigStore` + `ConfigFileWatcher`（父目录原子保存监听/去抖/SHA256 去重/Last-Known-Good 回滚/Schema 同步/原子最小 Diff `save` 写回与备份）、`CGEvent` 键鼠与 `⌘Tab` 交互会话合成、`KeyChordRecorderCodec`（双向 `CGKeyCode` 与左右修饰位录制解码 + 纯修饰峰值聚合）、120 Hz 平滑指针与带 `CGScrollPhase` 的平滑滚轮驱动、`NSWorkspace` LaunchServices 原生调用、Carbon 输入法状态读取与切换 `InputSourceManager`、`AudioInputDeviceManager`、`RC003BLEAudioSource`、`VirtualMicOutput`、`VoiceSessionCoordinator`（静动分离时序热更新与强类型 `lastNoticeIsWarning`）、`ActionExecutor`（外部命令安全门控 + 非阻塞并发子进程 + 独立串行 `macroQueue`）、`ToolRouter` 协议、运行时总控 `KeymoteRuntime`（含物理键拾取拦截钩子与 `refreshLocalization()` 实时刷新） |
-| `KeymoteApp` | `KeymoteCore` + `KeymoteMac` + `SwiftUI` + `AppKit` | 菜单栏控制中心（连接/电量/权限/当前层及 3+ 层按需下拉切换/语音麦源与路由模式/外部配置状态、报错、外部命令授权开关与一键复制前台 App ID/复位/退出自动恢复屏蔽与输入源）、**原生 CrAnE 极简 GUI 设置窗口**（5 大核心页：按键与层/应用规则/手势与外观/语音/配置与安全；内置 `系统默认 / 简体中文 / English` 实时语言热切换；280ms 防抖自动保存与 50 步撤销重做；开窗切 `.regular` 进 Dock 与 `⌘Tab`、`⌘W` 仅关窗回落 `.accessory`、`⌘Q` 退出；自定义令牌悬浮滚动条 `KMScrollView`）、底部轻角标 + Clickey 风格全屏 **总览 (`OverviewOverlayView`，主循环层｜按需层｜工具三段分组)**、多工具热配置路由 `ToolCoordinator`、内置全屏网格指针工具 `GridPointerController`、内置无焦点悬浮虚拟键盘 `VirtualKeyboardController`、内置原生 `⌘Tab` 交互应用切换工具 `AppSwitcherController` |
-| `KeymoteCoreTests` / `KeymoteMacTests` | `KeymoteCore` + `KeymoteMac` + `Testing`（Swift Testing） | 93 项确定性单测（15 个 Suite：Core 71 项 + Mac 22 项）：虚拟时钟状态机（含 3 层循环、无手动/自动模式心智负担的一次性应用进入自动切层与内置浏览器/影音默认 `appRules`）、统一 `Action` 四分类与总览全量接管、30 秒统一超时自动退出、网格指针 `3+2+1` 6 级裁剪与平滑滑行、虚拟键盘 5 页 10×5 正交布局与通用 `Action`/专有控制解耦、原生 `⌘Tab` 交互应用切换状态机与防卡 `⌘` 安全取消、外部声明式 JSONC 预处理/扁平 DSL 编解码/最小增量 Diff 写回 `ProfilePatchEncoder`/全局 `motion` 迁移与层引用级联/预设模板合并/深校验/Schema 导出/父目录热重载与 `ConfigStore.save` 备份防回环、全量 i18n 词典键与占位符对齐/系统语言严格英文兜底/内置预设语言无关零 Diff 写回与实时引擎刷新、双向 `CGKeyCode` 与纯修饰键峰值录制解码、命令安全门控、ATVV 16 kHz / IMA-ADPCM 解码与电量解析、多麦源会话级切换/HTT/60s 守护、`NativeKeyShield` 断连自愈、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
+| `KeymoteCore` | 仅 `Foundation`（**禁止 `AppKit`/`IOKit`/`CoreGraphics`**） | 零依赖国际化引擎 `Localization/L10n.swift` 与集中词典 `Resources/Localization/{en,zh-Hans}.json`（支持 `system / zh-Hans / en`、严格英文兜底与 `@TaskLocal` 测试隔离）、集中分类图标库 `KeymoteIconCatalog`（导航 Chrome / 内置层与工具默认图标 / 6 分类 × 12 枚 SF Symbol 精选库）、纯值类型配置模型（`Codable & Sendable`，`KeyID`/`LayerID`/`ToolID` 支持 `CodingKeyRepresentable`，`Layer.icon` 与四大工具 `name`/`icon` 覆盖；内置预设存储语言无关规范名称并在展示层动态本地化）、顶层 `KeymoteProfile` 与外部配置子系统（`JSONCPreprocessor` / `KeyChordDSL` / `ProfileCodec` / `ProfilePatchEncoder` / `ProfileEditingHelpers` / `ProfileValidator` / `ProfileJSONSchema`）、RC003 原始报文解析与边沿差分、ATVV v1.0 协议编解码与 IMA-ADPCM 纯解码器、语音麦源与路由策略模型、虚拟时钟驱动的纯状态机 `KeymoteEngine`（含 `openSettings(OverviewTarget)` 总览深链与 `refreshLocalization` 实时重投影）、四大内置工具引擎（`GridPointerEngine` / `VirtualKeyboardEngine` / `ToolPaletteEngine` / `AppSwitcherEngine`）、内置默认预设 `DefaultKeymap` |
+| `KeymoteMac` | `KeymoteCore` + `IOKit` + `CoreGraphics` + `AppKit` + `Carbon` + `CoreAudio` + `AVFoundation` + `CoreBluetooth` + `CryptoKit` | 权限检查（输入监控/辅助功能/蓝牙）、`NativeKeyShield`（`hidutil`）、`RC003HIDSource`（`device+manager` 双路回调去重与强类型 `KeySourceStatus`）、前台应用监听（过滤自身菜单栏与设置窗激活）、`ConfigStore` + `ConfigFileWatcher`（父目录原子保存监听/去抖/SHA256 去重/Last-Known-Good 回滚/Schema 同步/原子最小 Diff `save` 写回与备份）、`CGEvent` 键鼠与 `⌘Tab` 交互会话合成、`KeyChordRecorderCodec`（双向 `CGKeyCode` 与左右修饰位录制解码 + 纯修饰峰值聚合）、120 Hz 平滑指针与带 `CGScrollPhase` 的平滑滚轮驱动、`NSWorkspace` LaunchServices 原生调用、Carbon 输入法状态读取与切换 `InputSourceManager`、`AudioInputDeviceManager`、`RC003BLEAudioSource`、`VirtualMicOutput`、`VoiceSessionCoordinator`（静动分离时序热更新与强类型 `lastNoticeIsWarning`）、`ActionExecutor`（外部命令安全门控 + 非阻塞并发子进程 + 独立串行 `macroQueue`）、`ToolRouter` 协议、运行时总控 `KeymoteRuntime`（含物理键拾取拦截、总览直达设置回调与 `refreshLocalization()` 实时刷新） |
+| `KeymoteApp` | `KeymoteCore` + `KeymoteMac` + `SwiftUI` + `AppKit` | 菜单栏控制中心（连接/单色 `bolt.fill` 电量/权限/带图标的当前层及 3+ 层按需下拉切换/语音麦源与路由模式/外部配置状态、报错、外部命令授权开关与一键复制前台 App ID/复位/退出自动恢复屏蔽与输入源）、**原生 CrAnE 极简 GUI 设置窗口**（三组可展开树状侧栏共 7 入口：可展开「按键与层」与「工具」直达四大工具可视化编辑器 + 应用规则 / 手感与时序 / 语音 / 通用与外观 / 配置与安全；支持层与四大工具自定义名称与 6 分类图标、总览 `菜单` 键深链定位、`系统默认 / 简体中文 / English` 实时语言热切换、280ms 防抖自动保存与 50 步撤销重做、开窗进 Dock 与 `⌘Tab`、`⌘W` 仅关窗回落 `.accessory`、`⌘Q` 退出、自定义令牌悬浮滚动条 `KMScrollView` 及统一的 13 颗 `rc003-*.svg` + 线稿品牌图标 `keymote-mark-outline.svg`）、5 方位轻角标 + Clickey 风格全屏 **总览 (`OverviewOverlayView`，主循环层｜按需层｜工具三段分组)**、多工具热配置路由 `ToolCoordinator` 与四大工具控制器（`GridPointerController` / `VirtualKeyboardController` / `ToolPaletteController` / `AppSwitcherController`） |
+| `KeymoteCoreTests` / `KeymoteMacTests` | `KeymoteCore` + `KeymoteMac` + `Testing`（Swift Testing） | 102 项确定性单测（16 个 Suite：Core 79 项 + Mac 23 项）：虚拟时钟状态机（含 3 层循环、零模式一次性应用进入自动切层与内置浏览器/影音默认 `appRules`）、统一 `Action` 四分类与总览全量接管（含 `菜单` 键直达设置）、30 秒统一超时自动退出、网格指针 `3+2+1` 6 级裁剪与平滑滑行、虚拟键盘 5 页 10×5 正交布局与通用 `Action`/专有控制解耦、D-Pad 快捷工具盘 4 组卡片/保持打开连发/配置合并、原生 `⌘Tab` 交互应用切换状态机与防卡 `⌘` 安全取消、集中分类图标库与层/工具自定义名称图标往返、外部声明式 JSONC 预处理/扁平 DSL 编解码/最小增量 Diff 写回 `ProfilePatchEncoder`/全局 `motion` 迁移与层引用级联/预设模板合并/深校验/Schema 导出/父目录热重载与 `ConfigStore.save` 备份防回环、全量 i18n 词典键与占位符对齐/系统语言严格英文兜底/内置预设语言无关零 Diff 写回与实时引擎刷新、双向 `CGKeyCode` 与纯修饰键峰值录制解码、命令安全门控、ATVV 16 kHz / IMA-ADPCM 解码与电量解析、多麦源会话级切换/HTT/60s 守护、`NativeKeyShield` 断连自愈、`Codable` 往返、HID 报文解析与边沿追踪（纯 CLT 兼容，不依赖完整 Xcode `XCTest`） |
 
 ```mermaid
 flowchart LR
@@ -34,6 +34,7 @@ HIDEdgeTracker"]
     ToolCore["内置工具引擎
 GridPointerEngine (6 级四叉树)
 VirtualKeyboardEngine (5 页 10×5)
+ToolPaletteEngine (4 组卡片盘)
 AppSwitcherEngine (原生 ⌘Tab)"]
     Parser --> Engine
   end
@@ -55,7 +56,8 @@ NSWorkspace · Carbon TIS · macroQueue"]
     OverviewUI["HUDWindowController
 OverviewOverlayView · 轻角标"]
     ToolsUI["ToolCoordinator
-GridPointer · VirtualKeyboard 悬浮窗"]
+GridPointer · VirtualKeyboard
+ToolPalette · AppSwitcher"]
   end
 
   Capture --> Parser
@@ -77,13 +79,13 @@ GridPointer · VirtualKeyboard 悬浮窗"]
 
 - **物理按键 (`KeyID`)**：开放字符串包装类型（`RawRepresentable, Codable, Hashable, Sendable`），提供 RC003 13 键静态常量（`.power`, `.voice`, `.up`, `.down`, `.left`, `.right`, `.ok`, `.back`, `.home`, `.menu`, `.volUp`, `.volDown`, `.tv`），与底层 HID Usage 彻底解耦。
 - **层 (`Layer`)**：**仅指遥控器 13 键主映射**。各层完全独立，不做跨层继承或按键穿透；每层持有一张 `bindings: [KeyID: KeyBehavior]`，未出现的键与未填写的手势默认均为空（无动作）。
-- **动作 (`Action` / `KeyBehavior`)**：全局唯一、可复用于物理层按键与虚拟键盘（及后续工具盘）的离散动作词典，按底层机制严格拆分为 4 个一等子类型（`ActionCategory`）：
+- **动作 (`Action` / `KeyBehavior`)**：全局唯一、可复用于物理层按键、虚拟键盘与快捷工具盘的离散动作词典，按底层机制严格拆分为 4 个一等子类型（`ActionCategory`）：
   1. **`EngineAction`（引擎调度 `.engine`）**：切层、锁层、临时前缀、总览、打开工具、复位（引擎内部闭环，不触及 OS API）；
   2. **`InputAction`（纯输入合成 `.input`）**：键码/快捷键组合（`KeyChord`）、鼠标点击、离散滚轮、硬件媒体键（纯 HID/`CGEvent` 合成）；
   3. **`OSAction`（原生系统调用 `.os`）**：直接调用 macOS 系统服务/API——调度中心、显示桌面、应用窗口、启动台、截屏工具、Carbon 输入法切换（`switchInputSource`）、语音开关与多麦源切换（`voiceToggle` / `cycleVoiceMicSource` / `setVoiceMicSource`）、激活应用、运行外部 CLI 命令（不伪装键盘快捷键）；
   4. **`MacroAction`（序列宏 `.macro`）**：由 `MacroStep`（`.input` / `.os` / `.delay(ms:)`）组成的非递归有序多步编排（如成对自动置中符号、`截窗`、应用+快捷键组合），在独立串行 `macroQueue` 执行不阻塞主线程。
   - 单颗物理键的 `KeyBehavior` 绑定 3 种手势：`tap: Action?`、`doubleTap: Action?`、`hold: HoldAction?`（`.trigger(Action)` / `.repeat(Action, ...)` / `.continuous(ContinuousAction)`）。
-- **工具 (`ToolID` / `EngineAction.openTool`)**：区别于静态层与普通动作的内置交互微应用（已落地 `ToolID.gridPointer` 网格指针、`ToolID.virtualKeyboard` 虚拟键盘与 `ToolID.appSwitcher` 原生 `⌘Tab` 应用切换，后续可扩展工具盘）。打开后全量接管全部 13 颗物理按键并展示专属界面，完成、取消、空闲 30 秒或蓝牙断连/休眠后自动关闭并归还控制权。
+- **工具 (`ToolID` / `EngineAction.openTool`)**：区别于静态层与普通动作的内置交互微应用（已全部落地四大内置工具：`ToolID.gridPointer` 网格指针、`ToolID.virtualKeyboard` 虚拟键盘、`ToolID.toolPalette` D-Pad 快捷工具盘与 `ToolID.appSwitcher` 原生 `⌘Tab` 应用切换；均支持自定义显示名称与图标）。打开后全量接管全部 13 颗物理按键并展示专属界面，完成、取消、空闲 30 秒或蓝牙断连/休眠后自动关闭并归还控制权。
   - **工具内专有控制与全局 `Action` 严格解耦**：例如虚拟键盘格子分为通用 `.action(Action, absorbsModifiers:)`（与物理层共享同一套 `Action` 与 `ActionExecutor`）与工具私有 `.control(VirtualKeyboardControl)`（留白、修饰键三态、清饰、移位、切屏、退出，不进入全局动作词典）；
   - 网格指针内的四叉树递归深度统一称为 **级 (`Level` / `GridLevelSpec`)**（共 6 级，不再称“层”）；
   - 虚拟键盘内的字符分组统一称为 **页 (`Page` / `VirtualKeyboardPageSpec`)**（共 5 页，不再称“层”）。
@@ -186,7 +188,7 @@ flowchart TD
 - 三层通过 `Keymap.layerOrder = [.window, .tab, .media]` 排序（`baseLayerID = .window`），保持跨层一致的全局锚点键：
   - **电源 (`Power`)**：单击松手即顺向切换下一层（无双击等待窗口，实现 0ms 松手切层）/ 长按（≥ 260ms）`Action.toggleOverview` 打开全屏 **总览 (`Overview`)**（工具内按电源自动退出工具并切层或直达对应工具总览页签）
   - **语音 (`Voice`)**：短按触发 **双击 `fn`**（`voiceToggle(fn, tapCount: 2)`，匹配 macOS 原生听写与微信输入法/主流语音工具免提开关，避开单按 `fn` 弹表情/切语言冲突，200ms 双击消歧窗）/ 双击循环切换麦源（`cycleVoiceMicSource`）/ 长按 **按住 `fn`**（`voicePushToTalk(fn)`，匹配微信输入法/Wispr Flow/Typeless 等默认按住说话，0 额外延迟）；工具内使用语音不退出当前工具
-  - **OK 长按 / TV 单击与长按**：全层一致进入 **网格指针**（`OK` 长按）、**虚拟键盘**（`TV` 单击）与 **应用切换**（`TV` 长按 220ms），避免切层后工具入口漂移；`Menu` 按层专精（`窗口` 层切应用/聚焦搜索、`标签` 层刷新/新建标签/地址栏、`影音` 层全局后台媒体控制）
+  - **OK 长按 / TV 三手势工具锚点**：全层一致进入 **网格指针**（`OK` 长按）、**虚拟键盘**（`TV` 单击）、**D-Pad 快捷工具盘**（`TV` 双击 200ms 消歧窗）与 **原生 `⌘Tab` 应用切换**（`TV` 长按 220ms），避免切层后工具入口漂移；`Menu` 按层专精（`窗口` 层切应用/聚焦搜索、`标签` 层刷新/新建标签/地址栏、`影音` 层全局后台媒体控制）
   - **内置一次性应用自动切层（`DefaultKeymap.defaultAppRules`）**：切入主流浏览器（Safari / Chrome / Arc / Dia / Edge / Firefox / Brave / Vivaldi / Opera / Orion / Zen / Comet）自动切入 `标签` 层；切入主流影音应用（Apple Music / Apple TV / Podcasts / QuickTime Player / Spotify / IINA / VLC / Infuse / mpv / 网易云音乐 / QQ 音乐 / 哔哩哔哩）自动切入 `影音` 层；切入未命中规则的应用时**维持原选中层**。同应用内可随时按 `Power` 自由切层，下次切走再进入该应用会重新触发（可在个人配置用 `appRulesMode: "prepend"` 增量追加，或 `"appRules": []` 关闭）。
 
 ### 5.1 `窗口` 层（`.window`：底座层 · 通用桌面光标与原生窗口/空间调度）
@@ -202,7 +204,7 @@ flowchart TD
 | `Vol+` | `tap` / `doubleTap` / `hold (.continuous)` | 单击：`Ctrl+←`（左侧桌面空间/全屏窗）；双击：显示桌面（`os:showDesktop`）；按住（≥ 200ms）：120 Hz 平滑上滚（带 `CGScrollPhase` 避免 Mos 劫持） |
 | `Vol-` | `tap` / `doubleTap` / `hold (.continuous)` | 单击：`Ctrl+→`（右侧桌面空间/全屏窗）；双击：应用窗口（`os:appExpose`）；按住（≥ 200ms）：120 Hz 平滑下滚 |
 | `Voice` | `tap` / `doubleTap` / `hold (.continuous)` | 短按：双击 `fn`（免提语音开关）；双击：循环切换麦源；长按：按住 `fn`（按住说话，松手结束） |
-| `TV` | `tap` / `hold (.trigger)` | 单击（松手即开）：打开内置 **虚拟键盘工具 (`ToolID.virtualKeyboard`)**（工具内短按 `TV` 退出、长按 `TV` 下→上→左→右循环移位）；长按（≥ 220ms）：打开内置 **应用切换工具 (`ToolID.appSwitcher`)**（保持 macOS 原生 `⌘Tab` 图标条开启，`←/→/↑/↓/音±/菜单` 选应用、`OK` 确认、`返回` 取消、`主页` 隐藏选中应用） |
+| `TV` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：打开内置 **虚拟键盘工具 (`ToolID.virtualKeyboard`)**（工具内短按 `TV` 退出、长按 `TV` 下→上→左→右循环移位）；双击（200ms 窗）：打开内置 **D-Pad 快捷工具盘 (`ToolID.toolPalette`)**；长按（≥ 220ms）：打开内置 **应用切换工具 (`ToolID.appSwitcher`)**（保持 macOS 原生 `⌘Tab` 图标条开启，`←/→/↑/↓/音±/菜单` 选应用、`OK` 确认、`返回` 取消、`主页` 隐藏选中应用） |
 
 ### 5.2 `标签` 层（`.tab`：浏览器 / 终端 / IDE / 访达多标签与文档浏览）
 
@@ -216,7 +218,7 @@ flowchart TD
 | `Menu` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：`Cmd+R`（刷新）；双击：`Cmd+T`（新建标签）；长按（≥ 260ms）：`Cmd+L`（聚焦地址栏） |
 | `Vol+` | `tap` / `doubleTap` / `hold (.continuous)` | 单击：`Page Up`；双击：`Home`（回顶部）；按住（≥ 200ms）：120 Hz 平滑上滚 |
 | `Vol-` | `tap` / `doubleTap` / `hold (.continuous)` | 单击：`Page Down`；双击：`End`（到底部）；按住（≥ 200ms）：120 Hz 平滑下滚 |
-| `Voice` / `TV` | 同全局锚点 | 短按双击 `fn` / 双击切麦源 / 长按 `fn` 说话；`TV` 单击打开虚拟键盘 / 长按（≥ 220ms）打开应用切换 |
+| `Voice` / `TV` | 同全局锚点 | 短按双击 `fn` / 双击切麦源 / 长按 `fn` 说话；`TV` 单击虚拟键盘 / 双击工具盘 / 长按（≥ 220ms）应用切换 |
 
 ### 5.3 `影音` 层（`.media`：视频、音乐与演示通用控制）
 
@@ -231,7 +233,7 @@ flowchart TD
 | `Menu` | `tap` / `doubleTap` / `hold (.trigger)` | 单击：下一曲；双击：上一曲；长按（≥ 260ms）：全局播放/暂停（后台音乐不受焦点影响） |
 | `Vol+ / Vol-` | `hold (.repeat, fireOnDown: true)` | 0ms 即触系统音量 `+ / -`（支持快速连按不误触静音），按住（≥ 240ms）80ms 连发调节 |
 | `Voice` | `tap` / `doubleTap` / `hold (.continuous)` | 同全局锚点（短按双击 `fn` / 双击切换麦源 / 长按 `fn` 说话） |
-| `TV` | `tap` / `hold (.trigger)` | 同全局锚点（单击打开 **虚拟键盘工具** / 长按 ≥ 220ms 打开 **应用切换工具**） |
+| `TV` | `tap` / `doubleTap` / `hold (.trigger)` | 同全局锚点（单击 **虚拟键盘** / 双击 **工具盘** / 长按 ≥ 220ms **应用切换**） |
 
 ---
 
@@ -259,29 +261,36 @@ flowchart TD
 
 ---
 
+## 7.5 内置 D-Pad 快捷工具盘 (`ToolID.toolPalette`) 与应用切换 (`ToolID.appSwitcher`)
+
+- **D-Pad 快捷工具盘 (`ToolID.toolPalette`)**：全层 `TV` 双击（200ms 消歧窗）或总览直启；非激活居中分组卡片面板，默认内置 `系统 / 窗口 / 常用应用 / 音画与输入` 4 组共 27 张卡片，支持 `↑↓←→` 网格导航与列记忆、`Vol±` 切组、`OK` 执行（可按卡片配置执行后自动关闭或保持打开并支持按住连发如音量/亮度/空间）、`主页` 强制保持打开批量触发、`菜单` 切屏与 `返回`/`TV` 关闭；在 `config.jsonc` 与 GUI 设置中全量可编辑并支持一键预览真实悬浮面板。
+- **原生 `⌘Tab` 应用切换 (`ToolID.appSwitcher`)**：全层 `TV` 长按（≥ 220ms）打开并保持 macOS 原生 `⌘Tab` 图标条（配底部轻提示条显示自定义工具名与图标），支持 `↑↓←→/音±/菜单` 按住连发选择、`OK` 确认切入、`主页` 隐藏选中应用（`⌘H`）、`返回` 取消，断连/休眠/超时/电源切层自动发送 `Esc` 并释放 `⌘` 杜绝卡键。
+
+---
+
 ## 8. 构建、签名与安装
 
-- **持久化签名与安装**：运行 `./scripts/setup-codesign.sh` 生成本机 10 年期自签证书 `Keymote Local Dev`，随后用 `./scripts/build-app.sh --install --launch` 自动跑 93 项单测、release 编译、打包 `Localization/{en,zh-Hans}.json` 与 `{en,zh-Hans}.lproj/InfoPlist.strings`、固定 Designated Requirement 签名、运行打包自检（含本地化词典完整性校验）并覆盖安装到 `/Applications/Keymote.app`，跨版本重编不掉 TCC 权限；可选执行 `./scripts/install-mic-driver.sh` 安装 MIT 虚拟麦驱动 `KeymoteMic.driver`。
+- **持久化签名与安装**：运行 `./scripts/setup-codesign.sh` 生成本机 10 年期自签证书 `Keymote Local Dev`，随后用 `./scripts/build-app.sh --install --launch` 自动跑 102 项单测、release 编译、打包 `Icons/*.svg` / `Localization/{en,zh-Hans}.json` 与 `{en,zh-Hans}.lproj/InfoPlist.strings`、生成 `AppIcon.icns`、固定 Designated Requirement 签名、运行打包自检（含品牌与 13 键图标资源及本地化词典完整性校验）并覆盖安装到 `/Applications/Keymote.app`，跨版本重编不掉 TCC 权限；可选执行 `./scripts/install-mic-driver.sh` 安装 MIT 虚拟麦驱动 `KeymoteMic.driver`。
 
 ---
 
 ## 9. 长期演进边界：外部用户配置与多端（macOS / Windows / Linux）预留
 
-> **阶段纪律**：当前仍处于 `0.x.y`（1.0.0 前）macOS 单端快速迭代阶段，**允许破坏性变更、不背负历史配置兼容包袱**，也不提前为了跨端重写引擎；外部 JSONC 配置体系与核心 5 页原生 GUI 设置窗口均已落地，跨端抽象继续守住 `KeymoteCore` 零平台依赖与 `Action` 分类清晰即可。
+> **阶段纪律**：当前处于 macOS 单端正式版打磨阶段（Phase 1–2 已全部落地），不提前为了跨端重写引擎；外部 JSONC 配置体系、原生三组可展开 7 入口 GUI 设置窗口与分类图标自定义均已完备，跨端抽象（Phase 3 暂缓）继续守住 `KeymoteCore` 零平台依赖与 `Action` 分类清晰即可。
 
 ### 9.1 外部声明式用户配置与原生 GUI 设置窗口（Phase 2 已落地，详见 [config-spec.md](config-spec.md)）
 
-1. **顶层配置收口 (`KeymoteProfile`)**：✅ 已将 `Keymap`、`MotionConfig`、`HUDConfig`、`VirtualKeyboardConfig`、`GridPointerConfig`、`toolFallbackKeys` 与 `VoiceTimingConfig` 收口为带 `schemaVersion` 的统一顶层对象。
+1. **顶层配置收口 (`KeymoteProfile`)**：✅ 已将 `Keymap`、`MotionConfig`、`HUDConfig`、`VirtualKeyboardConfig`、`GridPointerConfig`、`ToolPaletteConfig`、`AppSwitcherConfig`、`toolFallbackKeys` 与 `VoiceTimingConfig` 收口为带 `schemaVersion` 的统一顶层对象。
 2. **预设 + 增量覆盖（Preset + Override/Patch）**：✅ 已支持 `extends: "builtin:default" | "none"`、声明式共享模板 `templates` 与单键 `null` 禁用，官方默认预设升级零合并冲突。
 3. **人类可读扁平 DSL + JSON Schema + CLI 校验 + 增量 Diff 写回**：✅ 已提供零三方依赖 JSONC 扁平语法、自动导出 `keymote.schema.json`、字段路径级 `ProfileValidator`、`ProfilePatchEncoder` 最小增量 Diff 写回，以及 `--validate-config [path] [--json]` / `--print-schema` 无头 CLI（兼顾 AI Agent 与 GUI 双向编辑）。
-4. **原生 CrAnE GUI 设置窗口**：✅ 已落地核心 5 页（按键与层 / 应用规则 / 手势与外观 / 语音 / 配置与安全），支持 280ms 防抖自动保存、50 步撤销重做、手写注释/模板首次覆盖自动备份、交互式 `RC003` 纸面选键画布与物理键防误触拾取、左右纯修饰快捷键录制、自定义令牌悬浮滚动条及开窗进入 Dock / `⌘Tab`。
+4. **原生 CrAnE GUI 设置窗口**：✅ 已落地三组可展开 7 入口架构（可展开「按键与层」与「工具」直达四大工具全量可视化编辑器、应用规则、手感与时序、语音、通用与外观、配置与安全），支持层与工具名称/图标自定义、总览 `菜单` 键深链定位、280ms 防抖自动保存、50 步撤销重做、手写注释/模板首次覆盖自动备份、交互式 `RC003` 纸面选键画布与物理键防误触拾取、左右纯修饰快捷键录制、自定义令牌悬浮滚动条及开窗进入 Dock / `⌘Tab`。
 5. **外部配置安全边界**：✅ 已为 `OSAction.runCommand` 建立默认关闭的授权开关、审计清单、拦截 HUD 提示与非阻塞并发执行。
 
-### 9.2 多端（macOS / Windows / Linux）演进预留（Phase 3+ 目标）
+### 9.2 多端（macOS / Windows / Linux）演进预留（Phase 3 远期暂缓）
 
-| 维度 | 当前 v0.11 (macOS) | 跨端抽象演进方向 |
+| 维度 | 当前 v0.15.0 (macOS) | 跨端抽象演进方向 |
 | --- | --- | --- |
-| **核心引擎与协议** | `KeymoteCore`（纯 Swift `Foundation`，含纯 JSON 国际化引擎与 71 项核心单测） | 死守零平台依赖与单向 `Input → (Effects, Snapshot)` 协议；未来既可「共享配置协议与词典 + 各端原生薄宿主」，也可将纯逻辑内核按单测一比一迁至 Rust |
+| **核心引擎与协议** | `KeymoteCore`（纯 Swift `Foundation`，含纯 JSON 国际化引擎、集中分类图标库与 79 项核心单测） | 死守零平台依赖与单向 `Input → (Effects, Snapshot)` 协议；未来既可「共享配置协议与词典 + 各端原生薄宿主」，也可将纯逻辑内核按单测一比一迁至 Rust |
 | **修饰键语义** | 底层显式区分左右 `leftCommand / leftOption / ...`；`KeyChordDSL` 已支持逻辑主修饰键 **`primary`**（macOS → `⌘`）与 `super/meta/alt` 别名 | Win/Linux 宿主直接将配置中的 `primary` 映射至 `leftControl`，实现同一份快捷键配置跨系统复用 |
 | **前台应用匹配** | `AppLayerRule.bundleIDs`（macOS 专属） | 抽象为跨端 `AppMatcher`（支持 `bundleID` / 进程名 `exe` / Linux `wmClass` / 窗口标题正则） |
 | **原生系统动作** | `OSAction`（macOS 经 `NSWorkspace` LaunchServices + Carbon TIS 调用，满足 macOS 27 AMFI Launch Constraints） | 维持与快捷键解耦的语义化 `OSAction`（桌面/窗口总览/应用启动/截屏/输入法切换），由各端驱动映射到系统原生能力（Win `Win+Tab`/TSF，Linux Wayland·X11 IPC/Fcitx5·IBus） |

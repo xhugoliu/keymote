@@ -4,7 +4,7 @@
 
 | 路线 | 形态 | 当前决策 | 理由与备忘 |
 | --- | --- | --- | --- |
-| **路线 A** | 零拆机，原生宿主引擎（当前先以 Swift `IOHIDManager` + `CoreBluetooth` 跑透 macOS，长期面向 macOS / Windows / Linux） | **✅ 选定（前期先攻 macOS 单端快迭代）** | 零硬件破坏、保留 1.2 µA 原厂省电、macOS 原生拿到全部 13 键原始 HID 报告（无 Windows `kbdhid` 吞键问题）、完全契合现有 Swift 工具链（`filmwm` / `p31n-insight`）；核心状态机 `KeymoteCore` 零平台依赖，待交互与配置协议定型后再向 Win/Linux 延展 |
+| **路线 A** | 零拆机，原生宿主引擎（Swift `IOHIDManager` + `CoreBluetooth`，聚焦 macOS 单端正式版；内核保持零平台依赖为远期多端留口） | **✅ 选定（macOS 正式版路线）** | 零硬件破坏、保留 1.2 µA 原厂省电、macOS 原生拿到全部 13 键原始 HID 报告（无 Windows `kbdhid` 吞键问题）、完全契合原生 Swift 工具链；`KeymoteCore` 零平台依赖，远期按需向 Win/Linux 延展 |
 | 路线 B | 硬件中间人 Dongle（nRF52840 / ESP32-S3 做 BLE Central → USB HID + UAC） | ⏸ 暂不考虑 | 跨平台免驱和可控连接参数有吸引力，但多带硬件且改不了原厂 60s HTT 限制；等路线 A 交互跑透后再评估 |
 | 路线 C | 拆壳 J-Link SWD 给 `OM6623` 刷自制固件 | ⏸ 暂不考虑 | 调研已证实**不能直接刷 ZMK**（`onmicro/zephyr` 仅 2023 年旧上游 fork，无公开 OM662x BLE 移植；社区方案如 `zxcirr/freeink` 是 OnMicro BSD-3 C SDK + 闭源 BLE ROM 库 + GCC 12.3.1），且存在卡扣损壳、eFuse SWD 读保护、OM6623 vs OM6626 差异等高沉没成本 |
 
@@ -24,8 +24,8 @@
 纯硬件多图层键盘（如 31 键 9 层）最大的门槛在于硬件是“盲”的，记忆负担全压在人脑上。`Keymote` 作为 macOS 宿主端应用，拥有**屏幕画布与系统上下文视野**：
 - **实时视觉层提示（`which-key` 风格无焦点 HUD）**：平时极简或静默；触发 `&osl`/Leader 前缀后若短暂停顿（如 >180 ms），屏幕浮现按 `RC003` 真实布局排布的迷你 13 键提示卡，彻底消除记忆负担；配置修改后 HUD 同步刷新。
 - **随时唤出遥控器友好型屏幕工具**：低频动作不必塞进深层硬背，而是唤出专供 `↑↓←→ + OK + Back` 操作的无焦点微面板（工具盘、虚拟键盘、网格指针）。
-- **App-Aware 自动切层**：根据前台应用自动挂载最顺手的默认层，未被覆盖的按键如 `&trans` 透传至全局层。
-- **语音分工克制**：语音仍是主力文字输入，但**转写交给第三方语音输入法，`Keymote` 优先负责可靠的快捷键唤醒**（揣口袋配合耳机/音频眼镜/Mac 麦克风即可零驱动使用；ATVV 遥控器无线麦作为后续可选能力）。
+- **App-Aware 自动切层**：根据前台应用自动进入最顺手的独立层（主流浏览器 → `标签`、主流影音应用 → `影音`，未命中保持当前层），切入后仍可随时用 `电源键` 自由切换。
+- **语音分工克制**：语音仍是主力文字输入，**转写交给第三方语音输入法，`Keymote` 负责可靠的快捷键唤醒与多麦源会话级路由**（揣口袋配合耳机/音频眼镜/Mac 麦即可零驱动使用；亦支持一键切换至 `RC003` BLE ATVV 无线麦）。
 
 ---
 
@@ -36,7 +36,7 @@
   - 匹配 `VID=0x2717, PID=0x32B8`，直接读取 Report ID `0x01` 原始报文，得到精确物理边沿（press/release + mach timestamp）。
   - macOS 27 上普通用户态无法独占（seize）键盘类 HID 设备；已实机验证采用 **`hidutil UserKeyMapping` 仅对 `RC003` 屏蔽原生系统键 + `IOHIDDeviceRegisterInputReportWithTimeStampCallback` 设备级回调** 可稳定接收全部 13 键且零系统误触（退出自动恢复）。
 - **BLE 通道 (`CoreBluetooth`)**：
-  - 管理 `AB5E0001` ATVV 语音流（独立解码管线，后续专门排查 4%–16% 丢包根因）；
+  - 管理 `AB5E0001` ATVV 语音流（16 kHz 无帧头 IMA-ADPCM 解码、尖峰抑制与低通平滑、50%–400% 增益、`pre-roll` / `drain` 保护与 60s 倒计时）；
   - 订阅 `180F` 的 `2A19` 电量与 `2BED` 充电/外接电源状态。
 
 ### 3.2 面向 1KRO 与单拇指的类 ZMK 状态机引擎（已根据 2026-12-21 实测收敛）
@@ -95,8 +95,8 @@
    - ✅ 内置无焦点 D-Pad 虚拟键盘（`ToolID.virtualKeyboard`，5 页 10×5 正交布局含留白跳空 + 中英文条件标点渲染 + 顶排标准数字 `1–0` + 成对自动置中符号宏 + 独立 `Keypad` 小键盘 + 常用编辑快捷 + `F1–F20` 与原生 macOS 系统合并页 + `p31n` 风格左右可叠加粘滞/锁定修饰键 + `返/主/音±` 长按快切左修饰 + `菜单` 长按 Carbon 中英切换；与物理层彻底共用统一 `Action` 四分类抽象 `EngineAction / InputAction / OSAction / MacroAction`，工具内部控制隔离于 `VirtualKeyboardControl`）；
    - ✅ 多麦源选择与 `RC003` BLE ATVV 无线麦（`CoreAudio` 麦源枚举与会话级临时切麦恢复、`语音` 键双击盲切、自动过滤 `AutoAggregate` 私有设备、`CoreBluetooth` ATVV 16 kHz IMA-ADPCM 与 `2A19`/`2BED` 电量采集、MIT 洁净自研 `KeymoteMic.driver` CoreAudio HAL 驱动，真机验证通过）；
    - ✅ 开放全量外部声明式配置热重载（详见 [config-spec.md](config-spec.md)：顶层 `KeymoteProfile`、零三方依赖 JSONC 扁平 DSL、`builtin:default` 增量覆盖与 `templates`、虚拟键盘 `pages`/`pageOrder` 逐格与整页定制、网格指针 `levels` 拓扑定制、自动导出 `keymote.schema.json`、`--validate-config` CLI、父目录原子保存热重载 + Last-Known-Good 回滚、静动分离与 `runCommand` 安全总开关、3+ 层菜单栏下拉与 App-Aware Bundle ID 辅助复制）；
-   - ✅ 原生 CrAnE 极简 GUI 设置窗口（6 大核心页：按键与层 / 应用规则 / **工具（网格指针实时裁剪预览、拓扑预设、单/双阶段层级网格、组合分组、点击动作循环、显示与控制键；虚拟键盘多页管理、交互矩阵支持中英/Shift 预览与全量单元格检查器、4 方位停靠、初始光标、时序与物理键/长按修饰；应用切换回退键）** / 手势与外观 / 语音 / 配置与安全；280ms 防抖自动保存 + 50 步撤销重做 + `ProfilePatchEncoder` 最小增量 Diff 写回与手写注释/模板自动 `.bak` 备份；自适应纸面交互式 `RC003` 画布与物理键防误触拾取；左右纯修饰键录制器；自定义令牌悬浮滚动条；开窗进入 Dock 与 `⌘Tab`、`⌘W` 仅关窗回落菜单栏、`⌘Q` 退出）；
+   - ✅ 原生 CrAnE 极简 GUI 设置窗口（三组可展开树状侧栏共 7 入口：可展开「按键与层」与「工具」直达四大工具全量可视化编辑器、应用规则、手感与时序、语音、通用与外观、配置与安全；支持总览按 `菜单` 键深链直达、四级统一图标体系与 6 分类自定义层/工具名称与图标、280ms 防抖自动保存 + 50 步撤销重做 + `ProfilePatchEncoder` 最小增量 Diff 写回与手写注释/模板自动 `.bak` 备份；自适应纸面交互式 `RC003` 画布与物理键防误触拾取；左右纯修饰键录制器；自定义令牌悬浮滚动条；开窗进入 Dock 与 `⌘Tab`、`⌘W` 仅关窗回落菜单栏、`⌘Q` 退出）；
    - ✅ 全量中英双语国际化（i18n，支持 `系统默认 / 简体中文 / English` 实时热切换与严格英文兜底，零依赖纯 Swift `L10n` + JSON 词典 + `{en,zh-Hans}.lproj/InfoPlist.strings`，内置数据模型与界面语言彻底解耦、切换语言不污染 `config.jsonc`）；
    - ✅ D-Pad 快捷工具盘（`ToolID.toolPalette`，4 组默认动作卡片含系统/窗口/常用 App/音画输入，支持保持打开连发、总览一键直启、全量 JSONC 配置/Schema/Diff 写回与 GUI 可视化分组卡片编辑及一键预览悬浮盘）。
-3. **Phase 3 — 多端延展（macOS / Windows / Linux）**：
-   - 待单端交互与 `KeymoteProfile` 配置协议稳定后，按 [v1-architecture-spec.md 第 9 节](v1-architecture-spec.md#9-长期演进边界开放用户配置与多端macos--windows--linux预留) 推进跨平台抽象（`primary` 逻辑主修饰键、`AppMatcher`、`DeviceProfile`、Win/Linux HID 与输入后端）。
+3. **Phase 3 — 多端延展（远期暂缓）**：
+   - 当前聚焦 macOS 正式版打磨（不急于推进跨端）；待后续有明确需求与硬件环境时，再按 [v1-architecture-spec.md 第 9 节](v1-architecture-spec.md#9-长期演进边界外部用户配置与多端macos--windows--linux预留) 推进跨平台抽象（`primary` 逻辑主修饰键、`AppMatcher`、`DeviceProfile`、Win/Linux HID 与输入后端）。

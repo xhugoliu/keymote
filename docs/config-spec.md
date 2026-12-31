@@ -1,7 +1,7 @@
 # Keymote 外部声明式配置与热重载规范
 
-> 状态：**活跃设计规范（2026-12-31 同步，`v0.13.0` 3 层默认预设 + 四大内置交互工具含 D-Pad 快捷工具盘 `toolPalette` + 内置浏览器/影音一次性自动切层 + 5 方位 HUD 胶囊 + 全量可配置 + 原生 GUI 6 页设置窗口与增量 Diff 写回 + 中英双语国际化）**，作为 Keymote 外部声明式 JSONC 配置文件、增量预设合并与差分写回、JSON Schema 校验、父目录级热重载、CLI 校验与外部命令安全边界的唯一技术规范。  
-> **1.0.0 前快速迭代策略**：当前处于 `0.x.y` 快速演进期，**允许对配置 Schema / DSL 做破坏性变更，不保留历史配置兼容别名或迁移提示**，始终以最新 `keymote.schema.json` 与本文档为准。  
+> 状态：**活跃设计规范（2026-12-31 同步，`v0.15.0` 3 层默认预设 + 四大内置交互工具 + 内置浏览器/影音一次性自动切层 + 5 方位 HUD 胶囊 + 层与四大工具自定义名称/图标 + 原生 CrAnE 三组可展开设置窗口与增量 Diff 写回 + 中英双语国际化）**，作为 Keymote 外部声明式 JSONC 配置文件、增量预设合并与差分写回、JSON Schema 校验、父目录级热重载、CLI 校验与外部命令安全边界的唯一技术规范。  
+> **1.0.0 前打磨策略**：当前处于 `0.x.y` 正式版前打磨期，优先保持 Schema 与扁平 DSL 简洁一致，不保留历史配置兼容别名或迁移提示，始终以最新 `keymote.schema.json` 与本文档为准。  
 > 配套架构基线见 [v1-architecture-spec.md](v1-architecture-spec.md) 与 [voice-mic-spec.md](voice-mic-spec.md)；硬件边界严格遵循 [hardware-dossier.md](hardware-dossier.md)（严格 `1KRO`、`RC003` 13 键、ATVV HTT-only）。
 
 ---
@@ -80,9 +80,12 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
     public var schemaVersion: Int                     // current: 1
     public var keymap: Keymap
     public var motion: MotionConfig
+    public var hud: HUDConfig
     public var toolFallbackKeys: [ToolID: Set<KeyID>]
     public var gridPointer: GridPointerConfig
     public var virtualKeyboard: VirtualKeyboardConfig
+    public var toolPalette: ToolPaletteConfig
+    public var appSwitcher: AppSwitcherConfig
     public var voiceTiming: VoiceTimingConfig
 }
 ```
@@ -116,12 +119,12 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
 | `motion` | `object` | 见 4.6 | 全局指针与平滑滚轮默认速度曲线（局部覆盖，未单配曲线的按键自动继承） |
 | `hud` | `object` | `{ "pillPosition": "bottom" }` | 悬浮状态胶囊位置（`top` / `bottom` / `left` / `right` / `center`，默认底部） |
 | `templates` | `{ [name]: { [KeyID]: KeyBehavior \| null } }` | `{}` | 声明式跨层共享键模板（加载期静态展开） |
-| `layers` | `{ [LayerID]: LayerPatch \| null }` | `{}` | 层的增量覆盖、新增或删除（设为 `null` 删除内置层） |
+| `layers` | `{ [LayerID]: LayerPatch \| null }` | `{}` | 层的增量覆盖、新增或删除（支持 `name` / `icon` / `accentHex` / `replace` / `useTemplates` / `bindings`；设为 `null` 删除内置层） |
 | `appRulesMode` | `"replace" \| "prepend" \| "append"` | `"replace"` | `appRules` 与内置浏览器/影音规则的合并方式（传 `"appRules": []` 可关闭默认自动切层） |
 | `appRules` | `AppRule[]` | 内置浏览器→`tab`、影音→`media` | 前台应用一次性自动切层规则（靠前优先；切入命中应用触发一次，未命中维持原选中层，下次再进入命中应用重触发） |
 | `toolFallbackKeys` | `{ [ToolID]: KeyID[] }` | `{ gridPointer: ["power","voice"], virtualKeyboard: ["power","voice"], toolPalette: ["power","voice"], appSwitcher: ["power"] }` | 工具接管期间回退到底座层的物理键（`appSwitcher` 刻意不回退 `voice` 以防干扰按住的 `⌘`） |
 | `voice` | `object` | 见 4.7 | 语音会话高级时序与不可用回退策略（不含运行态麦源） |
-| `tools` | `object` | 见 4.8 | 内置工具全量参数（`gridPointer` / `virtualKeyboard` / `toolPalette`） |
+| `tools` | `object` | 见 4.8 | 四大内置工具全量参数与外观覆盖（`gridPointer` / `virtualKeyboard` / `toolPalette` / `appSwitcher`，均支持 `name` / `icon`） |
 
 ### 4.2 键位组合字符串语法（`KeyChord`）
 
@@ -253,12 +256,16 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
 
 > 若要更换第三方语音输入法快捷键（例如从微信输入法改为 Typeless / macOS 听写），直接在 `templates` 或 `layers.<id>.bindings.voice` 中修改 `voiceToggle` / `voicePTT` 即可，所有层共用时通过 `templates` 改一处全局生效。
 
-### 4.8 `tools` 全量配置（网格指针与虚拟键盘）
+### 4.8 `tools` 全量配置（四大内置工具）
+
+四大内置工具均支持可选外观覆写字段 **`name`**（`string | null`，留空或 `null` 时使用内置双语默认名）与 **`icon`**（`string | null`，SF Symbol 名称，留空或 `null` 时使用 `KeymoteIconCatalog` 内置默认图标）：
 
 - **`tools.gridPointer`**：
+  - 外观：`name`、`icon`
   - 拓扑与分级：`levels`（`single` 单步或 `combo` 两步 `stage0`/`stage1`，每阶段配 `rows`/`cols`/`keys`/`labels`）、`previewGroups`（如 `[3, 2, 1]`）、`actionCycle`（`["left", "right", "doubleLeft", "moveOnly", "drag"]`）、`showGrid`、`showDiagonals`
   - 键位与阈值：`directClickKey`、`directClickHoldCancelMs`、`undoKey`、`cancelKey`、`switchActionKey`、`nextActionAltKey`、`prevActionAltKey`、`nextMonitorKey`
 - **`tools.virtualKeyboard`**：
+  - 外观：`name`、`icon`
   - 页面与逐格布局：
     - `pageOrder`（页面显示顺序，内置页 ID 为 `input` / `nav` / `symbols` / `keypad` / `system`）；
     - `pages`（同时支持 **对象增量补丁形态** 与 **完整页面数组形态**）：
@@ -270,8 +277,12 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
   - 阈值：`directionHoldJumpMs`、`okRepeatDelayMs`、`okRepeatIntervalMs`、`physicalHoldMs`、`closeHoldDockMs`
   - 物理键与长按左修饰：`closeKey`、`confirmKey`、`backspaceKey`、`spaceKey`、`returnKey`、`prevPageKey`、`nextPageKey`、`backHoldModifier`、`homeHoldModifier`、`prevPageHoldModifier`、`nextPageHoldModifier`
 - **`tools.toolPalette`**：
+  - 外观：`name`、`icon`
   - 分组与卡片：`pageOrder`（分组顺序，内置分组 ID 为 `system` / `window` / `apps` / `audio`）、`pages`（支持对象增量覆盖/设 `null` 隐藏内置组/新增组，或完整数组；每组含 `name`、`columns` (`1..5`)、`items` 卡片列表，每张卡片含 `id`、`title`、`subtitle`、`symbolName`、`action`、`dismissAfterTrigger`）
   - 会话与控制键：`rememberLastSelection`、`confirmKey`、`keepOpenTriggerKey`、`closeKey`、`altCloseKey`、`prevPageKey`、`nextPageKey`、`nextMonitorKey`、`repeatDelayMs`、`repeatIntervalMs`
+- **`tools.appSwitcher`**：
+  - 外观：`name`、`icon`
+  - 连发节奏：`repeatDelayMs`（默认 `240`）、`repeatIntervalMs`（默认 `110`）
 
 ### 4.9 无头 CLI 校验与 Schema 输出（面向 AI Agent 与自动化）
 
@@ -521,17 +532,18 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
 
 ---
 
-## 8. 落地与验收状态（`v0.11.0` 全量完成）
+## 8. 落地与验收状态（`v0.15.0` 全量完成）
 
-1. **阶段 1（`KeymoteCore` 全量配置内核、增量差分编码、国际化引擎与单测 · ✅ 已落地）**：
+1. **阶段 1（`KeymoteCore` 全量配置内核、增量差分编码、分类图标库、国际化引擎与单测 · ✅ 已落地）**：
    - `Localization/L10n.swift` + `Resources/Localization/{en,zh-Hans}.json`（零依赖集中词典、`system / zh-Hans / en` 严格英文兜底、语言无关规范内置模型与动态展示本地化）；
-   - `CodingKeyRepresentable`、`Keymap.cycleLayerIDs` / `allOrderedLayerIDs`、`KeymoteProfile`（含 `HUDConfig.pillPosition` 5 方位）、`KeymoteEngine.reloadProfile` / `refreshLocalization` 及零“手动/自动”模式心智负担的单一 `currentLayerID` 一次性应用进入自动切层（内置主流浏览器 → `tab`、主流影音应用含 Apple Music → `media`，未命中维持原选中层）；
-   - `JSONCPreprocessor`（带行列映射与注释探测的零依赖注释/尾逗号剥离）、`KeyChordDSL`、`ProfileCodec`（全量覆盖 3 层默认预设 `window/tab/media`、`hud.pillPosition`、`voiceToggle:*N`、`resetLayer`、`appRules` 及删除内置层时自动裁剪继承规则、`timing`、`motion`、`voice`、`tools.gridPointer.levels`、`tools.virtualKeyboard.pages`/`pageOrder`、双语起始模板与 100% 无损导出）、`ProfilePatchEncoder`（最小增量 Diff 写回与 `ConfigSourceMetadata` 手写注释/模板探测）、`ProfileEditingHelpers`（全局 `motion` 迁移、层删/改名级联清理、1KRO 延迟诊断）、`ProfileValidator`、`ProfileJSONSchema`；
-   - `KeymoteCoreTests` 共 71 项核心单测（10 个 Suite，含 `LocalizationTests`）全绿。
+   - `KeymoteIconCatalog`（集中四级图标规范 + 6 分类 × 12 枚 SF Symbol 精选库 + `Layer.icon` 与四大工具 `name`/`icon` 自定义与默认值归一化）；
+   - `CodingKeyRepresentable`、`Keymap.cycleLayerIDs` / `allOrderedLayerIDs`、`KeymoteProfile`（含 `HUDConfig.pillPosition` 5 方位与四大工具全量配置）、`KeymoteEngine.reloadProfile` / `refreshLocalization` / 总览 `菜单` 键 `.openSettings(OverviewTarget)` 深链，以及零模式一次性应用进入自动切层（内置主流浏览器 → `tab`、主流影音应用含 Apple Music → `media`，未命中维持原选中层）；
+   - `JSONCPreprocessor`（带行列映射与注释探测的零依赖注释/尾逗号剥离）、`KeyChordDSL`、`ProfileCodec`（全量覆盖 3 层默认预设 `window/tab/media`、层 `icon`、`hud.pillPosition`、`voiceToggle:*N`、`resetLayer`、`appRules` 及删除内置层时自动裁剪继承规则、`timing`、`motion`、`voice`、`tools.{gridPointer,virtualKeyboard,toolPalette,appSwitcher}` 全量参数与外观覆写、双语起始模板与 100% 无损导出）、`ProfilePatchEncoder`（最小增量 Diff 写回与 `ConfigSourceMetadata` 手写注释/模板探测）、`ProfileEditingHelpers`（全局 `motion` 迁移、层删/改名级联清理、1KRO 延迟诊断）、`ProfileValidator`、`ProfileJSONSchema`；
+   - `KeymoteCoreTests` 共 79 项核心单测（11 个 Suite）全绿。
 2. **阶段 2（`KeymoteMac` 热重载与安全写回 + `KeymoteApp` 原生 GUI 设置窗口、实时多语言与 CLI 闭环 · ✅ 已落地）**：
    - `ConfigStore` + `ConfigFileWatcher`（父目录监听 + 200ms 防抖 + SHA256 去重 + 首次模板与 Schema 生成 + `ConfigStore.save` 原子最小 Diff 写盘、首次覆盖自动 `.bak` 备份与 `updateKnownSignature` 杜绝自重载回环）；
-   - `KeymoteRuntime` 原子重载闭环（关工具/防卡键/更新引擎与工具配置/保留 `UserDefaults` 麦源/Last-Known-Good 回滚/忽略自身菜单栏与设置窗激活）+ 物理键安全拾取拦截钩子 `setKeyCaptureHandler` + `KeyChordRecorderCodec`（全量双向 `CGKeyCode` 与左右修饰位解码 + 纯修饰键峰值聚合 `ModifierPeakTracker`）；
+   - `KeymoteRuntime` 原子重载闭环（关工具/防卡键/更新引擎与四大工具配置/保留 `UserDefaults` 麦源/Last-Known-Good 回滚/忽略自身菜单栏与设置窗激活）+ 物理键安全拾取拦截钩子 `setKeyCaptureHandler` + 总览 `菜单` 键直达设置回调 `setOpenSettingsHandler` + `KeyChordRecorderCodec`（全量双向 `CGKeyCode` 与左右修饰位解码 + 纯修饰键峰值聚合 `ModifierPeakTracker`）；
    - `ActionExecutor` 外部命令默认关闭总开关拦截 + 非阻塞并发子进程回收 + 离散动作胶囊反馈白名单；
-   - **原生 CrAnE GUI 设置窗口**（5 大核心页：按键与层、应用规则、手势与外观、语音、配置与安全；支持 `系统默认 / 简体中文 / English` 实时热切换与 `{en,zh-Hans}.lproj/InfoPlist.strings` 系统权限弹窗本地化；280ms 防抖自动保存 + 50 步 `⌘Z/⇧⌘Z` 撤销重做；开窗显示于 Dock 与 `⌘Tab`、`⌘W` 仅关窗回落菜单栏后台、`⌘Q` 退出；自定义令牌悬浮滚动条 `KMScrollView`）；
-   - `StatusBarController`、`OverviewOverlayView`、`HUDWindowController`、`VirtualKeyboardController` 与 `--validate-config [path] [--json]` / `--print-schema` CLI；
-   - `KeymoteMacTests` 共 22 项 macOS 单测全绿（合计 93 项），已升级至 `v0.11.0 (build 21)` 并通过 `./scripts/build-app.sh --install --launch` 验收。
+   - **原生 CrAnE GUI 设置窗口**（三组可展开树状侧栏共 7 入口：可展开「按键与层」与「工具」直达四大工具全量可视化编辑器、应用规则、手感与时序、语音、通用与外观、配置与安全；支持 6 分类图标与自定义名称、总览 `菜单` 键深链定位、`系统默认 / 简体中文 / English` 实时热切换与 `{en,zh-Hans}.lproj/InfoPlist.strings` 系统权限弹窗本地化、280ms 防抖自动保存 + 50 步 `⌘Z/⇧⌘Z` 撤销重做、开窗显示于 Dock 与 `⌘Tab`、`⌘W` 仅关窗回落菜单栏后台、`⌘Q` 退出、自定义令牌悬浮滚动条 `KMScrollView`）；
+   - `StatusBarController`、`OverviewOverlayView`、`HUDWindowController`、`GridPointerController`、`VirtualKeyboardController`、`ToolPaletteController`、`AppSwitcherController` 与 `--validate-config [path] [--json]` / `--print-schema` CLI；
+   - `KeymoteMacTests` 共 23 项 macOS 单测全绿（合计 **102 项**），当前版本 `v0.15.0 (build 27)` 已通过 `./scripts/build-app.sh --install --launch` 全链路验收。

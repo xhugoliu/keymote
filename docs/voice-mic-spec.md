@@ -1,6 +1,6 @@
 # Keymote 语音麦克风源与多源选择架构规范
 
-> 状态：**活跃设计规范（2026-12-28）**，作为 Keymote 接入 `RC003` BLE ATVV 遥控器麦克风、MIT 虚拟麦克风驱动与 macOS 多麦源选择/会话级路由的唯一技术规范。  
+> 状态：**活跃设计规范（2026-12-31 同步，`v0.15.0`）**，作为 Keymote 接入 `RC003` BLE ATVV 遥控器麦克风、MIT 虚拟麦克风驱动与 macOS 多麦源选择/会话级路由的唯一技术规范。  
 > 硬件协议真值严格遵循 [hardware-dossier.md](hardware-dossier.md)（`AB5E0001` ATVV v1.0、16 kHz 无帧头 IMA-ADPCM 120B/帧、HTT-only、~60s 原厂会话上限、`180F` `2A19`/`2BED` 电量与充电状态）。
 
 ---

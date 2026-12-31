@@ -6,96 +6,134 @@
 
 <h1 align="center">Keymote</h1>
 
-<p align="center"><a href="#en">English</a></p>
+<p align="center">
+  把 <strong>小米蓝牙遥控器 2 Pro (<code>RC003</code>)</strong> 变成 macOS 原生单手无线控制器<br />
+  <sub>零拆机 · 严格 1KRO 状态机 · 四大内置交互工具 · 多麦源 / BLE 无线麦 · 原生 GUI + JSONC 热重载</sub>
+</p>
 
-把 **小米蓝牙遥控器 2 Pro (`RC003`)** 改造成面向 macOS 的单手无线输入设备（支持冬天揣口袋盲操）：围绕 **13 键 1KRO 独立层状态机**、**Clickey 风格全屏总览与内置网格指针工具**、**内置无焦点正交虚拟键盘**、**120 Hz 平滑光标与触控板级滚轮**、以及 **多麦源选择与 RC003 BLE ATVV 无线麦（MIT 虚拟声卡驱动）**。
+<p align="center">
+  <strong>简体中文</strong> · <a href="#en">English</a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <code>macOS 14+</code> · <code>Swift 6</code> · <code>MIT</code>
+</p>
 
-> 当前阶段：**v0.15.0 Phase 1–2 全部落地：桌面控制（默认 3 层 `窗口 / 标签 / 影音` + 主流浏览器/影音应用一次性自动切层 + 可配置 5 方位 HUD 胶囊）、四大内置交互工具（网格指针 / 虚拟键盘 / D-Pad 快捷工具盘 / 原生 `⌘Tab` 应用切换）、多麦源 / 遥控器无线麦（ATVV + MIT `KeymoteMic.driver`）、全量外部声明式 JSONC 配置热重载、原生 CrAnE 极简 GUI 分组可展开侧栏设置窗口（支持总览按 `菜单` 键直达对应层/工具、统一 6 分类 SF Symbol 图标库与全层/全工具自定义名称与图标）与全量中英双语国际化（系统默认 / 简体中文 / 英文，兜底英文并支持实时热切换）均已完备（SwiftPM 三模块 + 102 项 Swift Testing 单测，可安装至 `/Applications/Keymote.app` 直接日常使用；当前处于 1.0.0 前快速迭代期，允许破坏性变更，不保留历史配置兼容）**。
+> **当前状态（`v0.15.0` · 正式版前打磨期）**：macOS 全量核心能力（1KRO 3 层默认预设、应用自动切层、全屏总览、四大内置交互工具、多麦源与 MIT 遥控器无线麦驱动、原生 CrAnE 设置窗口、分类图标自定义、中英双语界面、全量外部 JSONC 配置热重载与 102 项 Swift Testing 单测）均已完成并可作为日常主力安装使用。当前聚焦 macOS 单端体验打磨，跨平台适配（Phase 3）暂不推进。
 
-## 已实现能力
+---
 
-- **原生 CrAnE 极简 GUI 设置窗口（即时防抖自动保存 + 最小增量 Diff 写回）**：
-  - 点击菜单栏 **「设置」**（或 `⌘,`）打开，开窗期间自动进入 Dock 与 `⌘Tab` 应用切换栏，`⌘W` 关闭窗口静默回落菜单栏后台运行，仅 `⌘Q` 退出；内置基于设计令牌的自定义极简悬浮滚动条、全套黑白纸墨控件与统一的 13 颗封装 `rc003-*.svg` 物理键图标；
-  - **三组可展开树状侧栏（7 大入口）**：
-    - **映射与工具**：可折叠展开的 **「按键与层」**（侧栏直列所有循环层 / 按需层与快速新建，右侧单行顶栏 + 自适应纸面可点击 `RC003` 展台 + 按遥控器直选防误触 + 3 手势检查器与实时 1KRO 延迟诊断 + 支持左右区分与纯修饰键峰值录制的双轨快捷键录制器 + 序列宏/外部命令编辑器）、可折叠展开的 **「工具」**（侧栏直达四大内置工具：**网格指针**实时点击缩放预览画布 + 4 套一键拓扑预设 + 单/双阶段分级网格与 `previewGroups` 组合分组 + 点击动作循环排序 + 显示/控制键/回退键；**虚拟键盘**横向多页增删排序与动态行列缩放 + 交互式键帽矩阵支持中英/Shift 实时预览、单格复制粘贴与完整 4 分类动作/控制检查器 + 4 方位停靠示意/初始光标/时序/物理键与长按修饰键；**工具盘**分组与动作卡片可视化管理 + 一键预览真实悬浮工具盘 + 任意 4 分类动作/App/外部命令编辑 + 记忆选择与控制键；**应用切换**图例与回退穿透键）、**「应用规则」**（从运行中应用或 `.app` 直接选入并解析图标与 Bundle ID）；
-    - **输入与语音**：**「手感与时序」**（全局长按/双击/自动收起时序滑块 + 光标/滚轮加速曲线实时图示）、**「语音」**（统一入口管理运行态麦源/路由/增益/蓝牙驱动 + 一键全层语音热键向导 + 静态会话时序）；
-    - **系统与配置**：**「通用与外观」**（**实时界面语言切换 `系统默认 / 简体中文 / English`（非简体中文一律兜底英文、无需重启、独立存 `UserDefaults` 不污染 `config.jsonc`）** + 5 方位胶囊屏幕示意点选实时预览）、**「配置与安全」**（外部命令审计总开关 + 实时语义诊断 + 增量 JSON 预览）；
-  - **无损增量写回与并发护栏**：编辑后 280ms 防抖自动保存并支持 50 步撤销/重做（`⌘Z` / `⇧⌘Z`），通过 `ProfilePatchEncoder` 仅将相对 `builtin:default` 的差异写回 `config.jsonc`（无损透传手写虚拟键盘单格补丁与网格拓扑），写盘后同步更新监听签名杜绝自重载回环；首次覆盖含手写注释/模板或语法错误文件前先提示并自动生成 `config.jsonc.bak` 备份。
+## 功能展示
 
-- **全量外部声明式配置与热重载（`~/.config/keymote/config.jsonc`）**：
-  - 零三方依赖 **JSONC**（支持注释与尾逗号）+ 自动导出伴生 **`keymote.schema.json`**（VS Code / Cursor / Zed 与 AI Agent 开箱补全与校验），支持 `KEYMOTE_CONFIG` 环境变量覆盖及 `--validate-config [path] [--json]` / `--print-schema` 无头 CLI；
-  - 默认 `extends: "builtin:default"` 增量覆盖与声明式 `templates` 共享模板（也支持 `extends: "none"` 从零接管），100% 覆盖自定义层、按需 App 自动层（`appRules`）、状态胶囊停靠位置（`hud.pillPosition`：`top/bottom/left/right/center`，默认底部）、全局 `timing` / 光标与滚轮速度曲线、语音热键与时序、**网格指针 `levels` 拓扑**及**虚拟键盘 `pages` / `pageOrder` 单格补丁与整页矩阵**（动态适配面板尺寸）；
-  - 父目录级监听 + 200ms 防抖 + SHA256 去重（免疫编辑器原子保存换 inode），解析/语义报错自动保持上一有效版本（Last-Known-Good）并在菜单栏与 HUD 提示；热重载绝不覆盖 `UserDefaults` 运行态麦源选择；`runCommand` 外部命令默认受菜单栏总开关拦截保护并采用非阻塞并发执行；菜单栏超过 3 层自动切为紧凑下拉选择器并支持一键复制当前前台 App Bundle ID。
+> [!NOTE]
+> **功能展示图占位**：以下 6 组展示位已预留至 [docs/assets/](docs/assets/README.md)。将对应截图或动图放入 `docs/assets/` 并取消下方图片标签注释即可直接展示。
 
-- **零拆机原厂直连 + 原生键屏蔽**：基于 macOS `IOHIDDevice + IOHIDManager` 双路去重读取 13 颗原始按键，启动时通过 `hidutil` 仅对 `RC003` 屏蔽原生系统键，退出自动恢复。
-- **多麦源选择与遥控器无线麦 (`KeymoteMic.driver` · MIT)**：
-  - 支持在 **`跟随系统（当前默认麦）`**、**`遥控器麦`** 及任意物理输入设备间自由切换；默认采用 **会话级临时切麦与自动恢复**（平时不占用系统默认麦，不影响会议/通话，并支持切回「仅驱动虚拟麦」模式）；自动过滤 `AVAudioEngine` 内部生成的 `AutoAggregate` 私有聚合设备；
-  - `语音` 键跨层与工具内全局一致：**短按开关语音**（默认双击 `fn`，适配 macOS 原生听写与微信输入法等主流默认免提，200ms 消歧窗）、**双击盲切麦源**（单物理默认麦时自动去重为 `跟随系统 ↔ 遥控器麦` 二选一秒切）、**长按按住说话**（默认按住 `fn`，适配微信输入法 / Wispr Flow / Typeless 等默认按住说话，0 额外延迟）；个人自定义语音热键可在 `config.jsonc` 一处覆写；
-  - 接入 `CoreBluetooth` Google **ATVV v1.0**（16 kHz 无帧头 IMA-ADPCM 解码、尖峰抑制与 3-tap 低通、50%–400% 增益调节、`pre-roll` 预缓存 + `drain` 排空、HTT-only 与 60s 倒计时保护）及 `180F` 电池电量/充电状态（`2A19` / `2BED`），配套 100% clean-room MIT CoreAudio HAL 虚拟麦驱动 `Drivers/KeymoteMic/`（`Keymote Remote Mic`，传输类型声明为 `USB`）。
-- **独立层 1KRO 引擎 (`KeymoteCore`)**：
-  - 术语清晰收敛为 **层 (`Layer`)**、**动作 (`Action`：`EngineAction` / `InputAction` / `OSAction` / `MacroAction` 四分类，物理层与虚拟键盘共用同一套执行器)**、**工具 (`Tool`，内部控制隔离为独立私有类型)** 与 **总览 (`Overview`)**；各层完全独立不穿透，单键支持 `tap` / `doubleTap` / `hold(.trigger | .repeat | .continuous)` 与按需零延迟消歧；
-  - 完整支持区分左右的**纯修饰键组合**与连按触发（`voiceToggle:<chord>[*2]`，内置默认 `fn` 双击开关 + 按住说话，同时可在个人配置中无损绑定左右三修饰键等自定义热键），蓝牙断连/休眠自动释放防卡键、恢复系统默认麦并关闭活跃工具，且 **总览 / 网格指针 / 虚拟键盘统一支持 30 秒无操作自动退出**（任意按键自动续期）。
-- **统一全屏总览与内置交互工具**：
-  - **全屏总览 (`Overview`)**：长按 `电源键` 打开并全量接管 13 键，一屏统一查阅全部 **层**（默认内置 `窗口 / 标签 / 影音` 三层）与 **工具**（`网格指针 / 虚拟键盘 / 工具盘 / 应用切换`）的 SayAll 展开三手势图（中置 `RC003` + 贝塞尔引线）；支持 `←/→`（或 `音±`）切换、`↑/↓` 在层与工具间快跳、`OK` 直接切层或启动工具、`菜单` 直达设置窗口对应层/工具编辑页、`返回/电源` 关闭不漏键；
-  - **内置原生 `⌘Tab` 交互应用切换 (`ToolID.appSwitcher`)**：全层长按 `TV` 键（≥ 220ms）随时唤出并保持 macOS 原生 `⌘Tab` 图标栏（配底部极简提示条），支持 `←/→/↑/↓/音±/菜单` 连续选应用、`OK` 确认切入、`返回` 取消、`主页` 隐藏选中应用（`⌘H`），断连/超时/电源切层自动发 `Esc` 并释放 `⌘` 绝不卡键；
-  - **内置网格指针工具 (`ToolID.gridPointer`)**：`OK` 长按对称进/退，采用 **6 级 `2×2` 四叉树（`1/4096` 精度）+ `3+2+1` 矢量方向箭头组合预览**（`8×8` 三箭头 → `4×4` 两箭头 → `2×2` 单箭头），内置 5 态点击动作（左/右/双击/仅移动/两段式平滑拖拽）与多屏切换；
-  - **内置 D-Pad 快捷工具盘 (`ToolID.toolPalette`)**：全层双击 `TV` 键（200ms 消歧窗）或总览内直启；非激活居中卡片式悬浮面板（默认收录 `系统 / 窗口 / 常用应用 / 音画与输入` 4 组共 27 张高频低记忆动作卡片），支持十字盘网格导航与行内环绕、`Vol±` 切组、`OK` 执行（可按卡片配置执行后自动关闭或保持打开并支持按住连发如音量/亮度/空间切换）、`主页` 强制保持打开连续触发、`菜单` 切屏，并支持在 `config.jsonc` 与 GUI 设置窗口中自由增删分组、收录常用 App / 窗口列命令（如 `filmwmctl`） / 系统控制 / 序列宏；
-  - **内置无焦点虚拟键盘 (`ToolID.virtualKeyboard`)**：全层 `TV` 单击打开，工具内短按 `TV` 退出、长按 `TV` 下→上→左→右循环移位并持久化记忆停靠位置（默认底部），`.statusBar` 紧凑悬浮面板（不抢焦点、不遮挡中文输入法候选窗）；提供 **5 页 10×5 正交布局**（支持留白格自动跳过与中英文条件标点渲染：`输入`含顶排数字 `1–0` 与微软双拼 `;`、`导航`含定制编辑导航与全选/复制/粘贴/剪切/撤销/搜索、`符号`含单符与 7 颗成对自动置中宏并随输入法动态切换 `[]↔【】` 等中文标点、`数字`含纯正 macOS `Keypad` 18 键、`系统`左 5×4 `F1–F20` + 右 5×4 原生调用调度中心/显示桌面/应用窗口/锁屏/强退/截屏及音量媒体）、`p31n` 对称左右可叠加三态修饰键栏（且 4 颗左修饰键直接映射至 `返回/主页/音+/音-` 长按）、十字盘长按半行跳/纵跳顶底，以及物理键短按退格/空格/回车与 `菜单` 长按切中英。
-- **开箱 3 层预设（`窗口 → 标签 → 影音`）**：
-  - **`窗口` 层（底座）**：120 Hz 平滑光标、`Menu` `Cmd+Tab` / `Cmd+Shift+Tab` / 长按 `Cmd+Space` 聚焦搜索、`Back` 同应用切窗（`Cmd+\``）/ 启动台 / 长按 `Cmd+Q`（420ms 防误退）、`Home` `Esc` / `Cmd+H` / 调度中心、`Vol±` 空间切换（`Ctrl+←/→`）/ 显示桌面 / 应用窗口 / 平滑滚屏；
-  - **`标签` 层**：`Back` `Cmd+Shift+[` / `Cmd+Shift+]` 切标签 / 长按 `Cmd+W` 关标签、`Home` `Cmd+[` / `Cmd+]` 后退前进 / 长按 `Cmd+F` 页内查找、`Menu` `Cmd+R` 刷新 / `Cmd+T` 新建标签 / 长按 `Cmd+L` 地址栏、`Vol±` `PgUp/PgDn` / `Home/End` 与平滑滚屏；
-  - **`影音` 层**：0ms 系统音量与快退快进连发、`Space` 播停、`F` 全屏、`Esc` 退全屏、`M`/`C`/系统静音、评论区滚屏与全局媒体控制；三层统一保持 `Power` 松手即切、`Voice`、`网格指针`、`虚拟键盘` 与 `应用切换` 全局一致；
-  - **零心智负担应用自动切层**：无“手动锁定 / 自动”双模式概念，切入主流浏览器（Safari / Chrome / Arc / Dia / Edge / Firefox / Brave / Vivaldi / Opera / Orion / Zen / Comet）自动进入 `标签` 层，切入主流影音应用（Apple Music / Apple TV / Podcasts / QuickTime / Spotify / IINA / VLC / Infuse / mpv / 网易云音乐 / QQ 音乐 / 哔哩哔哩）自动进入 `影音` 层，切入未命中规则的应用维持原选中层；停留在当前应用内随时可按 `Power` 自由切层，下次切走再进入命中应用会再次触发（遥控器未连接时静默跟层不弹 HUD 打扰；可在 `config.jsonc` 中通过 `appRulesMode: "prepend"` 追加个人规则或 `"appRules": []` 关闭）。
+| 全屏总览 (`Overview`) | 网格指针 (`Grid Pointer`) |
+| :---: | :---: |
+| *展示图占位 · `docs/assets/overview.png`*<br />长按 `电源键` 展开全屏 13 键三手势贝塞尔图谱，浏览全部层与工具，`OK` 直切/直启，`菜单` 直达对应设置页<!-- <br /><img src="docs/assets/overview.png" alt="Keymote 全屏总览" width="460" /> --> | *展示图占位 · `docs/assets/grid-pointer.gif`*<br />`OK` 长按进入 6 级 `2×2` 四叉树与 `3+2+1` 矢量箭头裁剪，3 眼直达屏幕任意按钮并支持 5 态点击与拖拽<!-- <br /><img src="docs/assets/grid-pointer.gif" alt="Keymote 网格指针" width="460" /> --> |
 
-## 快速构建与安装（仅需 Command Line Tools）
+| 无焦点虚拟键盘 (`Virtual Keyboard`) | D-Pad 快捷工具盘 (`Tool Palette`) |
+| :---: | :---: |
+| *展示图占位 · `docs/assets/virtual-keyboard.png`*<br />`TV` 单击呼出 5 页 10×5 正交键帽面板，支持中英文标点实时渲染、成对符号自动置中与左右粘滞/锁定修饰键<!-- <br /><img src="docs/assets/virtual-keyboard.png" alt="Keymote 虚拟键盘" width="460" /> --> | *展示图占位 · `docs/assets/tool-palette.png`*<br />`TV` 双击呼出分组卡片面板（系统 / 窗口 / 常用应用 / 音画与输入），支持十字盘导航、保持打开连发与自定义动作<!-- <br /><img src="docs/assets/tool-palette.png" alt="Keymote 快捷工具盘" width="460" /> --> |
+
+| 原生 CrAnE 设置窗口 (`Settings`) | 菜单栏控制中心与多麦源 (`Menu Bar & Voice`) |
+| :---: | :---: |
+| *展示图占位 · `docs/assets/settings.png`*<br />三组可展开树状侧栏、纸面交互式 `RC003` 展台、物理键直选防误触、四大工具可视化编辑与 6 分类图标/名称自定义<!-- <br /><img src="docs/assets/settings.png" alt="Keymote 设置窗口" width="460" /> --> | *展示图占位 · `docs/assets/menubar-voice.png`*<br />实时切层、跟随系统 / 物理麦 / RC003 无线麦切换、BLE 电量与充电状态、外部命令安全总开关<!-- <br /><img src="docs/assets/menubar-voice.png" alt="Keymote 菜单栏与语音" width="460" /> --> |
+
+---
+
+## 核心特性
+
+### 1. 面向单手盲操的 1KRO 独立层引擎
+- **零拆机原厂直连**：通过 macOS `IOHIDDevice + IOHIDManager` 双路去重读取 `RC003` 全部 13 颗原始按键，启动时自动通过 `hidutil` 仅对遥控器屏蔽系统原生行为，退出自动恢复。
+- **按需零延迟消歧**：各层完全独立不穿透，单键支持 `单击` / `双击` / `长按（单次触发 / 连发 / 持续态）`，纯单击与持续态 0ms 响应；蓝牙断连、系统休眠或退出自动释放所有按键与修饰键，杜绝卡键。
+- **开箱 3 层预设 + 零模式应用自动切层**：
+  - 无需在“手动锁层 / 自动切层”间来回切换：切入主流浏览器（Safari / Chrome / Arc / Dia / Edge / Firefox / Brave / Vivaldi / Opera / Orion / Zen / Comet）自动切入 **标签** 层，切入主流影音应用（Apple Music / Apple TV / Podcasts / QuickTime / Spotify / IINA / VLC / Infuse / mpv / 网易云音乐 / QQ 音乐 / 哔哩哔哩）自动切入 **影音** 层，未命中应用维持当前层；随时可按 `电源` 自由切换。
+  - **5 方位悬浮 HUD 状态胶囊**（`顶 / 底 / 左 / 右 / 中`，默认底部），平时完全静默，切层/切麦/触发离散动作时轻闪反馈。
+
+| 全局锚点 / 层 | 核心职责与高频键位 |
+| --- | --- |
+| **跨层全局锚点** | `电源` 单击切层 / 长按全屏总览 · `语音` 短按双击 `fn` / 双击切麦源 / 长按 `fn` 说话 · `OK` 长按网格指针 · `TV` 单击虚拟键盘 / 双击工具盘 / 长按原生 `⌘Tab` 应用切换 |
+| **`窗口`（底座）** | 120 Hz 平滑光标、同应用切窗（`⌘\``）、启动台、`⌘Q`（420ms 防误触）、`Esc` / `⌘H` / 调度中心、`⌘Tab` / 聚焦搜索、桌面空间切换（`⌃←/→`）与触控板级平滑滚屏 |
+| **`标签`** | 标签页切换与关闭（`⌘⇧[` / `⌘⇧]` / `⌘W`）、后退前进与页内查找（`⌘[` / `⌘]` / `⌘F`）、刷新/新建/地址栏（`⌘R` / `⌘T` / `⌘L`）、翻页/回顶底与平滑滚屏 |
+| **`影音`** | 0ms 系统音量与快退快进连发、`Space` 播停、`F` 全屏、`Esc` 退出全屏、`M` / 字幕 / 系统静音、后台全局曲目播控与评论区滚屏 |
+
+### 2. 全屏总览与四大内置交互工具
+所有全屏/悬浮工具均内置 **30 秒无操作自动退出**（任意按键自动续期，按住语音顺延不误退），无需强记复杂快捷键：
+- **全屏总览 (`Overview`)**：长按 `电源键` 一屏查阅全部 **层** 与 **工具** 的 13 键三手势说明；`←/→`（或 `音±`）切换、`↑/↓` 跳组、`OK` 直接切层或启动工具、**`菜单` 直达设置窗口对应层/工具编辑页**、`返回/电源` 关闭不漏键。
+- **网格指针 (`Grid Pointer`)**：`OK` 长按对称进/退；纯 Swift 移植递归四叉树引擎（默认 6 级 `2×2`、`1/4096` 精度、`3+2+1` 矢量箭头组合预览），内置左/右/双击/仅移动/两段式平滑拖拽 5 态动作与多屏切换，完全解耦外部工具。
+- **无焦点虚拟键盘 (`Virtual Keyboard`)**：`TV` 单击打开、长按 `TV` 循环停靠 `底 → 顶 → 左 → 右`（持久化记忆）；`.statusBar` 紧凑浮窗不抢焦点、不遮挡中文输入法候选窗；提供 5 页 10×5 正交矩阵（输入 / 导航 / 符号与成对自动置中宏 / 原生 `Keypad` 小键盘 / `F1–F20` + 原生系统控制）、中英文标点实时渲染、左右可叠加三态修饰键栏（且 4 颗左修饰直绑 `返/主/音±` 长按）与 `菜单` 长按切中英。
+- **D-Pad 快捷工具盘 (`Tool Palette`)**：`TV` 双击呼出居中分组卡片面板（默认 `系统 / 窗口 / 常用应用 / 音画与输入` 4 组共 27 项），支持十字盘网格导航、`Vol±` 切组、`OK` 执行（可按卡片配置自动关闭或保持打开连发如音量/亮度/空间）、`主页` 强制保持打开连续触发与 `菜单` 切屏。
+- **原生 `⌘Tab` 应用切换 (`App Switcher`)**：`TV` 长按呼出并保持 macOS 原生 `⌘Tab` 图标条，支持方向键/音量键连发选择、`OK` 切入、`主页` 隐藏（`⌘H`）、`返回` 取消，异常退出自动发送 `Esc` 并释放 `⌘` 绝不卡键。
+
+### 3. 多麦源选择与可选遥控器无线麦 (`KeymoteMic.driver` · MIT)
+- **多麦源无缝切换**：自由切换 **`跟随系统（当前默认麦）`**、**`遥控器麦`** 或任意物理麦克风（耳机 / 音频眼镜 / 桌面麦）；默认采用 **会话级临时切麦并自动恢复**，平时绝不占用系统默认麦，不影响会议与通话（亦支持「仅驱动虚拟麦」模式）。
+- **零依赖外部语音生态**：不强绑自研 ASR，默认开箱适配 macOS 听写、微信输入法、Wispr Flow、Typeless 等主流语音输入法，支持区分左右的纯修饰键自定义热键。
+- **RC003 BLE ATVV 无线麦 & 电量**：原生 `CoreBluetooth` 接入 ATVV v1.0（16 kHz 无帧头 IMA-ADPCM 解码、50%–400% 增益、`pre-roll` / `drain` 保护、HTT 约束与 60s 倒计时）及 `2A19` / `2BED` 电量与充电状态；配套 100% 洁净自研 MIT CoreAudio HAL 驱动 `Drivers/KeymoteMic/`（`Keymote Remote Mic`）。
+
+### 4. 原生 CrAnE 极简设置窗口 + 图标体系 + 双语界面
+- **三组可展开树状侧栏（7 大入口）**：**映射与工具**（可展开「按键与层」、可展开「工具」直达四大工具编辑器、「应用规则」）、**输入与语音**（「手感与时序」、「语音」）、**系统与配置**（「通用与外观」、「配置与安全」）。开窗期间进入 Dock 与 `⌘Tab`，`⌘W` 静默回落菜单栏后台，仅 `⌘Q` 退出。
+- **全量可视化编辑**：自适应纸面交互式 `RC003` 选键展台 + 物理遥控器直选防误触 + 1KRO 延迟提示 + 左右区分/纯修饰键双轨录制器 + 网格指针实时缩放画布 + 虚拟键盘交互键帽矩阵 + 工具盘卡片编排与一键真机预览。
+- **统一图标分类与自定义外观**：全项目整理为 4 级图标体系（品牌与 13 颗物理键 SVG / 导航 Chrome / 内置默认图标 / 6 分类 × 12 枚精选 SF Symbol 图标库），支持自定义任意 **层** 与 **四大工具** 的显示名称与图标，并实时同步至设置侧栏、总览、悬浮胶囊、菜单栏与浮层。
+- **中英双语热切换**：支持 `系统默认 / 简体中文 / English` 实时切换（非简体中文统一兜底英文），偏好独立存储于 `UserDefaults`，不污染配置文件。
+
+### 5. 100% 外部声明式 JSONC 配置与热重载
+- 配置文件位于 `~/.config/keymote/config.jsonc`（支持 `KEYMOTE_CONFIG` 环境变量），零三方依赖 **JSONC**（支持注释与尾逗号）+ 自动导出伴生 **`keymote.schema.json`**，方便 VS Code / Cursor / Zed 与 AI Agent 补全和校验。
+- 默认 `extends: "builtin:default"` 增量覆盖 + `templates` 共享模板（也支持 `extends: "none"` 从零定义）；GUI 编辑通过 `ProfilePatchEncoder` 280ms 防抖自动写回最小增量 Diff（支持 50 步撤销/重做，首次覆盖含手写注释或语法错误文件前提示并自动生成 `.bak` 备份）。
+- 父目录监听 + 200ms 防抖 + SHA256 去重（免疫原子保存换 inode），报错自动回滚 Last-Known-Good；外部命令 `runCommand` 默认受菜单栏/设置安全总开关拦截保护；内置 `--validate-config [path] [--json]` 与 `--print-schema` 无头 CLI。
+
+---
+
+## 环境要求与快速安装
+
+- **系统**：macOS 14.0+（仅需 Apple Command Line Tools，无需安装完整 Xcode）
+- **硬件**：小米蓝牙遥控器 2 Pro（`RC003`，通过系统蓝牙常规配对即可）
 
 ```sh
-# 1. 首次运行：在登录钥匙串生成本地自签证书（"Keymote Local Dev"），避免重编掉权限
+# 1. 首次运行：在登录钥匙串创建本地自签证书（"Keymote Local Dev"），避免重编掉系统权限
 ./scripts/setup-codesign.sh
 
-# 2. 运行 99 项单测、release 编译、签名并安装拉起 /Applications/Keymote.app
+# 2. 运行 102 项单测、Release 编译、签名并安装拉起 /Applications/Keymote.app
 ./scripts/build-app.sh --install --launch
 
 # 3. （可选）编译并安装 MIT 虚拟麦驱动 KeymoteMic.driver，以启用 RC003 遥控器内置麦克风
 ./scripts/install-mic-driver.sh
-# 如需卸载虚拟麦驱动：./scripts/uninstall-mic-driver.sh
+# 卸载虚拟麦驱动：./scripts/uninstall-mic-driver.sh
 
-# 仅跑核心与 macOS 单元测试
+# 仅运行单元测试（KeymoteCoreTests 79 项 + KeymoteMacTests 23 项）
 swift test --enable-swift-testing --disable-xctest
 ```
 
-> 首次启动后点击菜单栏遥控器图标，按引导为 `/Applications/Keymote.app` 授予「输入监控」和「辅助功能」权限并重启一次即可；如需使用遥控器内置麦克风，在菜单栏选择「遥控器麦」时授予「蓝牙」权限。后续用同一证书重装不再掉权限。
+> **首次权限引导**：启动后点击菜单栏遥控器图标，按提示为 `/Applications/Keymote.app` 授予 **输入监控** 和 **辅助功能** 权限并重启一次；如需使用遥控器内置麦克风或读取 BLE 电量，在选择「遥控器麦」时授予 **蓝牙** 权限。后续使用同一本地证书重装不会丢失权限。
 
-## 架构与硬件边界
+---
 
-- **技术路线**：采用 **路线 A（零拆机 / 零刷机，macOS 原生宿主端引擎）**，前期仅适配 macOS；暂不考虑硬件 Dongle（路线 B）和拆机刷固件（路线 C）。
-- **已验证硬件边界**：13 键全部原生可读但固件为 **严格 `1KRO`**（见 [实测报告](docs/experiments/2026-12-21-hid-matrix-report.md)），底部 Type-C 为 **纯充电口**。
+## 已验证硬件边界
 
-## 文档索引
+| 项目 | 实测结论 | 工程应对 |
+| --- | --- | --- |
+| **技术路线** | 零拆机、零刷固件（macOS 原生宿主端引擎） | 保留原厂低功耗与蓝牙直连，无硬件风险 |
+| **按键并发** | 13 键全部原生可读，原厂固件 `FW 2671` 为 **严格 `1KRO`**（见 [实测报告](docs/experiments/2026-12-21-hid-matrix-report.md)） | 以模态层、单键多态、临时前缀与交互工具替代物理组合键 |
+| **USB-C 接口** | 底部 Type-C 为 **纯充电口**（无 USB 数据枚举） | 全程走 BLE HID + GATT |
+| **原厂语音流** | ATVV v1.0 16 kHz IMA-ADPCM，仅支持按住说话（HTT）且约 60s 上限 | 遥控器麦强制 HTT + 60s 倒计时保护；日常长录音优先走系统/物理麦 |
 
-- [v1 架构与数据结构规范](docs/v1-architecture-spec.md) — SwiftPM 模块边界与全景架构图、统一 `Action` 四分类与工具控制解耦、4 级路由与一次性应用切层、默认键位表，以及开放用户配置与多端（macOS / Windows / Linux）演进边界。
-- [语音麦克风源与 ATVV 架构规范](docs/voice-mic-spec.md) — 多麦源选择与会话级临时切麦恢复、`CoreBluetooth` ATVV 16 kHz IMA-ADPCM + `2A19`/`2BED` 电量管线、HTT/60s 守护与 clean-room MIT `KeymoteMic.driver` HAL 驱动设计。
-- [外部声明式配置与热重载规范](docs/config-spec.md) — `~/.config/keymote/config.jsonc` 扁平 DSL、预设增量覆盖与共享模板、自动生成 JSON Schema、父目录热重载回滚与外部命令安全边界。
-- [硬件与协议探底档案](docs/hardware-dossier.md) — 设备指纹、主控芯片证据链、外设盘点、86 字节 HID Report Descriptor 拆解、9 个 GATT 服务全景、ATVV 限制与实测清单。
-- [架构路线与交互构想](docs/architecture-and-ideas.md) — 路线取舍、真实使用画像、13 键 1KRO 状态机与分阶段演进路线。
-- [脑暴灵感池](docs/brainstorm-ideas.md) — 跨项目借鉴（`Touckey` / `Clickey` / `FilmWM` / `P31n` / `KeyPulse`）与口袋盲操发散点子汇总。
-- [社区项目巡礼与创意拆解](docs/community-references.md) — 除 `SayAll` 外 10+ 款 `RC003` 开源项目的交互与工程思路摘录。
-- 讨论与里程碑纪要：[2026-12-21 硬件摸底与立项](docs/notes/2026-12-21-hardware-recon.md) · [2026-12-23 v1 工程落地与网格指针](docs/notes/2026-12-23-v1-mvp-and-grid-pointer.md) · [2026-12-25 虚拟键盘与总览升级](docs/notes/2026-12-25-virtual-keyboard-tool.md)。
-- [智能体与开发指南](AGENTS.md) — 当前阶段边界、文档事实层级、不可妥协约束与代码地图。
+---
 
-## 附带工具：可视化 HID 并发与鬼影探针
+## 文档导航
 
-用于实测并追溯 `RC003` 的 13 键边沿、多键并发能力与鬼影边界（结论已归档于 [2026-12-21-hid-matrix-report.md](docs/experiments/2026-12-21-hid-matrix-report.md)）：
+### 核心设计规范
+- [架构与数据结构规范](docs/v1-architecture-spec.md) — SwiftPM 三模块边界、统一 4 分类 `Action` 与工具解耦、4 级输入路由、默认键位表与演进边界。
+- [外部声明式配置与热重载规范](docs/config-spec.md) — `config.jsonc` 扁平 DSL、预设合并与差分写回、JSON Schema、热重载回滚、CLI 与外部命令安全门控。
+- [语音麦克风源与 ATVV 架构规范](docs/voice-mic-spec.md) — 多麦源会话级临时切麦恢复、`CoreBluetooth` ATVV / 电量管线与 MIT `KeymoteMic.driver` HAL 设计。
+- [架构路线与交互构想](docs/architecture-and-ideas.md) — 技术路线取舍、口袋盲操场景画像、1KRO 状态机设计与阶段路线。
 
-```sh
-./Tools/HIDProbe/build.sh
-open "dist/Keymote HID Probe.app"
-```
+### 硬件调研与附带工具
+- [硬件与协议探底档案](docs/hardware-dossier.md) — 设备指纹、主控芯片、86 字节 HID 描述符、9 个 GATT 服务与 ATVV 实测边界。
+- [HID 矩阵实测报告](docs/experiments/2026-12-21-hid-matrix-report.md) — 13/13 单键通过与 0/22 并发验证归档；附带探针 `./Tools/HIDProbe/build.sh`。
+- 参考与纪要：[脑暴灵感池](docs/brainstorm-ideas.md) · [社区项目巡礼](docs/community-references.md) · [历史纪要](docs/notes/2026-12-21-hardware-recon.md) · [开发与 Agent 指南](AGENTS.md)。
 
-## 下一步
+## 路线图
 
-1. **Phase 2（已完成）**：无焦点 D-Pad 虚拟键盘、D-Pad 快捷工具盘（`ToolID.toolPalette`）、多麦源选择与 `RC003` BLE ATVV 无线麦 / 电量显示、全量外部声明式 JSONC 配置热重载与 CLI 校验、全量中英双语国际化，以及原生 GUI 分组可展开全量设置窗口均已落地。
-2. **Phase 3（长期）**：跨平台多端演进（Windows / Linux 宿主适配、`primary` 逻辑主修饰键、`AppMatcher` 与 `DeviceProfile` 多设备扩展）。
+- **macOS 正式版打磨（当前）**：Phase 1–2 全部核心能力已落地；持续根据真实日常使用打磨细节、完善示例与展示素材，按节奏准备 `v1.0.0` 发布。
+- **跨平台扩展（远期暂缓）**：`KeymoteCore` 保持纯 `Foundation` 零平台依赖与 `primary` 逻辑主修饰键预留；Windows / Linux 宿主适配及多设备 `DeviceProfile` 留待后续条件成熟时再评估。
 
 ## 许可证
 
@@ -105,98 +143,140 @@ open "dist/Keymote HID Probe.app"
 
 <a id="en"></a>
 
-# Keymote
+<p align="center">
+  <img src="Sources/KeymoteApp/Resources/Icons/keymote-app-icon.svg" width="96" height="96" alt="Keymote" />
+</p>
 
-<p align="center"><a href="#zh">简体中文</a></p>
+<h1 align="center">Keymote</h1>
 
-Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-handed wireless controller for macOS (designed for eyes-free pocket operation): built around a **13-key 1KRO independent-layer state machine**, **Clickey-style full-screen Overview & built-in Grid Pointer tool**, a **non-activating orthographic Virtual Keyboard**, **120 Hz smooth pointer & trackpad-phase scrolling**, and **multi-source voice input with optional RC003 BLE ATVV wireless mic (MIT HAL driver)**.
+<p align="center">
+  Turn a <strong>Xiaomi Bluetooth Remote 2 Pro (<code>RC003</code>)</strong> into a native one-handed wireless controller for macOS<br />
+  <sub>Zero Disassembly · Strict 1KRO Engine · 4 Built-in Interactive Tools · Multi-Source & BLE Voice · Native GUI + JSONC Hot-Reload</sub>
+</p>
 
-> Current phase: **v0.15.0 Phase 1–2 complete: desktop engine (default 3 layers `Window / Tab / Media` + zero-mode one-shot auto-switching for mainstream browsers & media apps + 5-position configurable HUD pill), 4 built-in interactive tools (Grid Pointer, Virtual Keyboard, D-Pad Tool Palette, and native `⌘Tab` App Switcher), multi-source voice / RC003 BLE ATVV wireless mic (clean-room MIT `KeymoteMic.driver`), 100%-complete external declarative JSONC config hot-reload, native CrAnE minimalist grouped expandable-sidebar GUI Settings window (with Overview `Menu` deep-linking, centralized 6-category SF Symbol catalog, and user-customizable names & icons for all Layers and Tools), and full i18n (`System Default / 简体中文 / English` with strict English fallback & live switching) are live (3-target SwiftPM architecture + 102 Swift Testing unit tests, installable to `/Applications/Keymote.app` for daily use; pre-1.0.0 rapid iteration — breaking changes are allowed without legacy config compatibility)**.
+<p align="center">
+  <a href="#zh">简体中文</a> · <strong>English</strong>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <code>macOS 14+</code> · <code>Swift 6</code> · <code>MIT</code>
+</p>
 
-## What's Live
+> **Current Status (`v0.15.0` · Pre-1.0 Release Polish)**: All core macOS capabilities (1KRO 3-layer preset, one-shot app auto-switching, full-screen Overview, 4 built-in interactive tools, multi-source & MIT BLE wireless mic driver, native CrAnE GUI Settings, categorized icon customization, full bilingual i18n, external JSONC hot-reload, and 102 Swift Testing unit tests) are complete and ready for daily use. Focus is currently on polishing the macOS release; cross-platform expansion (Phase 3) is deferred.
 
-- **Native CrAnE minimalist GUI Settings window (instant debounced auto-save + minimal incremental diff writeback)**:
-  - Open from the menu bar **Settings** button (or `⌘,`); promotes to Dock & `⌘Tab` App Switcher while open, returns silently to menu-bar background on `⌘W`, and quits only on `⌘Q`; crafted with unified CrAnE monochrome controls, custom token-driven floating scrollbar, and canonical 13 `rc003-*.svg` physical key icons;
-  - **3-group expandable tree sidebar (7 entries)**:
-    - **Mapping & Tools**: expandable **Layers & Keys** (cycle & on-demand layers directly in the sidebar + quick add, single-row header + adaptive paper-surface interactive `RC003` stage + live hardware key-pick protection + 3-gesture inspector with live 1KRO latency hints + left/right & pure-modifier peak-latch shortcut recorder + macro/command editors), expandable **Tools** (direct sidebar access to all 4 built-in tools: **Grid Pointer** interactive solid-triangle crop preview canvas, 4 topology presets, single/combo level & stage cell mapping, `previewGroups` chips, click action cycle, display/control/fallback keys; **Virtual Keyboard** multi-page CRUD & dynamic grid sizing, interactive keycap matrix with live CN/EN & Shift preview, copy/paste cells & full 4-category action/control inspector, 4-edge dock map, initial cursor, timings, physical keys & hold modifiers; **Tool Palette** categorized action card groups, live floating overlay preview button, full 4-category action/app/command card editor & key settings; **App Switcher** legend & pass-through fallback keys), and **App Rules** (pick running apps or `.app` bundles with auto icons & bundle IDs);
-    - **Input & Voice**: **Feel & Timing** (global hold/double-tap/auto-dismiss timing sliders + pointer/scroll acceleration curves with live graph) and **Voice** (runtime mic/routing/gain/BLE/driver status + one-click all-layer voice hotkey wizard + static session timing);
-    - **System & Config**: **General & Appearance** (**live UI language switcher `System Default / 简体中文 / English` with strict English fallback, instant hot-refresh, and `UserDefaults` persistence outside `config.jsonc`** + 5-position visual HUD pill map with live preview) and **Config & Security** (`runCommand` audit switch, live `ProfileValidator` diagnostics, incremental JSON diff preview);
-  - **Lossless incremental writeback & safety guards**: 280ms debounced auto-save with 50-step Undo/Redo (`⌘Z` / `⇧⌘Z`), writing minimal `builtin:default` diffs via `ProfilePatchEncoder` (losslessly preserving custom OSK cell patches and Grid Pointer levels), updating watcher SHA256 signatures to prevent reload echoes, and prompting + creating `config.jsonc.bak` before first overwrite of hand-commented, templated, or syntax-broken files.
+---
 
-- **Full external declarative JSONC config, hot-reload & CLI validation (`~/.config/keymote/config.jsonc`)**:
-  - Zero-dependency **JSONC** (comments + trailing commas) with auto-exported companion **`keymote.schema.json`** for editor & AI Agent autocomplete/validation (`KEYMOTE_CONFIG` override + `--validate-config [path] [--json]` & `--print-schema` headless CLI);
-  - Defaults to `extends: "builtin:default"` incremental patching + shared `templates` (or `extends: "none"` for full takeover), covering custom layers, on-demand App-Aware layers (`appRules`), HUD status pill placement (`hud.pillPosition`: `top/bottom/left/right/center`, default `bottom`), `timing`, pointer/scroll speed curves, voice hotkeys/timing, **Grid Pointer `levels`**, and **Virtual Keyboard `pages` / `pageOrder`** (per-cell coordinate patches or full 2D grids with dynamic panel sizing);
-  - Parent-directory watcher with 200ms debounce & SHA256 deduplication (atomic-save safe), Last-Known-Good rollback with field-path diagnostics, strict separation from runtime `UserDefaults` mic source preferences, fail-closed `runCommand` authorization toggle + non-blocking execution, 3+ layer menu dropdown, and one-click frontmost App Bundle ID copy.
+## Screenshots & Demos
 
-- **Zero-disassembly HID capture + native key shield**: Reads all 13 raw `RC003` keys via deduplicated `IOHIDDevice + IOHIDManager` callbacks while temporarily neutralizing macOS native actions via scoped `hidutil UserKeyMapping` (automatically restored on exit).
-- **Multi-source voice mic & RC003 wireless mic (`KeymoteMic.driver` · MIT)**:
-  - Switch seamlessly between **Follow System (showing active default mic)**, **Remote Mic (`RC003`)**, and any connected physical microphone; defaults to **scoped default input switching with guaranteed restore** so calls and meetings are never hijacked (plus an optional virtual-mic-only routing mode), while filtering out internal `AVAudioEngine` `AutoAggregate` devices;
-  - Consistent global `Voice` bindings across all layers & tools: **short-tap toggle** (default double-tap `Fn` for stock macOS Dictation & WeType/Typeless hands-free toggle, 200ms disambiguation window), **double-tap cycle mic source** (auto-deduplicated into a 2-way `System ↔ Remote Mic` toggle when a single default physical mic is present), and **hold push-to-talk** (default hold `Fn` for WeType / Wispr Flow / Typeless PTT, zero extra latency) — easily overridden in `config.jsonc` for custom modifier-only chords;
-  - Native `CoreBluetooth` Google **ATVV v1.0** pipeline (16 kHz headerless IMA-ADPCM decoder, spike suppression + 3-tap smoothing, 50%–400% gain, pre-roll & drain, HTT-only + 60s guard) and Battery Service (`2A19` / `2BED`) readout, paired with a clean-room MIT CoreAudio HAL plugin (`Drivers/KeymoteMic/`, `Keymote Remote Mic` reporting `USB` transport).
-- **Independent-layer 1KRO engine (`KeymoteCore`)**:
-  - Clean terminology separating **Layers (`Layer`)**, **Actions (`Action`: categorized into `EngineAction` / `InputAction` / `OSAction` / `MacroAction`, shared uniformly by layers and Virtual Keyboard cells)**, **Tools (`Tool`, with tool-private controls strictly isolated)**, and **Overview (`Overview`)**; layers are strictly independent with zero fallthrough, supporting `tap` / `doubleTap` / `hold(.trigger | .repeat | .continuous)` and lazy zero-penalty disambiguation;
-  - Explicit left/right **modifier-only chords** (`KeyChord`) and multi-tap voice toggles (`voiceToggle:<chord>[*2]`) via `CGEvent` `flagsChanged` + device masks, with automatic anti-stuck-key cleanup + default input restore on disconnect/sleep and a unified **30-second idle auto-dismiss** across Overview, Grid Pointer, and Virtual Keyboard (refreshed on any remote key press).
-- **Unified full-screen Overview & built-in interactive tools**:
-  - **Full-screen Overview (`Overview`)**: Hold `Power` to open a full-takeover SayAll-inspired 13-key reference covering both **Layers** (`Window / Tab / Media`) and **Tools** (`Grid Pointer / Virtual Keyboard / Tool Palette / App Switcher`); browse with `←/→` (or `Vol±`), jump between layers & tools with `↑/↓`, press `OK` to switch layers or launch tools directly, `Menu` to jump straight to that layer or tool in Settings, and `Back`/`Power` to dismiss cleanly;
-  - **Built-in native `⌘Tab` interactive App Switcher (`ToolID.appSwitcher`)**: Hold `TV` (≥ 220ms) from any layer to keep macOS's native `⌘Tab` bar open with `←/→/↑/↓/Vol±/Menu` repeat navigation, `OK` to commit, `Back` to cancel, `Home` to hide (`⌘H`), and guaranteed `Esc + release ⌘` cleanup on disconnect/timeout/layer switch;
-  - **Built-in Grid Pointer tool (`ToolID.gridPointer`)**: Symmetric `OK` long-press enter/exit, **6-level `2×2` quadtree (`1/4096` precision) with `3+2+1` vector-arrow combo previews** (`8×8` → `4×4` → `2×2` | `4×4` → `2×2` | `2×2`), 5-mode click cycle (left / right / double-click / move-only / smooth 2-stage drag), and multi-monitor switching;
-  - **Built-in D-Pad Tool Palette (`ToolID.toolPalette`)**: Double-tap `TV` (200ms window) from any layer or launch from Overview; non-activating floating categorized card palette (ships with 4 default groups — `System / Window / Apps / Audio & IME` — totaling 27 curated actions) supporting D-Pad wrapping grid navigation, `Vol±` group switching, `OK` run (auto-dismiss or stay-open with hold-repeat for volume/brightness/spaces), `Home` keep-open batch execution, `Menu` display switching, and full customization in `config.jsonc` & GUI Settings (favorite apps, tiling CLIs like `filmwmctl`, system controls, macros);
-  - **Built-in non-activating Virtual Keyboard (`ToolID.virtualKeyboard`)**: `TV` tap to open from any layer, `TV` short-tap to dismiss / `TV` long-press to cycle screen-edge position (`Bottom → Top → Left → Right`, persistently remembered across sessions & restarts, default `Bottom`), compact `.statusBar` floating panel (never steals focus or obscures IME candidate popups); **5 uniform 10×5 orthographic pages** with smart-skip spacers and live Chinese/English conditional punctuation rendering (`Input` with top-row `digit1–0` & Shuangpin `;`, `Nav` with custom navigation/backtick/Return/dual-Space + Copy/Paste/Cut/Select All/Undo/Find, `Symbols` with single symbols + 7 auto-centering pair macros adapting `[]↔【】` etc. to the active IME, `Numpad` with all 18 native macOS `kVK_ANSI_Keypad*` keys, and `System` pairing Left 5×4 `F1–F20` with Right 5×4 native macOS Mission Control / Show Desktop / App Exposé / Lock / Force Quit / Screenshot & volume/media), `p31n`-mirrored stackable left/right 3-state modifiers (with `Back`/`Home`/`Vol+`/`Vol-` long-press toggling Left `⌥`/`⌘`/`⇧`/`⌃`), D-pad hold half-row/edge jumps, physical shortcuts for Backspace/Space/Return, and `Menu` long-press to toggle Chinese/English IME.
-- **Out-of-the-box 3-layer preset (`Window → Tab → Media`)**:
-  - **`Window` (base)**: 120 Hz smooth pointer gliding, `Menu` `Cmd+Tab` / `Cmd+Shift+Tab` / hold `Cmd+Space` Spotlight, `Back` same-app window cycling (`Cmd+\``) / Launchpad / hold `Cmd+Q` (420ms), `Home` `Esc` / `Cmd+H` / Mission Control, `Vol±` Spaces (`Ctrl+←/→`) / Show Desktop / App Exposé / smooth scrolling;
-  - **`Tab`**: `Back` `Cmd+Shift+[` / `Cmd+Shift+]` tab cycling / hold `Cmd+W` close tab, `Home` `Cmd+[` / `Cmd+]` back/forward / hold `Cmd+F` find, `Menu` `Cmd+R` reload / `Cmd+T` new tab / hold `Cmd+L` address bar, `Vol±` `PgUp/PgDn` / `Home/End` & smooth scrolling;
-  - **`Media`**: 0ms system volume & seek repeat, `Space` play/pause, `F` fullscreen, `Esc` exit fullscreen, `M`/`C`/system mute, global media transport, and comment-section scrolling — keeping `Power`, `Voice`, Grid Pointer, Virtual Keyboard, and App Switcher anchored across all 3 layers;
-  - **Zero-mode one-shot app auto-switching**: No "manual lock vs. auto" mode toggle to manage — activating mainstream browsers (Safari, Chrome, Arc, Dia, Edge, Firefox, Brave, Vivaldi, Opera, Orion, Zen, Comet) enters `Tab`, activating mainstream media apps (Apple Music, Apple TV, Podcasts, QuickTime, Spotify, IINA, VLC, Infuse, mpv, NetEase Cloud Music, QQ Music, Bilibili) enters `Media`, and unmatched apps keep the currently selected layer. You can freely tap `Power` to switch layers at any time; re-entering a matched app triggers its rule again (silent when RC003 is disconnected; extend with `appRulesMode: "prepend"` or disable with `"appRules": []` in `config.jsonc`).
+> [!NOTE]
+> **Showcase Image Placeholders**: The 6 media slots below are reserved in [docs/assets/](docs/assets/README.md). Drop the matching screenshots/GIFs into `docs/assets/` and uncomment the `<img>` tags to render them directly.
 
-## Quick Build & Install (Command Line Tools Only)
+| Full-Screen Overview | Grid Pointer |
+| :---: | :---: |
+| *Image Placeholder · `docs/assets/overview.png`*<br />Hold `Power` for the full-screen 13-key 3-gesture Bézier map across all Layers & Tools; `OK` activates/launches, `Menu` jumps straight to that item in Settings<!-- <br /><img src="docs/assets/overview.png" alt="Keymote Overview" width="460" /> --> | *Image Placeholder · `docs/assets/grid-pointer.gif`*<br />Hold `OK` for the 6-level `2×2` quadtree with `3+2+1` vector arrows — pinpoint any screen target in 3 glances with 5 click/drag modes<!-- <br /><img src="docs/assets/grid-pointer.gif" alt="Keymote Grid Pointer" width="460" /> --> |
+
+| Non-Activating Virtual Keyboard | D-Pad Tool Palette |
+| :---: | :---: |
+| *Image Placeholder · `docs/assets/virtual-keyboard.png`*<br />Tap `TV` for a 5-page 10×5 orthographic panel with live CN/EN punctuation, auto-centering pair macros, and stackable left/right sticky & locked modifiers<!-- <br /><img src="docs/assets/virtual-keyboard.png" alt="Keymote Virtual Keyboard" width="460" /> --> | *Image Placeholder · `docs/assets/tool-palette.png`*<br />Double-tap `TV` for categorized action cards (System / Window / Apps / Audio & IME) with stay-open hold-repeat and custom apps/CLIs<!-- <br /><img src="docs/assets/tool-palette.png" alt="Keymote Tool Palette" width="460" /> --> |
+
+| Native CrAnE Settings Window | Menu Bar & Voice Mic Routing |
+| :---: | :---: |
+| *Image Placeholder · `docs/assets/settings.png`*<br />3-group expandable sidebar, interactive paper-surface `RC003` stage, live hardware key-pick, visual editors for all 4 tools, and 6-category custom icons & names<!-- <br /><img src="docs/assets/settings.png" alt="Keymote Settings" width="460" /> --> | *Image Placeholder · `docs/assets/menubar-voice.png`*<br />Quick layer switcher, System / physical / RC003 wireless mic routing, BLE battery status, and fail-closed external command security switch<!-- <br /><img src="docs/assets/menubar-voice.png" alt="Keymote Menu Bar & Voice" width="460" /> --> |
+
+---
+
+## Key Features
+
+### 1. Eyes-Free 1KRO Independent-Layer Engine
+- **Zero-disassembly capture + native key shield**: Reads all 13 raw `RC003` keys via deduplicated `IOHIDDevice + IOHIDManager` callbacks while neutralizing macOS stock actions through device-scoped `hidutil UserKeyMapping` (automatically restored on exit).
+- **Lazy zero-penalty disambiguation**: Layers are strictly independent with zero fallthrough. Every key supports `tap`, `doubleTap`, and `hold` (`trigger` / `repeat` / `continuous`), with 0ms response for pure tap and pure continuous bindings plus guaranteed anti-stuck-key cleanup on disconnect, sleep, or exit.
+- **Out-of-the-box 3-layer preset + zero-mode app auto-switching**:
+  - No "manual lock vs. auto" mode toggle to manage: activating mainstream browsers (Safari, Chrome, Arc, Dia, Edge, Firefox, Brave, Vivaldi, Opera, Orion, Zen, Comet) switches to **Tab**, activating mainstream media players (Apple Music, Apple TV, Podcasts, QuickTime, Spotify, IINA, VLC, Infuse, mpv, NetEase Cloud Music, QQ Music, Bilibili) switches to **Media**, and unmatched apps keep your current layer. Tap `Power` anytime to override manually.
+  - **Configurable 5-position floating HUD pill** (`top / bottom / left / right / center`, default `bottom`) — silent at rest, flashing briefly on layer/mic switches or discrete actions.
+
+| Global Anchors / Layer | Highlights |
+| --- | --- |
+| **Shared Anchors** | `Power` tap cycle / hold Overview · `Voice` tap `Fn×2` / double-tap cycle mic / hold `Fn` PTT · `OK` hold Grid Pointer · `TV` tap Virtual Keyboard / double-tap Tool Palette / hold native `⌘Tab` App Switcher |
+| **`Window` (Base)** | 120 Hz smooth pointer, same-app window cycling (`⌘\``), Launchpad, `⌘Q` (420ms guard), `Esc` / `⌘H` / Mission Control, `⌘Tab` / Spotlight, Spaces (`⌃←/→`), and trackpad-phase smooth scrolling |
+| **`Tab`** | Tab switching & close (`⌘⇧[` / `⌘⇧]` / `⌘W`), Back/Forward & Find (`⌘[` / `⌘]` / `⌘F`), Reload / New Tab / Address Bar (`⌘R` / `⌘T` / `⌘L`), PageUp/Down, Home/End & smooth scrolling |
+| **`Media`** | 0ms system volume & seek repeat, `Space` play/pause, `F` fullscreen, `Esc` exit fullscreen, `M` / captions / system mute, background global media transport & comment scrolling |
+
+### 2. Full-Screen Overview & 4 Built-in Interactive Tools
+All overlays share a unified **30-second idle auto-dismiss** (refreshed on any remote key and deferred while holding Voice PTT):
+- **Full-Screen Overview (`Overview`)**: Hold `Power` to inspect all **Layers** and **Tools** in a single 13-key 3-gesture Bézier diagram; browse with `←/→` (`Vol±`), jump groups with `↑/↓`, activate/launch with `OK`, press **`Menu` to deep-link directly to that Layer or Tool in Settings**, and dismiss cleanly with `Back` / `Power`.
+- **Grid Pointer (`Grid Pointer`)**: Symmetric `OK` long-press enter/exit; pure-Swift recursive quadtree (`6` levels of `2×2`, `1/4096` precision, `3+2+1` vector-arrow combo previews), 5 click modes (left / right / double-click / move-only / smooth 2-stage drag), and multi-display switching — fully decoupled from external tools.
+- **Virtual Keyboard (`Virtual Keyboard`)**: Tap `TV` to open, hold `TV` to cycle dock edges (`Bottom → Top → Left → Right`, remembered persistently); compact `.statusBar` panel never steals focus or obscures IME candidate popups. Ships with 5 uniform 10×5 orthographic pages (Input, Nav/Edit, Symbols + 7 auto-centering pair macros, native macOS `Keypad`, and `F1–F20` + native macOS system controls), live CN/EN punctuation rendering, stackable left/right 3-state modifiers (with `Back/Home/Vol+/Vol-` holds toggling Left `⌥/⌘/⇧/⌃`), and `Menu` hold IME switch.
+- **D-Pad Tool Palette (`Tool Palette`)**: Double-tap `TV` for a centered categorized action card panel (4 default groups — `System / Window / Apps / Audio & IME`, 27 curated actions) with wrapping D-Pad navigation, `Vol±` paging, per-card auto-dismiss or stay-open hold-repeat, `Home` keep-open batch runs, and `Menu` display switching.
+- **Native `⌘Tab` App Switcher (`App Switcher`)**: Hold `TV` to keep macOS's native `⌘Tab` bar open with repeat navigation, `OK` confirm, `Home` hide (`⌘H`), `Back` cancel, and guaranteed `Esc + release ⌘` cleanup.
+
+### 3. Multi-Source Voice & Optional RC003 Wireless Mic (`KeymoteMic.driver` · MIT)
+- **Seamless source switching**: Pick between **Follow System (active default mic)**, **Remote Mic (`RC003`)**, or any physical microphone. Defaults to **scoped default input switching with guaranteed restore**, keeping calls and meetings untouched (plus an optional virtual-mic-only mode).
+- **Works with your existing dictation tool**: Out-of-the-box support for macOS Dictation, WeType, Wispr Flow, Typeless, etc., including custom left/right modifier-only voice chords.
+- **BLE ATVV wireless mic & battery**: Native `CoreBluetooth` ATVV v1.0 pipeline (16 kHz headerless IMA-ADPCM decoder, 50%–400% gain, pre-roll & drain, HTT-only + 60s countdown guard) and Battery Service (`2A19` / `2BED`), paired with a clean-room MIT CoreAudio HAL driver (`Drivers/KeymoteMic/`, `Keymote Remote Mic`).
+
+### 4. Native CrAnE GUI Settings, Categorized Icon Library & Bilingual UI
+- **3-group expandable sidebar (7 entries)**: **Mapping & Tools** (expandable Layers & Keys, expandable Tools covering all 4 tool editors, App Rules), **Input & Voice** (Feel & Timing, Voice), and **General & Config** (General & Appearance, Config & Security). Promotes to Dock & `⌘Tab` while open, returns to menu-bar background on `⌘W`, and quits only on `⌘Q`.
+- **Full visual customization**: Interactive paper-surface `RC003` stage with hardware key-pick protection, live 1KRO latency hints, left/right & pure-modifier peak-latch shortcut recorder, Grid Pointer live preview canvas, Virtual Keyboard keycap matrix, and Tool Palette card designer with live overlay preview.
+- **Centralized 4-tier icon system & custom Layer/Tool identity**: Brand + 13 canonical `rc003-*.svg` icons, zero-collision navigation chrome, built-in layer/tool defaults, and a shared 6-category × 12-symbol monochrome SF Symbol picker (`KeymoteIconCatalog`). Rename and re-icon any Layer or Tool with live updates across Settings, Overview, HUD pill, menu bar, and overlays.
+- **Live i18n**: Instant switching between `System Default / 简体中文 / English` (with strict English fallback), stored in `UserDefaults` so changing UI language never pollutes `config.jsonc`.
+
+### 5. 100% External Declarative JSONC Config & Hot-Reload
+- Stored at `~/.config/keymote/config.jsonc` (`KEYMOTE_CONFIG` override), parsed with zero external dependencies (**JSONC** comments + trailing commas) alongside an auto-synced **`keymote.schema.json`** for editor & AI Agent autocomplete.
+- Defaults to `extends: "builtin:default"` incremental patching + shared `templates` (or `extends: "none"` for full takeover). GUI edits auto-save after 280ms via minimal diff writeback (`ProfilePatchEncoder`) with 50-step Undo/Redo and automatic `.bak` backup before overwriting hand-commented or syntax-broken files.
+- Parent-directory watcher with 200ms debounce & SHA256 deduplication (atomic-save safe), Last-Known-Good rollback on errors, fail-closed `runCommand` security switch, and headless `--validate-config [path] [--json]` / `--print-schema` CLI.
+
+---
+
+## Requirements & Quick Start
+
+- **OS**: macOS 14.0+ (Apple Command Line Tools only — no full Xcode required)
+- **Hardware**: Xiaomi Bluetooth Remote 2 Pro (`RC003`, paired via macOS Bluetooth settings)
 
 ```sh
-# 1. One-time: create a local self-signed Code Signing cert ("Keymote Local Dev") to keep TCC permissions across rebuilds
+# 1. One-time: create a local self-signed Code Signing cert ("Keymote Local Dev") to preserve TCC permissions
 ./scripts/setup-codesign.sh
 
-# 2. Run 99 unit tests, build release, sign, install to /Applications/Keymote.app, and launch
+# 2. Run all 102 unit tests, build release, sign, install to /Applications/Keymote.app, and launch
 ./scripts/build-app.sh --install --launch
 
 # 3. Optional: build & install the clean-room MIT virtual mic driver to use RC003's built-in mic
 ./scripts/install-mic-driver.sh
-# To uninstall the virtual mic driver: ./scripts/uninstall-mic-driver.sh
+# Uninstall virtual mic driver: ./scripts/uninstall-mic-driver.sh
 
-# Run unit tests only
+# Run unit tests only (79 KeymoteCoreTests + 23 KeymoteMacTests)
 swift test --enable-swift-testing --disable-xctest
 ```
 
-> On first launch, click the menu bar remote icon to grant **Input Monitoring** and **Accessibility** to `/Applications/Keymote.app` and restart once. Grant **Bluetooth** when selecting Remote Mic to enable ATVV audio and battery readout. Subsequent rebuilds signed with the same local certificate preserve permissions.
+> **First-Launch Permissions**: Click the menu bar remote icon to grant **Input Monitoring** and **Accessibility** to `/Applications/Keymote.app`, then restart once. Grant **Bluetooth** when selecting Remote Mic to enable ATVV audio and battery readout. Rebuilds signed with the same local certificate keep permissions intact.
 
-## Scope & Verified Hardware Constraints
+---
 
-- **Technical approach**: **Path A (zero disassembly / zero reflashing, native macOS host engine)**, targeting macOS first; hardware dongles (Path B) and firmware reflashing (Path C) remain deferred.
-- **Verified hardware limits**: All 13 keys are natively readable, stock firmware (`FW 2671`) is **strictly `1KRO`** (see [test report](docs/experiments/2026-12-21-hid-matrix-report.md)), and the bottom USB-C port is **charge-only**.
+## Verified Hardware Boundaries
 
-## Documentation Index
+| Aspect | Verified Behavior | Design Choice |
+| --- | --- | --- |
+| **Host Approach** | Zero disassembly, zero firmware flashing (native macOS host engine) | Keeps stock low-power BLE behavior with zero hardware risk |
+| **Key Concurrency** | All 13 keys readable; stock firmware (`FW 2671`) is **strictly `1KRO`** ([report](docs/experiments/2026-12-21-hid-matrix-report.md)) | Uses modal layers, single-key gestures, one-shot prefixes & interactive tools instead of physical combos |
+| **USB-C Port** | Bottom USB-C is **charge-only** (no USB data enumeration) | 100% BLE HID + GATT |
+| **Voice Stream** | ATVV v1.0 16 kHz IMA-ADPCM, hold-to-talk only, ~60s hardware cap | Enforces HTT + 60s countdown on Remote Mic; use System/physical mic for unlimited dictation |
 
-- [v1 Architecture & Data-Model Spec](docs/v1-architecture-spec.md) — SwiftPM module boundaries & architecture diagrams, unified 4-category `Action` taxonomy vs tool-private controls, 4-tier routing with one-shot app-entry triggers, default keymap, and evolution boundaries for open user config & multi-platform (macOS / Windows / Linux) support.
-- [Voice Microphone Source & ATVV Spec](docs/voice-mic-spec.md) — Multi-source mic selection, scoped default input switching & restore, `CoreBluetooth` ATVV 16 kHz IMA-ADPCM + `2A19`/`2BED` battery pipeline, HTT/60s guards, and clean-room MIT `KeymoteMic.driver` HAL architecture.
-- [External Declarative Config & Hot-Reload Spec](docs/config-spec.md) — `~/.config/keymote/config.jsonc` flat DSL, preset overrides & shared templates, auto-exported JSON Schema, atomic-save hot-reload with rollback, and external command security gate.
-- [Hardware & Protocol Dossier](docs/hardware-dossier.md) — Device fingerprint, SoC evidence chain, peripheral inventory, 86-byte HID Report Descriptor breakdown, 9 GATT services, ATVV limits, and test checklist.
-- [Architecture & Interaction Ideas](docs/architecture-and-ideas.md) — Path trade-offs, usage profiles, 13-key 1KRO state machine, and phased roadmap.
-- [Brainstorm Vault](docs/brainstorm-ideas.md) — Cross-project takeaways (`Touckey` / `Clickey` / `FilmWM` / `P31n` / `KeyPulse`) and eyes-free pocket ideas.
-- [Community References](docs/community-references.md) — Interaction and engineering highlights from 10+ open-source `RC003` projects beyond `SayAll`.
-- Chronological notes: [2026-12-21 Hardware Recon](docs/notes/2026-12-21-hardware-recon.md) · [2026-12-23 v1 MVP & Grid Pointer](docs/notes/2026-12-23-v1-mvp-and-grid-pointer.md) · [2026-12-25 Virtual Keyboard & Overview](docs/notes/2026-12-25-virtual-keyboard-tool.md).
-- [Agent & Contributor Guide](AGENTS.md) — Current phase gate, documentation truth hierarchy, frozen constraints, and code map.
+---
 
-## Companion Tool: Visual HID Concurrency & Ghosting Probe
+## Documentation
 
-Built to test and trace `RC003` 13-key edges, multi-key concurrency, and ghosting limits on real hardware (results archived in [2026-12-21-hid-matrix-report.md](docs/experiments/2026-12-21-hid-matrix-report.md)):
+### Active Specifications
+- [Architecture & Data-Model Spec](docs/v1-architecture-spec.md) — SwiftPM boundaries, unified 4-category `Action` taxonomy vs tool controls, 4-tier routing, default keymap, and evolution boundaries.
+- [External Declarative Config & Hot-Reload Spec](docs/config-spec.md) — `config.jsonc` flat DSL, preset merging & diff writeback, JSON Schema, hot-reload rollback, CLI, and command security gate.
+- [Voice Microphone Source & ATVV Spec](docs/voice-mic-spec.md) — Multi-source scoped switching, `CoreBluetooth` ATVV / battery pipeline, and clean-room MIT `KeymoteMic.driver` HAL design.
+- [Architecture & Interaction Ideas](docs/architecture-and-ideas.md) — Path trade-offs, eyes-free usage profiles, 1KRO state machine, and roadmap.
 
-```sh
-./Tools/HIDProbe/build.sh
-open "dist/Keymote HID Probe.app"
-```
+### Hardware Recon & Companion Tools
+- [Hardware & Protocol Dossier](docs/hardware-dossier.md) — Device fingerprint, SoC, 86-byte HID descriptor, 9 GATT services, and ATVV limits.
+- [HID Matrix Test Report](docs/experiments/2026-12-21-hid-matrix-report.md) — 13/13 single-key & 0/22 concurrency probe archive; companion probe `./Tools/HIDProbe/build.sh`.
+- References & notes: [Brainstorm Vault](docs/brainstorm-ideas.md) · [Community References](docs/community-references.md) · [Chronological Notes](docs/notes/2026-12-21-hardware-recon.md) · [Agent & Contributor Guide](AGENTS.md).
 
-## Next Steps
+## Roadmap
 
-1. **Phase 2 (Complete)**: Non-activating D-Pad virtual keyboard, D-Pad Tool Palette (`ToolID.toolPalette`), multi-source mic routing, `RC003` BLE ATVV wireless mic / battery status, 100%-complete external declarative JSONC config hot-reload + CLI validator, full bilingual i18n, and the native grouped expandable-sidebar GUI Settings window are all live.
-2. **Phase 3 (Long-Term)**: Multi-platform expansion (Windows / Linux host backends, logical `primary` modifier, `AppMatcher`, and `DeviceProfile` multi-device support).
+- **macOS Release Polish (Current)**: All Phase 1–2 capabilities are complete; refining daily-driver ergonomics, visual showcase assets, and documentation ahead of `v1.0.0`.
+- **Cross-Platform Expansion (Deferred)**: `KeymoteCore` stays pure `Foundation` with zero platform coupling and `primary` logical modifiers reserved; Windows / Linux host backends and multi-device `DeviceProfile` remain deferred for now.
 
 ## License
 
