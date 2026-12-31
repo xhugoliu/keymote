@@ -381,6 +381,8 @@ public struct VirtualKeyboardPageSpec: Codable, Equatable, Hashable, Sendable {
 
 /// Complete configuration for the built-in D-Pad Virtual Keyboard tool.
 public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
+    public var name: String?
+    public var icon: String?
     public var pages: [VirtualKeyboardPageSpec]
     public var initialRow: Int
     public var initialCol: Int
@@ -408,7 +410,23 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
     public var prevPageHoldModifier: ModifierKey
     public var nextPageHoldModifier: ModifierKey
 
+    public var displayName: String {
+        if let custom = name?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
+            return custom
+        }
+        return ToolID.virtualKeyboard.displayName
+    }
+
+    public var resolvedIcon: String {
+        if let custom = icon?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
+            return custom
+        }
+        return KeymoteIconCatalog.defaultToolIcon(for: .virtualKeyboard)
+    }
+
     public init(
+        name: String? = nil,
+        icon: String? = nil,
         pages: [VirtualKeyboardPageSpec],
         initialRow: Int = 2,
         initialCol: Int = 4,
@@ -430,6 +448,8 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
         prevPageHoldModifier: ModifierKey = .leftShift,
         nextPageHoldModifier: ModifierKey = .leftControl
     ) {
+        self.name = name
+        self.icon = icon
         self.pages = pages
         self.initialRow = initialRow
         self.initialCol = initialCol
@@ -714,8 +734,8 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
 
         return HUDToolReference(
             id: .virtualKeyboard,
-            name: ToolID.virtualKeyboard.displayName,
-            symbolName: "keyboard",
+            name: displayName,
+            symbolName: resolvedIcon,
             accentHex: nil,
             subtitle: L10n.tr("vk.ref.subtitle"),
             keySummaries: slots

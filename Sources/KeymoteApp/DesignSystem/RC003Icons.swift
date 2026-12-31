@@ -138,21 +138,37 @@ enum RC003IconLibrary {
 // MARK: - Keymote Brand Mark & App Icon Assets
 
 /// Loader for Keymote's own vector brand icons:
-/// - `keymote-mark.svg`: pure monochrome single-path template mark with D-pad & keys (connected / active)
-/// - `keymote-mark-idle.svg`: identical outer silhouette without inner D-pad/key cutouts (disconnected / asleep)
+/// - `keymote-mark.svg`: pure monochrome solid template mark with D-pad & keys (menu bar connected / active)
+/// - `keymote-mark-idle.svg`: identical solid outer silhouette without inner cutouts (menu bar disconnected / asleep)
+/// - `keymote-mark-outline.svg`: wireframe outline variant matched to SF Symbols stroke weight (Settings sidebar / UI)
 /// - `keymote-app-icon.svg`: full CrAnE brushed-aluminum app & documentation icon (source for `AppIcon.icns`)
 enum KeymoteBrandIcons {
     static let markResourceName = "keymote-mark"
     static let idleMarkResourceName = "keymote-mark-idle"
+    static let outlineMarkResourceName = "keymote-mark-outline"
     static let appIconResourceName = "keymote-app-icon"
 
+    enum MarkVariant: Hashable {
+        case solidConnected
+        case solidIdle
+        case outline
+
+        var resourceName: String {
+            switch self {
+            case .solidConnected: return KeymoteBrandIcons.markResourceName
+            case .solidIdle: return KeymoteBrandIcons.idleMarkResourceName
+            case .outline: return KeymoteBrandIcons.outlineMarkResourceName
+            }
+        }
+    }
+
     private struct MarkCacheKey: Hashable {
-        let connected: Bool
+        let variant: MarkVariant
         let sizeTenths: Int
     }
 
     private static let lock = NSLock()
-    private nonisolated(unsafe) static var markDataCache: [Bool: Data] = [:]
+    private nonisolated(unsafe) static var markDataCache: [MarkVariant: Data] = [:]
     private nonisolated(unsafe) static var markImageCache: [MarkCacheKey: NSImage] = [:]
     private nonisolated(unsafe) static var cachedAppIcon: NSImage?
 
@@ -184,27 +200,30 @@ enum KeymoteBrandIcons {
         return resolved
     }
 
-    /// Vector-sized monochrome template `NSImage` for the macOS menu bar and small UI badges.
-    /// - Parameter connected: When `true`, renders D-pad & key cutouts; when `false`, renders the solid asleep silhouette.
-    static func templateMark(size: CGFloat, connected: Bool = true) -> NSImage? {
+    /// Vector-sized monochrome template `NSImage` for the macOS menu bar and UI navigation.
+    /// - Parameters:
+    ///   - size: Square point size.
+    ///   - connected: When `outline` is false, selects solid connected vs idle silhouette.
+    ///   - outline: When `true`, renders the wireframe `keymote-mark-outline.svg` matched to SF Symbols stroke weight.
+    static func templateMark(size: CGFloat, connected: Bool = true, outline: Bool = false) -> NSImage? {
+        let variant: MarkVariant = outline ? .outline : (connected ? .solidConnected : .solidIdle)
         let clamped = max(10, size)
-        let cacheKey = MarkCacheKey(connected: connected, sizeTenths: Int((clamped * 10).rounded()))
+        let cacheKey = MarkCacheKey(variant: variant, sizeTenths: Int((clamped * 10).rounded()))
 
         lock.lock()
         if let cached = markImageCache[cacheKey] {
             lock.unlock()
             return cached
         }
-        let cachedData = markDataCache[connected]
+        let cachedData = markDataCache[variant]
         lock.unlock()
 
-        let resourceName = connected ? markResourceName : idleMarkResourceName
         let data: Data
         if let cachedData {
             data = cachedData
-        } else if let loaded = RC003IconLibrary.loadNamedSVGData(name: resourceName) {
+        } else if let loaded = RC003IconLibrary.loadNamedSVGData(name: variant.resourceName) {
             lock.lock()
-            markDataCache[connected] = loaded
+            markDataCache[variant] = loaded
             lock.unlock()
             data = loaded
         } else {
@@ -230,6 +249,9 @@ enum KeymoteBrandIcons {
         }
         if templateMark(size: 18, connected: false) == nil {
             missing.append("\(idleMarkResourceName).svg")
+        }
+        if templateMark(size: 16, outline: true) == nil {
+            missing.append("\(outlineMarkResourceName).svg")
         }
         if !RC003IconLibrary.namedSVGExists(name: appIconResourceName) {
             missing.append("\(appIconResourceName).svg")
@@ -260,14 +282,15 @@ struct KeymoteAppIconView: View {
 struct KeymoteMarkIcon: View {
     var size: CGFloat = 15
     var connected: Bool = true
+    var outline: Bool = false
 
     var body: some View {
-        if let image = KeymoteBrandIcons.templateMark(size: size, connected: connected) {
+        if let image = KeymoteBrandIcons.templateMark(size: size, connected: connected, outline: outline) {
             Image(nsImage: image)
                 .renderingMode(.template)
                 .frame(width: size, height: size)
         } else {
-            Image(systemName: connected ? "av.remote.fill" : "av.remote")
+            Image(systemName: (connected && !outline) ? "av.remote.fill" : "av.remote")
                 .font(.system(size: size, weight: .medium))
                 .frame(width: size, height: size)
         }

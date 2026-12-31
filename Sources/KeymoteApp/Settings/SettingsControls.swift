@@ -1,4 +1,5 @@
 import AppKit
+import KeymoteCore
 import SwiftUI
 
 /// Cohesive CrAnE achromatic control primitives for the Settings window.
@@ -757,5 +758,142 @@ struct KMScrollView<Content: View>: View {
             )
         }
         .frame(width: KM.Layout.scrollbarHitWidth)
+    }
+}
+
+// MARK: - Unified Categorized SF Symbol Picker (CrAnE Monochrome)
+
+/// Reusable inline 6-category × 12-symbol SF Symbol picker with live preview, custom SF Symbol input,
+/// invalid-symbol detection, and reset-to-default control. Shared by Layers, Tools, and Tool Palette cards.
+struct KMIconPickerGrid: View {
+    let selectedIcon: String?
+    let resolvedIcon: String
+    let resetLabel: String
+    @Binding var category: KeymoteIconCategory
+    let palette: KM.PopoverPalette
+    let onChange: (String?) -> Void
+
+    private var customInputIsInvalid: Bool {
+        guard let raw = selectedIcon?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
+            return false
+        }
+        return NSImage(systemSymbolName: raw, accessibilityDescription: nil) == nil
+    }
+
+    private var previewSymbolName: String {
+        if NSImage(systemSymbolName: resolvedIcon, accessibilityDescription: nil) != nil {
+            return resolvedIcon
+        }
+        return "questionmark.square.dashed"
+    }
+
+    private static let gridColumns: [GridItem] = Array(
+        repeating: GridItem(.flexible(), spacing: 4),
+        count: 6
+    )
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: KM.Space.xs) {
+            HStack(spacing: KM.Space.xs) {
+                Image(systemName: previewSymbolName)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(customInputIsInvalid ? palette.warning : palette.inkPrimary)
+                    .frame(width: KM.Layout.settingsControlHeight, height: KM.Layout.settingsControlHeight)
+                    .background(
+                        RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                            .fill(palette.canvas)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                                    .strokeBorder(customInputIsInvalid ? palette.warning : palette.line, lineWidth: KM.Stroke.hairline)
+                            )
+                    )
+
+                KMTextField(
+                    placeholder: resolvedIcon,
+                    text: Binding<String>(
+                        get: { selectedIcon ?? "" },
+                        set: { input in
+                            let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+                            onChange(trimmed.isEmpty ? nil : trimmed)
+                        }
+                    ),
+                    palette: palette,
+                    mono: true
+                )
+
+                if selectedIcon != nil {
+                    Button(resetLabel) {
+                        onChange(nil)
+                    }
+                    .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
+                    .fixedSize()
+                }
+            }
+
+            if customInputIsInvalid {
+                Text(L10n.tr("iconPicker.invalidSymbol"))
+                    .font(KM.TypeScale.micro(.medium))
+                    .foregroundStyle(palette.warning)
+            }
+
+            // 6-category segmented bar
+            HStack(spacing: 2) {
+                ForEach(KeymoteIconCategory.allCases) { cat in
+                    let active = (category == cat)
+                    Button {
+                        category = cat
+                    } label: {
+                        Text(cat.title)
+                            .font(KM.TypeScale.micro(active ? .semibold : .regular))
+                            .foregroundStyle(active ? palette.activeInk : palette.inkSecondary)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: KM.Radius.xs, style: .continuous)
+                                    .fill(active ? palette.activeFill : Color.clear)
+                            )
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(2)
+            .background(
+                RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                    .fill(palette.surface)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                            .strokeBorder(palette.line, lineWidth: KM.Stroke.hairline)
+                    )
+            )
+
+            // 6×2 monochrome symbol grid
+            LazyVGrid(columns: Self.gridColumns, spacing: 4) {
+                ForEach(category.symbols, id: \.self) { sym in
+                    let isSelected = (resolvedIcon == sym)
+                    Button {
+                        onChange(sym)
+                    } label: {
+                        Image(systemName: sym)
+                            .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                            .foregroundStyle(isSelected ? palette.activeInk : palette.inkPrimary)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 30)
+                            .background(
+                                RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                                    .fill(isSelected ? palette.activeFill : palette.canvas)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                                            .strokeBorder(isSelected ? palette.activeFill : palette.line, lineWidth: KM.Stroke.hairline)
+                                    )
+                            )
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(sym)
+                }
+            }
+        }
     }
 }

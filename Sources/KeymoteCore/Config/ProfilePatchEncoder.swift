@@ -128,6 +128,9 @@ public enum ProfilePatchEncoder {
                 if layer.name != baseLayer.name {
                     patchObj["name"] = layer.name
                 }
+                if layer.icon != baseLayer.icon {
+                    patchObj["icon"] = layer.icon ?? NSNull()
+                }
                 if layer.accentHex != baseLayer.accentHex {
                     patchObj["accentHex"] = layer.accentHex ?? NSNull()
                 }
@@ -145,6 +148,9 @@ public enum ProfilePatchEncoder {
             } else {
                 // Newly added custom layer
                 var layerObj: [String: Any] = ["name": layer.name]
+                if let icon = layer.icon, !icon.isEmpty {
+                    layerObj["icon"] = icon
+                }
                 if let accent = layer.accentHex, !accent.isEmpty {
                     layerObj["accentHex"] = accent
                 }
@@ -185,7 +191,7 @@ public enum ProfilePatchEncoder {
             root["toolFallbackKeys"] = fallbackPatch
         }
 
-        // 10. tools (gridPointer, virtualKeyboard & toolPalette incremental diff + lossless passthrough)
+        // 10. tools (gridPointer, virtualKeyboard, toolPalette & appSwitcher incremental diff + lossless passthrough)
         var toolsPatch: [String: Any] = [:]
         let gpPatch = diffGridPointer(profile.gridPointer, base: base.gridPointer)
         if !gpPatch.isEmpty {
@@ -198,6 +204,10 @@ public enum ProfilePatchEncoder {
         let tpPatch = diffToolPalette(profile.toolPalette, base: base.toolPalette)
         if !tpPatch.isEmpty {
             toolsPatch["toolPalette"] = tpPatch
+        }
+        let asPatch = diffAppSwitcher(profile.appSwitcher, base: base.appSwitcher)
+        if !asPatch.isEmpty {
+            toolsPatch["appSwitcher"] = asPatch
         }
         if !toolsPatch.isEmpty {
             root["tools"] = toolsPatch
@@ -295,6 +305,8 @@ public enum ProfilePatchEncoder {
 
     private static func diffGridPointer(_ current: GridPointerConfig, base: GridPointerConfig) -> [String: Any] {
         var obj: [String: Any] = [:]
+        if current.name != base.name { obj["name"] = current.name ?? NSNull() }
+        if current.icon != base.icon { obj["icon"] = current.icon ?? NSNull() }
         if current.levels != base.levels {
             obj["levels"] = current.levels.map(ProfileCodec.encodeGridLevelSpec)
         }
@@ -315,6 +327,8 @@ public enum ProfilePatchEncoder {
 
     private static func diffVirtualKeyboard(_ current: VirtualKeyboardConfig, base: VirtualKeyboardConfig) -> [String: Any] {
         var obj: [String: Any] = [:]
+        if current.name != base.name { obj["name"] = current.name ?? NSNull() }
+        if current.icon != base.icon { obj["icon"] = current.icon ?? NSNull() }
         if current.initialDockPosition != base.initialDockPosition { obj["initialDockPosition"] = current.initialDockPosition.rawValue }
         if current.initialRow != base.initialRow { obj["initialRow"] = current.initialRow }
         if current.initialCol != base.initialCol { obj["initialCol"] = current.initialCol }
@@ -404,6 +418,8 @@ public enum ProfilePatchEncoder {
 
     private static func diffToolPalette(_ current: ToolPaletteConfig, base: ToolPaletteConfig) -> [String: Any] {
         var obj: [String: Any] = [:]
+        if current.name != base.name { obj["name"] = current.name ?? NSNull() }
+        if current.icon != base.icon { obj["icon"] = current.icon ?? NSNull() }
         if current.rememberLastSelection != base.rememberLastSelection { obj["rememberLastSelection"] = current.rememberLastSelection }
         if current.confirmKey != base.confirmKey { obj["confirmKey"] = current.confirmKey.rawValue }
         if current.keepOpenTriggerKey != base.keepOpenTriggerKey { obj["keepOpenTriggerKey"] = current.keepOpenTriggerKey?.rawValue ?? NSNull() }
@@ -459,6 +475,15 @@ public enum ProfilePatchEncoder {
             }
         }
 
+        return obj
+    }
+
+    private static func diffAppSwitcher(_ current: AppSwitcherConfig, base: AppSwitcherConfig) -> [String: Any] {
+        var obj: [String: Any] = [:]
+        if current.name != base.name { obj["name"] = current.name ?? NSNull() }
+        if current.icon != base.icon { obj["icon"] = current.icon ?? NSNull() }
+        if current.repeatDelayMs != base.repeatDelayMs { obj["repeatDelayMs"] = current.repeatDelayMs }
+        if current.repeatIntervalMs != base.repeatIntervalMs { obj["repeatIntervalMs"] = current.repeatIntervalMs }
         return obj
     }
 }

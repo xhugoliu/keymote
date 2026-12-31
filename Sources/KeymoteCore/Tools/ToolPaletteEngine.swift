@@ -186,6 +186,8 @@ public struct ToolPalettePageSpec: Codable, Equatable, Hashable, Sendable, Ident
 
 /// Complete declarative configuration for the built-in D-Pad Tool Palette (`ToolID.toolPalette`).
 public struct ToolPaletteConfig: Codable, Equatable, Sendable {
+    public var name: String?
+    public var icon: String?
     public var pages: [ToolPalettePageSpec]
     public var rememberLastSelection: Bool
     public var confirmKey: KeyID
@@ -198,7 +200,23 @@ public struct ToolPaletteConfig: Codable, Equatable, Sendable {
     public var repeatDelayMs: Int
     public var repeatIntervalMs: Int
 
+    public var displayName: String {
+        if let custom = name?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
+            return custom
+        }
+        return ToolID.toolPalette.displayName
+    }
+
+    public var resolvedIcon: String {
+        if let custom = icon?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
+            return custom
+        }
+        return KeymoteIconCatalog.defaultToolIcon(for: .toolPalette)
+    }
+
     public init(
+        name: String? = nil,
+        icon: String? = nil,
         pages: [ToolPalettePageSpec],
         rememberLastSelection: Bool = true,
         confirmKey: KeyID = .ok,
@@ -211,6 +229,8 @@ public struct ToolPaletteConfig: Codable, Equatable, Sendable {
         repeatDelayMs: Int = 280,
         repeatIntervalMs: Int = 95
     ) {
+        self.name = name
+        self.icon = icon
         self.pages = pages
         self.rememberLastSelection = rememberLastSelection
         self.confirmKey = confirmKey
@@ -507,8 +527,8 @@ public struct ToolPaletteConfig: Codable, Equatable, Sendable {
 
         return HUDToolReference(
             id: .toolPalette,
-            name: ToolID.toolPalette.displayName,
-            symbolName: "square.grid.2x2",
+            name: displayName,
+            symbolName: resolvedIcon,
             accentHex: nil,
             subtitle: L10n.tr("palette.ref.subtitle"),
             keySummaries: slots

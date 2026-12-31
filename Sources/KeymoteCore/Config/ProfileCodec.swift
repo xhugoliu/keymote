@@ -194,6 +194,9 @@ public enum ProfileCodec {
         for layerID in profile.keymap.allOrderedLayerIDs {
             guard let layer = profile.keymap.layers[layerID] else { continue }
             var layerObj: [String: Any] = ["name": layer.name]
+            if let icon = layer.icon, !icon.isEmpty {
+                layerObj["icon"] = icon
+            }
             if let accent = layer.accentHex {
                 layerObj["accentHex"] = accent
             }
@@ -226,6 +229,7 @@ public enum ProfileCodec {
             "gridPointer": encodeGridPointerConfig(profile.gridPointer),
             "virtualKeyboard": encodeVirtualKeyboardConfig(profile.virtualKeyboard),
             "toolPalette": encodeToolPaletteConfig(profile.toolPalette),
+            "appSwitcher": encodeAppSwitcherConfig(profile.appSwitcher),
         ]
 
         let data = try JSONSerialization.data(
@@ -396,7 +400,7 @@ public enum ProfileCodec {
                         continue
                     }
 
-                    let allowedLayerKeys: Set<String> = ["name", "accentHex", "replace", "useTemplates", "bindings"]
+                    let allowedLayerKeys: Set<String> = ["name", "icon", "accentHex", "replace", "useTemplates", "bindings"]
                     for k in layerObj.keys.sorted() where !allowedLayerKeys.contains(k) {
                         ctx.warning("\(layerPath).\(k)", L10n.tr("diag.codec.unknownLayerField", k))
                     }
@@ -420,6 +424,18 @@ public enum ProfileCodec {
                         }
                     } else if existing == nil {
                         resolvedName = rawLayerID
+                    }
+
+                    var resolvedIcon = existing?.icon
+                    if let rawIcon = layerObj["icon"] {
+                        if rawIcon is NSNull {
+                            resolvedIcon = nil
+                        } else if let s = rawIcon as? String {
+                            let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
+                            resolvedIcon = trimmed.isEmpty ? nil : trimmed
+                        } else {
+                            ctx.error("\(layerPath).icon", L10n.tr("diag.codec.mustBeStringOrNull"))
+                        }
                     }
 
                     var resolvedAccent = existing?.accentHex
@@ -472,6 +488,7 @@ public enum ProfileCodec {
                     profile.keymap.layers[layerID] = Layer(
                         id: layerID,
                         name: resolvedName,
+                        icon: resolvedIcon,
                         accentHex: resolvedAccent,
                         bindings: mergedBindings
                     )
@@ -618,6 +635,12 @@ public enum ProfileCodec {
                             applyToolPaletteOverlay(tpDict, into: &profile.toolPalette, ctx: &ctx)
                         } else {
                             ctx.error("tools.toolPalette", L10n.tr("diag.codec.mustBeObject"))
+                        }
+                    case "appSwitcher":
+                        if let asDict = dict[toolKey] as? [String: Any] {
+                            applyAppSwitcherOverlay(asDict, into: &profile.appSwitcher, ctx: &ctx)
+                        } else {
+                            ctx.error("tools.appSwitcher", L10n.tr("diag.codec.mustBeObject"))
                         }
                     default:
                         ctx.warning("tools.\(toolKey)", L10n.tr("diag.codec.unknownToolConfig", toolKey))
@@ -783,12 +806,31 @@ public enum ProfileCodec {
         }
     }
 
+    private static func parseOptionalIdentityString(
+        _ dict: [String: Any],
+        key: String,
+        path: String,
+        into target: inout String?,
+        ctx: inout ParseContext
+    ) {
+        guard let raw = dict[key] else { return }
+        if raw is NSNull {
+            target = nil
+        } else if let s = raw as? String {
+            let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            target = trimmed.isEmpty ? nil : trimmed
+        } else {
+            ctx.error("\(path).\(key)", L10n.tr("diag.codec.mustBeStringOrNull"))
+        }
+    }
+
     private static func applyGridPointerOverlay(
         _ dict: [String: Any],
         into grid: inout GridPointerConfig,
         ctx: inout ParseContext
     ) {
         let allowed: Set<String> = [
+            "name", "icon",
             "previewGroups", "actionCycle", "showGrid", "showDiagonals",
             "directClickKey", "directClickHoldCancelMs", "undoKey", "cancelKey",
             "switchActionKey", "nextActionAltKey", "prevActionAltKey", "nextMonitorKey",
@@ -797,6 +839,8 @@ public enum ProfileCodec {
         for k in dict.keys.sorted() where !allowed.contains(k) {
             ctx.warning("tools.gridPointer.\(k)", L10n.tr("diag.codec.unknownField", k))
         }
+        parseOptionalIdentityString(dict, key: "name", path: "tools.gridPointer", into: &grid.name, ctx: &ctx)
+        parseOptionalIdentityString(dict, key: "icon", path: "tools.gridPointer", into: &grid.icon, ctx: &ctx)
         if let rawLevels = dict["levels"] {
             if let arr = rawLevels as? [Any] {
                 var parsedLevels: [GridLevelSpec] = []
@@ -896,6 +940,7 @@ public enum ProfileCodec {
         ctx: inout ParseContext
     ) {
         let allowed: Set<String> = [
+            "name", "icon",
             "initialDockPosition", "initialRow", "initialCol",
             "directionHoldJumpMs", "okRepeatDelayMs", "okRepeatIntervalMs", "physicalHoldMs", "closeHoldDockMs",
             "closeKey", "confirmKey", "backspaceKey", "spaceKey", "returnKey", "prevPageKey", "nextPageKey",
@@ -905,6 +950,8 @@ public enum ProfileCodec {
         for k in dict.keys.sorted() where !allowed.contains(k) {
             ctx.warning("tools.virtualKeyboard.\(k)", L10n.tr("diag.codec.unknownField", k))
         }
+        parseOptionalIdentityString(dict, key: "name", path: "tools.virtualKeyboard", into: &vk.name, ctx: &ctx)
+        parseOptionalIdentityString(dict, key: "icon", path: "tools.virtualKeyboard", into: &vk.icon, ctx: &ctx)
         if let rawPages = dict["pages"] {
             applyVirtualKeyboardPagesOverlay(rawPages, into: &vk.pages, ctx: &ctx)
         }
@@ -996,6 +1043,7 @@ public enum ProfileCodec {
         ctx: inout ParseContext
     ) {
         let allowed: Set<String> = [
+            "name", "icon",
             "pageOrder", "pages", "rememberLastSelection",
             "confirmKey", "keepOpenTriggerKey", "closeKey", "altCloseKey",
             "prevPageKey", "nextPageKey", "nextMonitorKey",
@@ -1004,6 +1052,8 @@ public enum ProfileCodec {
         for k in dict.keys.sorted() where !allowed.contains(k) {
             ctx.warning("tools.toolPalette.\(k)", L10n.tr("diag.codec.unknownField", k))
         }
+        parseOptionalIdentityString(dict, key: "name", path: "tools.toolPalette", into: &tp.name, ctx: &ctx)
+        parseOptionalIdentityString(dict, key: "icon", path: "tools.toolPalette", into: &tp.icon, ctx: &ctx)
         if let rawPages = dict["pages"] {
             applyToolPalettePagesOverlay(rawPages, into: &tp.pages, ctx: &ctx)
         }
@@ -1051,6 +1101,25 @@ public enum ProfileCodec {
         }
         if let v = dict["repeatIntervalMs"] {
             if let n = asInt(v), n >= 1 { tp.repeatIntervalMs = n } else { ctx.error("tools.toolPalette.repeatIntervalMs", L10n.tr("diag.codec.mustBePositiveInt")) }
+        }
+    }
+
+    private static func applyAppSwitcherOverlay(
+        _ dict: [String: Any],
+        into sw: inout AppSwitcherConfig,
+        ctx: inout ParseContext
+    ) {
+        let allowed: Set<String> = ["name", "icon", "repeatDelayMs", "repeatIntervalMs"]
+        for k in dict.keys.sorted() where !allowed.contains(k) {
+            ctx.warning("tools.appSwitcher.\(k)", L10n.tr("diag.codec.unknownField", k))
+        }
+        parseOptionalIdentityString(dict, key: "name", path: "tools.appSwitcher", into: &sw.name, ctx: &ctx)
+        parseOptionalIdentityString(dict, key: "icon", path: "tools.appSwitcher", into: &sw.icon, ctx: &ctx)
+        if let v = dict["repeatDelayMs"] {
+            if let n = asInt(v), n >= 1 { sw.repeatDelayMs = n } else { ctx.error("tools.appSwitcher.repeatDelayMs", L10n.tr("diag.codec.mustBePositiveInt")) }
+        }
+        if let v = dict["repeatIntervalMs"] {
+            if let n = asInt(v), n >= 1 { sw.repeatIntervalMs = n } else { ctx.error("tools.appSwitcher.repeatIntervalMs", L10n.tr("diag.codec.mustBePositiveInt")) }
         }
     }
 
@@ -2095,7 +2164,7 @@ public enum ProfileCodec {
     }
 
     internal static func encodeGridPointerConfig(_ g: GridPointerConfig) -> [String: Any] {
-        [
+        var obj: [String: Any] = [
             "levels": g.levels.map(encodeGridLevelSpec),
             "previewGroups": g.previewGroups,
             "actionCycle": g.actionCycle.map(\.rawValue),
@@ -2110,10 +2179,13 @@ public enum ProfileCodec {
             "prevActionAltKey": g.prevActionAltKey?.rawValue ?? NSNull(),
             "nextMonitorKey": g.nextMonitorKey.rawValue,
         ]
+        if let name = g.name, !name.isEmpty { obj["name"] = name }
+        if let icon = g.icon, !icon.isEmpty { obj["icon"] = icon }
+        return obj
     }
 
     internal static func encodeVirtualKeyboardConfig(_ v: VirtualKeyboardConfig) -> [String: Any] {
-        [
+        var obj: [String: Any] = [
             "pageOrder": v.pages.map(\.id),
             "pages": v.pages.map(encodeVirtualKeyboardPage),
             "initialDockPosition": v.initialDockPosition.rawValue,
@@ -2136,10 +2208,13 @@ public enum ProfileCodec {
             "prevPageHoldModifier": KeyChordDSL.formatModifier(v.prevPageHoldModifier),
             "nextPageHoldModifier": KeyChordDSL.formatModifier(v.nextPageHoldModifier),
         ]
+        if let name = v.name, !name.isEmpty { obj["name"] = name }
+        if let icon = v.icon, !icon.isEmpty { obj["icon"] = icon }
+        return obj
     }
 
     internal static func encodeToolPaletteConfig(_ tp: ToolPaletteConfig) -> [String: Any] {
-        [
+        var obj: [String: Any] = [
             "pageOrder": tp.pages.map(\.id),
             "pages": tp.pages.map(encodeToolPalettePage),
             "rememberLastSelection": tp.rememberLastSelection,
@@ -2153,6 +2228,19 @@ public enum ProfileCodec {
             "repeatDelayMs": tp.repeatDelayMs,
             "repeatIntervalMs": tp.repeatIntervalMs,
         ]
+        if let name = tp.name, !name.isEmpty { obj["name"] = name }
+        if let icon = tp.icon, !icon.isEmpty { obj["icon"] = icon }
+        return obj
+    }
+
+    internal static func encodeAppSwitcherConfig(_ sw: AppSwitcherConfig) -> [String: Any] {
+        var obj: [String: Any] = [
+            "repeatDelayMs": sw.repeatDelayMs,
+            "repeatIntervalMs": sw.repeatIntervalMs,
+        ]
+        if let name = sw.name, !name.isEmpty { obj["name"] = name }
+        if let icon = sw.icon, !icon.isEmpty { obj["icon"] = icon }
+        return obj
     }
 
     internal static func encodeToolPalettePage(_ page: ToolPalettePageSpec) -> [String: Any] {

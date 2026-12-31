@@ -46,7 +46,7 @@ final class KeymoteAppDelegate: NSObject, NSApplicationDelegate {
         let gridTool = GridPointerController(runtime: viewModel.runtime, config: initialProfile.gridPointer)
         let virtualKeyboardTool = VirtualKeyboardController(runtime: viewModel.runtime, config: initialProfile.virtualKeyboard)
         let toolPaletteTool = ToolPaletteController(runtime: viewModel.runtime, config: initialProfile.toolPalette)
-        let appSwitcherTool = AppSwitcherController(runtime: viewModel.runtime)
+        let appSwitcherTool = AppSwitcherController(runtime: viewModel.runtime, config: initialProfile.appSwitcher)
         let coordinator = ToolCoordinator(handlers: [
             .gridPointer: gridTool,
             .virtualKeyboard: virtualKeyboardTool,

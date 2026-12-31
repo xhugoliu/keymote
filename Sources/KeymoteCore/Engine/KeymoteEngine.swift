@@ -65,7 +65,7 @@ public struct KeymoteEngine: Sendable {
             profile.gridPointer.keymapReference(),
             profile.virtualKeyboard.keymapReference(),
             profile.toolPalette.keymapReference(),
-            AppSwitcherConfig.rc003Default().keymapReference(),
+            profile.appSwitcher.keymapReference(),
         ]
     }
 
@@ -828,6 +828,7 @@ public struct KeymoteEngine: Sendable {
             return HUDLayerItem(
                 id: item.id,
                 name: item.displayName,
+                icon: item.resolvedIcon,
                 accentHex: item.accentHex,
                 isCycleLayer: keymap.isCycleLayer(id),
                 roleBadge: keymap.onDemandRoleBadge(for: id)
@@ -844,6 +845,7 @@ public struct KeymoteEngine: Sendable {
         return HUDSnapshot(
             activeLayerID: layer.id,
             activeLayerName: layer.displayName,
+            activeLayerIcon: layer.resolvedIcon,
             activeLayerAccentHex: layer.accentHex,
             source: source,
             activeToolID: activeToolID,
@@ -861,6 +863,35 @@ public struct KeymoteEngine: Sendable {
         )
     }
 
+    private func resolvedActionLabel(_ action: Action) -> String {
+        switch action {
+        case .engine(.openTool(let toolID)):
+            return toolReferences.first(where: { $0.id == toolID })?.name ?? toolID.displayName
+        case .engine(.setLayer(let layerID)):
+            let name = keymap.layers[layerID]?.displayName ?? DefaultKeymap.localizedDefaultLayerName(for: layerID) ?? layerID.rawValue
+            return L10n.tr("action.setLayer", name)
+        case .engine(.toggleLayer(let layerID)):
+            let name = keymap.layers[layerID]?.displayName ?? DefaultKeymap.localizedDefaultLayerName(for: layerID) ?? layerID.rawValue
+            return L10n.tr("action.toggleLayer", name)
+        case .engine(.pushTransient(let layerID, _)):
+            let name = keymap.layers[layerID]?.displayName ?? DefaultKeymap.localizedDefaultLayerName(for: layerID) ?? layerID.rawValue
+            return L10n.tr("action.pushTransient", name)
+        default:
+            return action.overviewHUDLabel
+        }
+    }
+
+    private func resolvedHoldLabel(_ hold: HoldAction) -> String {
+        switch hold {
+        case .trigger(let action):
+            return resolvedActionLabel(action)
+        case .repeat(let action, _, _, _):
+            return resolvedActionLabel(action)
+        case .continuous(let continuous):
+            return continuous.overviewHUDLabel
+        }
+    }
+
     private func makeKeySlotSummary(
         key: KeyID,
         behavior: KeyBehavior,
@@ -874,11 +905,11 @@ public struct KeymoteEngine: Sendable {
         }
         let tapLabel: String?
         if let tap = behavior.tap {
-            tapLabel = tap.overviewHUDLabel
+            tapLabel = resolvedActionLabel(tap)
         } else if behavior.doubleTap == nil,
                   case .repeat(let action, let fireOnDown, _, _) = behavior.hold,
                   fireOnDown {
-            tapLabel = action.overviewHUDLabel
+            tapLabel = resolvedActionLabel(action)
         } else {
             tapLabel = nil
         }
@@ -902,8 +933,8 @@ public struct KeymoteEngine: Sendable {
             primaryLabel: behavior.resolvedPrimaryHUDLabel,
             secondaryLabel: behavior.resolvedSecondaryHUDLabel,
             tapLabel: tapLabel,
-            doubleTapLabel: behavior.doubleTap?.overviewHUDLabel,
-            holdLabel: behavior.hold?.overviewHUDLabel,
+            doubleTapLabel: behavior.doubleTap.map(resolvedActionLabel),
+            holdLabel: behavior.hold.map(resolvedHoldLabel),
             holdMode: holdMode,
             doubleTapMs: doubleTapMs,
             holdMs: holdMs,

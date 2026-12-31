@@ -77,6 +77,10 @@ struct LayersAndKeysTabView: View {
         return HStack(spacing: KM.Space.md) {
             if let current {
                 HStack(spacing: KM.Space.sm) {
+                    Image(systemName: current.resolvedIcon)
+                        .font(KM.TypeScale.body(.semibold))
+                        .foregroundStyle(palette.inkPrimary)
+
                     Text(current.displayName)
                         .font(KM.TypeScale.title(.semibold))
                         .foregroundStyle(palette.inkPrimary)
@@ -109,6 +113,7 @@ struct LayersAndKeysTabView: View {
 
             if let current {
                 Button(L10n.tr("layersTab.layerSettings")) {
+                    viewModel.focusIconCategory(for: current.resolvedIcon, fallback: .workspace)
                     viewModel.showLayerSettingsPopover.toggle()
                 }
                 .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
@@ -120,7 +125,9 @@ struct LayersAndKeysTabView: View {
 
             Button(L10n.tr("layersTab.newLayer")) {
                 viewModel.newLayerName = ""
+                viewModel.newLayerIcon = nil
                 viewModel.newLayerInCycle = true
+                viewModel.selectedIconCategory = .workspace
                 viewModel.showNewLayerSheet = true
             }
             .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
@@ -167,6 +174,28 @@ struct LayersAndKeysTabView: View {
                     ),
                     palette: palette
                 )
+            }
+
+            VStack(alignment: .leading, spacing: KM.Space.xs) {
+                Text(L10n.tr("layersTab.popover.icon"))
+                    .font(KM.TypeScale.caption(.medium))
+                    .foregroundStyle(palette.inkSecondary)
+
+                KMIconPickerGrid(
+                    selectedIcon: viewModel.draft.keymap.layers[layer.id]?.icon,
+                    resolvedIcon: viewModel.draft.keymap.layers[layer.id]?.resolvedIcon ?? layer.resolvedIcon,
+                    resetLabel: L10n.tr("iconPicker.resetDefault"),
+                    category: $viewModel.selectedIconCategory,
+                    palette: palette
+                ) { nextIcon in
+                    let normalized = KeymoteIconCatalog.normalizedCustomIcon(
+                        nextIcon,
+                        defaultIcon: KeymoteIconCatalog.defaultLayerIcon(for: layer.id)
+                    )
+                    viewModel.mutate(coalesceKey: "layer.icon.\(layer.id.rawValue)") { profile in
+                        profile.keymap.layers[layer.id]?.icon = normalized
+                    }
+                }
             }
 
             KMCheckboxRow(
@@ -238,7 +267,7 @@ struct LayersAndKeysTabView: View {
             }
         }
         .padding(KM.Space.lg)
-        .frame(width: 300)
+        .frame(width: 344)
         .background(palette.canvas)
     }
 
@@ -429,6 +458,7 @@ struct LayersAndKeysTabView: View {
                             availableAudioInputs: viewModel.snapshot.voice.physicalInputs,
                             palette: palette,
                             allowExternalCommands: viewModel.snapshot.config.allowExternalCommands,
+                            toolNameProvider: { viewModel.draft.displayName(for: $0) },
                             onEnableExternalCommands: { viewModel.appViewModel.setAllowExternalCommands(true) },
                             onRecordingStateChanged: { viewModel.setShortcutRecordingActive($0) }
                         )
@@ -457,6 +487,7 @@ struct LayersAndKeysTabView: View {
                             availableAudioInputs: viewModel.snapshot.voice.physicalInputs,
                             palette: palette,
                             allowExternalCommands: viewModel.snapshot.config.allowExternalCommands,
+                            toolNameProvider: { viewModel.draft.displayName(for: $0) },
                             onEnableExternalCommands: { viewModel.appViewModel.setAllowExternalCommands(true) },
                             onRecordingStateChanged: { viewModel.setShortcutRecordingActive($0) }
                         )
@@ -486,6 +517,7 @@ struct LayersAndKeysTabView: View {
                             availableAudioInputs: viewModel.snapshot.voice.physicalInputs,
                             palette: palette,
                             allowExternalCommands: viewModel.snapshot.config.allowExternalCommands,
+                            toolNameProvider: { viewModel.draft.displayName(for: $0) },
                             onEnableExternalCommands: { viewModel.appViewModel.setAllowExternalCommands(true) },
                             onRecordingStateChanged: { viewModel.setShortcutRecordingActive($0) }
                         )
@@ -657,6 +689,25 @@ struct LayersAndKeysTabView: View {
 
             KMTextField(placeholder: L10n.tr("layersTab.sheet.placeholder"), text: $viewModel.newLayerName, palette: palette)
 
+            VStack(alignment: .leading, spacing: KM.Space.xs) {
+                Text(L10n.tr("layersTab.sheet.icon"))
+                    .font(KM.TypeScale.caption(.medium))
+                    .foregroundStyle(palette.inkSecondary)
+
+                KMIconPickerGrid(
+                    selectedIcon: viewModel.newLayerIcon,
+                    resolvedIcon: viewModel.newLayerIcon ?? KeymoteIconCatalog.Chrome.layerStackFallback,
+                    resetLabel: L10n.tr("iconPicker.resetDefault"),
+                    category: $viewModel.selectedIconCategory,
+                    palette: palette
+                ) { nextIcon in
+                    viewModel.newLayerIcon = KeymoteIconCatalog.normalizedCustomIcon(
+                        nextIcon,
+                        defaultIcon: KeymoteIconCatalog.Chrome.layerStackFallback
+                    )
+                }
+            }
+
             KMCheckboxRow(
                 title: L10n.tr("layersTab.sheet.inCycle"),
                 isOn: $viewModel.newLayerInCycle,
@@ -680,6 +731,10 @@ struct LayersAndKeysTabView: View {
                     let newLayer = Layer(
                         id: newID,
                         name: displayName,
+                        icon: KeymoteIconCatalog.normalizedCustomIcon(
+                            viewModel.newLayerIcon,
+                            defaultIcon: KeymoteIconCatalog.defaultLayerIcon(for: newID)
+                        ),
                         bindings: [
                             .power: DefaultKeymap.powerCycleBehavior,
                             .voice: baseVoice,
@@ -700,7 +755,7 @@ struct LayersAndKeysTabView: View {
             }
         }
         .padding(KM.Space.lg)
-        .frame(width: 360)
+        .frame(width: 380)
         .background(palette.canvas)
     }
 
@@ -735,7 +790,7 @@ struct LayersAndKeysTabView: View {
     private func duplicateLayer(_ source: Layer) {
         let copyName = L10n.tr("layer.copySuffix", source.displayName)
         let newID = viewModel.draft.nextAvailableLayerID(suggestedName: source.id.rawValue + "_copy")
-        let copy = Layer(id: newID, name: copyName, accentHex: source.accentHex, bindings: source.bindings)
+        let copy = Layer(id: newID, name: copyName, icon: source.icon, accentHex: source.accentHex, bindings: source.bindings)
         viewModel.mutate { profile in
             profile.keymap.layers[newID] = copy
             if profile.keymap.layerOrder.contains(source.id) {

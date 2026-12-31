@@ -581,5 +581,80 @@ struct ProfileConfigTests {
         #expect(defs?["GridLevelSpec"] != nil)
         #expect(defs?["VirtualKeyboardCell"] != nil)
         #expect(defs?["VirtualKeyboardPagePatch"] != nil)
+        #expect(defs?["AppSwitcherToolConfig"] != nil)
+        let layerPatchProps = (defs?["LayerPatch"] as? [String: Any])?["properties"] as? [String: Any]
+        #expect(layerPatchProps?["icon"] != nil)
+    }
+
+    @Test("KeymoteIconCatalog 分类唯一无冲突，且层与四大工具自定义名称/图标支持 JSONC 往返与引擎 HUD 投影")
+    func iconCatalogAndCustomLayerToolIdentitiesRoundTrip() throws {
+        // 1. Icon catalog invariants: 6 categories, non-empty unique symbols, zero chrome/tool collision
+        #expect(KeymoteIconCategory.allCases.count == 6)
+        let allSymbols = KeymoteIconCatalog.allCuratedSymbols
+        #expect(allSymbols.count == 72)
+        #expect(Set(allSymbols).count == allSymbols.count)
+        #expect(KeymoteIconCatalog.Chrome.tools != KeymoteIconCatalog.defaultToolIcon(for: .toolPalette))
+        #expect(KeymoteIconCatalog.defaultLayerIcon(for: .window) == "macwindow")
+        #expect(KeymoteIconCatalog.defaultLayerIcon(for: .tab) == "rectangle.on.rectangle")
+        #expect(KeymoteIconCatalog.defaultLayerIcon(for: .media) == "play.rectangle")
+        #expect(KeymoteIconCatalog.defaultToolIcon(for: .gridPointer) == "viewfinder")
+        #expect(KeymoteIconCatalog.defaultToolIcon(for: .virtualKeyboard) == "keyboard")
+        #expect(KeymoteIconCatalog.defaultToolIcon(for: .toolPalette) == "square.grid.2x2")
+        #expect(KeymoteIconCatalog.defaultToolIcon(for: .appSwitcher) == "rectangle.stack")
+
+        // 2. JSONC custom layer icons & tool custom names/icons (all 4 tools incl. appSwitcher)
+        let jsonc = """
+        {
+          "extends": "builtin:default",
+          "layers": {
+            "window": { "name": "工作台", "icon": "desktopcomputer" },
+            "coding": { "name": "开发", "icon": "terminal", "bindings": { "power": { "tap": "cycleLayer:next" } } }
+          },
+          "tools": {
+            "gridPointer": { "name": "准星", "icon": "scope" },
+            "virtualKeyboard": { "name": "软键盘", "icon": "command" },
+            "toolPalette": { "name": "快捷盘", "icon": "sparkles" },
+            "appSwitcher": { "name": "切应用", "icon": "macwindow.on.rectangle", "repeatDelayMs": 200, "repeatIntervalMs": 85 }
+          }
+        }
+        """
+        let res = ProfileCodec.load(jsonc: jsonc)
+        #expect(res.errors.isEmpty, "Unexpected errors: \(res.errors)")
+        let profile = try #require(res.profile)
+
+        #expect(profile.keymap.layers[.window]?.displayName == "工作台")
+        #expect(profile.keymap.layers[.window]?.resolvedIcon == "desktopcomputer")
+        #expect(profile.keymap.layers[LayerID("coding")]?.resolvedIcon == "terminal")
+        #expect(profile.displayName(for: .gridPointer) == "准星")
+        #expect(profile.iconName(for: .gridPointer) == "scope")
+        #expect(profile.displayName(for: .virtualKeyboard) == "软键盘")
+        #expect(profile.iconName(for: .virtualKeyboard) == "command")
+        #expect(profile.displayName(for: .toolPalette) == "快捷盘")
+        #expect(profile.iconName(for: .toolPalette) == "sparkles")
+        #expect(profile.displayName(for: .appSwitcher) == "切应用")
+        #expect(profile.iconName(for: .appSwitcher) == "macwindow.on.rectangle")
+        #expect(profile.appSwitcher.repeatDelayMs == 200)
+        #expect(profile.appSwitcher.repeatIntervalMs == 85)
+
+        // 3. Engine HUDSnapshot reflects custom layer/tool icons & names (including Overview key summaries)
+        let engine = KeymoteEngine(profile: profile)
+        let hud = engine.hudSnapshot
+        #expect(hud.activeLayerName == "工作台")
+        #expect(hud.activeLayerIcon == "desktopcomputer")
+        #expect(hud.availableLayers.first(where: { $0.id == .window })?.icon == "desktopcomputer")
+        #expect(hud.availableLayers.first(where: { $0.id == .media })?.icon == "play.rectangle")
+        #expect(hud.availableTools.first(where: { $0.id == .toolPalette })?.name == "快捷盘")
+        #expect(hud.availableTools.first(where: { $0.id == .toolPalette })?.symbolName == "sparkles")
+        #expect(hud.availableTools.first(where: { $0.id == .appSwitcher })?.name == "切应用")
+        #expect(hud.availableTools.first(where: { $0.id == .appSwitcher })?.symbolName == "macwindow.on.rectangle")
+        #expect(hud.keySummaries[.tv]?.doubleTapLabel == "快捷盘")
+        #expect(hud.keySummaries[.tv]?.holdLabel == "切应用")
+        #expect(hud.keySummaries[.ok]?.holdLabel == "准星")
+
+        // 4. Lossless exportJSON round-trip
+        let exported = try ProfileCodec.exportJSON(profile: profile)
+        let reloaded = ProfileCodec.load(jsonc: exported)
+        #expect(reloaded.errors.isEmpty)
+        #expect(reloaded.profile == profile)
     }
 }

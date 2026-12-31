@@ -133,7 +133,8 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
     func updateToolConfigs(
         gridPointer: GridPointerConfig,
         virtualKeyboard: VirtualKeyboardConfig,
-        toolPalette: ToolPaletteConfig
+        toolPalette: ToolPaletteConfig,
+        appSwitcher: AppSwitcherConfig
     ) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }

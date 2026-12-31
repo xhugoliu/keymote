@@ -119,6 +119,7 @@ public struct HUDKeySlotSummary: Equatable, Sendable {
 public struct HUDLayerItem: Equatable, Identifiable, Sendable {
     public let id: LayerID
     public let name: String
+    public let icon: String
     public let accentHex: String?
     public let isCycleLayer: Bool
     public let roleBadge: String?
@@ -126,12 +127,14 @@ public struct HUDLayerItem: Equatable, Identifiable, Sendable {
     public init(
         id: LayerID,
         name: String,
+        icon: String? = nil,
         accentHex: String? = nil,
         isCycleLayer: Bool = true,
         roleBadge: String? = nil
     ) {
         self.id = id
         self.name = name
+        self.icon = icon ?? KeymoteIconCatalog.defaultLayerIcon(for: id)
         self.accentHex = accentHex
         self.isCycleLayer = isCycleLayer
         self.roleBadge = roleBadge
@@ -175,6 +178,7 @@ public struct HUDToolReference: Equatable, Identifiable, Sendable {
 public struct HUDSnapshot: Equatable, Sendable {
     public let activeLayerID: LayerID
     public let activeLayerName: String
+    public let activeLayerIcon: String
     public let activeLayerAccentHex: String?
     public let source: ActiveLayerSource
     public let activeToolID: ToolID?
@@ -193,6 +197,7 @@ public struct HUDSnapshot: Equatable, Sendable {
     public init(
         activeLayerID: LayerID,
         activeLayerName: String,
+        activeLayerIcon: String? = nil,
         activeLayerAccentHex: String?,
         source: ActiveLayerSource,
         activeToolID: ToolID?,
@@ -210,6 +215,7 @@ public struct HUDSnapshot: Equatable, Sendable {
     ) {
         self.activeLayerID = activeLayerID
         self.activeLayerName = activeLayerName
+        self.activeLayerIcon = activeLayerIcon ?? KeymoteIconCatalog.defaultLayerIcon(for: activeLayerID)
         self.activeLayerAccentHex = activeLayerAccentHex
         self.source = source
         self.activeToolID = activeToolID

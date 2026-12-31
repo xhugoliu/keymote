@@ -293,7 +293,8 @@ struct ConfigStoreAndReloadTests {
             func updateToolConfigs(
                 gridPointer: GridPointerConfig,
                 virtualKeyboard: VirtualKeyboardConfig,
-                toolPalette: ToolPaletteConfig
+                toolPalette: ToolPaletteConfig,
+                appSwitcher: AppSwitcherConfig
             ) {
                 latestGrid.value = gridPointer
                 latestVK.value = virtualKeyboard

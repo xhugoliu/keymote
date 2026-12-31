@@ -8,13 +8,6 @@ struct ToolPaletteToolEditorView: View {
     @ObservedObject var viewModel: SettingsViewModel
     let palette: KM.PopoverPalette
 
-    private static let curatedSymbols: [String] = [
-        "app.dashed", "safari", "terminal", "folder", "note.text", "music.note",
-        "rectangle.3.group", "menubar.dock.rectangle", "macwindow.on.rectangle",
-        "camera.viewfinder", "magnifyingglass", "lock", "speaker.wave.3",
-        "sun.max", "mic", "globe", "playpause", "bolt.horizontal", "gearshape",
-    ]
-
     private var tp: ToolPaletteConfig {
         viewModel.draft.toolPalette
     }
@@ -384,18 +377,9 @@ struct ToolPaletteToolEditorView: View {
                                 mono: true
                             )
 
-                            Menu {
-                                Button(L10n.tr("paletteEditor.item.symbolAuto")) {
-                                    updateItem(pageIndex: pageIndex, itemIndex: safeIdx) { $0.symbolName = nil }
-                                }
-                                Divider()
-                                ForEach(Self.curatedSymbols, id: \.self) { sym in
-                                    Button {
-                                        updateItem(pageIndex: pageIndex, itemIndex: safeIdx) { $0.symbolName = sym }
-                                    } label: {
-                                        Label(sym, systemImage: sym)
-                                    }
-                                }
+                            Button {
+                                viewModel.focusIconCategory(for: item.resolvedSymbolName, fallback: .actions)
+                                viewModel.showPaletteItemIconPicker.toggle()
                             } label: {
                                 Image(systemName: "square.grid.3x3")
                                     .font(KM.TypeScale.caption(.medium))
@@ -410,9 +394,23 @@ struct ToolPaletteToolEditorView: View {
                                             )
                                     )
                             }
-                            .menuStyle(.button)
                             .buttonStyle(.plain)
-                            .menuIndicator(.hidden)
+                            .popover(isPresented: $viewModel.showPaletteItemIconPicker, arrowEdge: .bottom) {
+                                KMIconPickerGrid(
+                                    selectedIcon: item.symbolName,
+                                    resolvedIcon: item.resolvedSymbolName,
+                                    resetLabel: L10n.tr("iconPicker.auto"),
+                                    category: $viewModel.selectedIconCategory,
+                                    palette: palette
+                                ) { nextSym in
+                                    updateItem(pageIndex: pageIndex, itemIndex: safeIdx, coalesceKey: "tp.sym.\(pageIndex).\(safeIdx)") {
+                                        $0.symbolName = nextSym
+                                    }
+                                }
+                                .padding(KM.Space.md)
+                                .frame(width: 312)
+                                .background(palette.canvas)
+                            }
                         }
                     }
 
@@ -443,6 +441,7 @@ struct ToolPaletteToolEditorView: View {
                         palette: palette,
                         allowEngineAndMacro: true,
                         allowExternalCommands: viewModel.snapshot.config.allowExternalCommands,
+                        toolNameProvider: { viewModel.draft.displayName(for: $0) },
                         onEnableExternalCommands: { viewModel.appViewModel.setAllowExternalCommands(true) },
                         onRecordingStateChanged: { viewModel.setShortcutRecordingActive($0) }
                     )

@@ -113,6 +113,8 @@ public struct GridDisplayStep: Equatable, Sendable {
 }
 
 public struct GridPointerConfig: Codable, Equatable, Sendable {
+    public var name: String?
+    public var icon: String?
     public var levels: [GridLevelSpec]
     /// Partition sizes for multi-level combo preview groups (e.g. `[3, 2, 1]` over 6 levels:
     /// levels 0..2 preview as 8×8 -> 4×4 -> 2×2; levels 3..4 preview as 4×4 -> 2×2; level 5 is 2×2).
@@ -129,7 +131,23 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
     public var prevActionAltKey: KeyID?
     public var nextMonitorKey: KeyID
 
+    public var displayName: String {
+        if let custom = name?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
+            return custom
+        }
+        return ToolID.gridPointer.displayName
+    }
+
+    public var resolvedIcon: String {
+        if let custom = icon?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
+            return custom
+        }
+        return KeymoteIconCatalog.defaultToolIcon(for: .gridPointer)
+    }
+
     public init(
+        name: String? = nil,
+        icon: String? = nil,
         levels: [GridLevelSpec],
         previewGroups: [Int] = [],
         actionCycle: [GridClickAction] = [.left, .right, .doubleLeft, .moveOnly, .drag],
@@ -144,6 +162,8 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
         prevActionAltKey: KeyID? = .volUp,
         nextMonitorKey: KeyID = .menu
     ) {
+        self.name = name
+        self.icon = icon
         self.levels = levels
         self.previewGroups = previewGroups.filter { $0 > 0 }
         self.actionCycle = actionCycle.isEmpty ? [.left] : actionCycle
@@ -244,8 +264,8 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
 
         return HUDToolReference(
             id: .gridPointer,
-            name: ToolID.gridPointer.displayName,
-            symbolName: "viewfinder",
+            name: displayName,
+            symbolName: resolvedIcon,
             accentHex: nil,
             subtitle: L10n.tr("grid.ref.subtitle"),
             keySummaries: slots

@@ -261,16 +261,22 @@ private struct MenuBarPopoverView: View {
                         Button {
                             viewModel.selectLayer(layer.id)
                         } label: {
-                            Text(layer.name)
-                                .font(KM.TypeScale.label(selected ? .semibold : .regular))
-                                .foregroundStyle(selected ? palette.activeInk : palette.inkSecondary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, KM.Space.xxs)
-                                .background(
-                                    RoundedRectangle(cornerRadius: KM.Layout.segmentedInnerRadius, style: .continuous)
-                                        .fill(selected ? palette.activeFill : Color.clear)
-                                )
-                                .contentShape(Rectangle())
+                            HStack(spacing: KM.Space.xxs) {
+                                Image(systemName: layer.icon)
+                                    .font(.system(size: 10.5, weight: selected ? .semibold : .regular))
+                                    .foregroundStyle(selected ? palette.activeInk : palette.inkSecondary)
+                                Text(layer.name)
+                                    .font(KM.TypeScale.label(selected ? .semibold : .regular))
+                                    .foregroundStyle(selected ? palette.activeInk : palette.inkSecondary)
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, KM.Space.xxs)
+                            .background(
+                                RoundedRectangle(cornerRadius: KM.Layout.segmentedInnerRadius, style: .continuous)
+                                    .fill(selected ? palette.activeFill : Color.clear)
+                            )
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
@@ -307,7 +313,7 @@ private struct MenuBarPopoverView: View {
                     }
                 } label: {
                     HStack(spacing: KM.Space.sm) {
-                        Image(systemName: "square.stack.3d.up")
+                        Image(systemName: snap.hud.activeLayerIcon)
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(palette.inkPrimary)
 

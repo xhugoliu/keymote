@@ -272,9 +272,9 @@ private struct LayerPillRootView: View {
         }()
 
         HStack(spacing: KM.Space.sm) {
-            Circle()
-                .fill(pillActivity?.warning == true ? KM.Overlay.signalWarning : KM.Overlay.inkPrimary)
-                .frame(width: 5, height: 5)
+            Image(systemName: hud.activeLayerIcon)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(pillActivity?.warning == true ? KM.Overlay.signalWarning : KM.Overlay.inkPrimary)
 
             Text(hud.activeLayerName)
                 .font(KM.TypeScale.body(.semibold))

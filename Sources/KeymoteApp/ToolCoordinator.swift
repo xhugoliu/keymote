@@ -26,13 +26,15 @@ final class ToolCoordinator: ToolRouter, @unchecked Sendable {
     func updateToolConfigs(
         gridPointer: GridPointerConfig,
         virtualKeyboard: VirtualKeyboardConfig,
-        toolPalette: ToolPaletteConfig
+        toolPalette: ToolPaletteConfig,
+        appSwitcher: AppSwitcherConfig
     ) {
         for handler in handlers.values {
             handler.updateToolConfigs(
                 gridPointer: gridPointer,
                 virtualKeyboard: virtualKeyboard,
-                toolPalette: toolPalette
+                toolPalette: toolPalette,
+                appSwitcher: appSwitcher
             )
         }
     }

@@ -115,6 +115,7 @@ public enum ProfileJSONSchema {
                         "gridPointer": ["$ref": "#/$defs/GridPointerToolConfig"],
                         "virtualKeyboard": ["$ref": "#/$defs/VirtualKeyboardToolConfig"],
                         "toolPalette": ["$ref": "#/$defs/ToolPaletteToolConfig"],
+                        "appSwitcher": ["$ref": "#/$defs/AppSwitcherToolConfig"],
                     ],
                 ],
             ],
@@ -200,6 +201,7 @@ public enum ProfileJSONSchema {
                     "additionalProperties": false,
                     "properties": [
                         "name": ["type": "string", "description": "Layer display name."],
+                        "icon": ["type": ["string", "null"], "description": "Optional SF Symbol name for this layer (null uses built-in default)."],
                         "accentHex": ["type": ["string", "null"], "description": "Optional hex accent color."],
                         "replace": ["type": "boolean", "default": false, "description": "When true, discards inherited base bindings before merging."],
                         "useTemplates": [
@@ -350,6 +352,8 @@ public enum ProfileJSONSchema {
                     "type": "object",
                     "additionalProperties": false,
                     "properties": [
+                        "name": ["type": ["string", "null"], "description": "Optional custom display name (null uses localized built-in name)."],
+                        "icon": ["type": ["string", "null"], "description": "Optional custom SF Symbol name (null uses built-in default)."],
                         "levels": [
                             "type": "array",
                             "minItems": 1,
@@ -432,6 +436,8 @@ public enum ProfileJSONSchema {
                     "type": "object",
                     "additionalProperties": false,
                     "properties": [
+                        "name": ["type": ["string", "null"], "description": "Optional custom display name (null uses localized built-in name)."],
+                        "icon": ["type": ["string", "null"], "description": "Optional custom SF Symbol name (null uses built-in default)."],
                         "pageOrder": [
                             "type": "array",
                             "minItems": 1,
@@ -510,6 +516,8 @@ public enum ProfileJSONSchema {
                     "type": "object",
                     "additionalProperties": false,
                     "properties": [
+                        "name": ["type": ["string", "null"], "description": "Optional custom display name (null uses localized built-in name)."],
+                        "icon": ["type": ["string", "null"], "description": "Optional custom SF Symbol name (null uses built-in default)."],
                         "pageOrder": [
                             "type": "array",
                             "items": ["type": "string", "minLength": 1],
@@ -544,6 +552,16 @@ public enum ProfileJSONSchema {
                         "nextMonitorKey": ["$ref": "#/$defs/KeyID"],
                         "repeatDelayMs": ["type": "integer", "minimum": 1],
                         "repeatIntervalMs": ["type": "integer", "minimum": 1],
+                    ],
+                ],
+                "AppSwitcherToolConfig": [
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": [
+                        "name": ["type": ["string", "null"], "description": "Optional custom display name (null uses localized built-in name)."],
+                        "icon": ["type": ["string", "null"], "description": "Optional custom SF Symbol name (null uses built-in default)."],
+                        "repeatDelayMs": ["type": "integer", "minimum": 1, "default": 240],
+                        "repeatIntervalMs": ["type": "integer", "minimum": 1, "default": 110],
                     ],
                 ],
             ],

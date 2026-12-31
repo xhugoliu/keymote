@@ -303,4 +303,35 @@ struct ProfilePatchAndEditingTests {
         #expect(reloaded.isValid, "Reload errors: \(reloaded.errors)")
         #expect(reloaded.profile == profile)
     }
+
+    @Test("Layer & Tool custom name/icon mutations produce minimal diffs and normalize defaults back to nil")
+    func layerAndToolIdentityMinimalDiffAndNormalization() throws {
+        var profile = KeymoteProfile.builtinDefault()
+
+        // Setting defaults normalizes back to nil (zero diff!)
+        L10n.withLanguage(.zhHans) {
+            profile.setToolName("工具盘", for: .toolPalette)
+            profile.setToolIcon("square.grid.2x2", for: .toolPalette)
+            #expect(profile.customToolName(for: .toolPalette) == nil)
+            #expect(profile.customToolIcon(for: .toolPalette) == nil)
+        }
+        #expect(KeymoteIconCatalog.normalizedCustomIcon("macwindow", defaultIcon: KeymoteIconCatalog.defaultLayerIcon(for: .window)) == nil)
+
+        // Setting custom overrides writes minimal diff and round-trips losslessly
+        profile.keymap.layers[.tab]?.icon = "safari"
+        profile.setToolName("快速面板", for: .toolPalette)
+        profile.setToolIcon("sparkles", for: .toolPalette)
+        profile.setToolName("窗口切换", for: .appSwitcher)
+        profile.setToolIcon("macwindow.on.rectangle", for: .appSwitcher)
+
+        let patchJSON = try ProfilePatchEncoder.exportPatchJSON(profile: profile)
+        #expect(patchJSON.contains("\"icon\" : \"safari\""))
+        #expect(patchJSON.contains("\"name\" : \"快速面板\""))
+        #expect(patchJSON.contains("\"icon\" : \"sparkles\""))
+        #expect(patchJSON.contains("\"appSwitcher\""))
+
+        let reloaded = ProfileCodec.load(jsonc: patchJSON)
+        #expect(reloaded.isValid, "Reload errors: \(reloaded.errors)")
+        #expect(reloaded.profile == profile)
+    }
 }

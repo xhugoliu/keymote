@@ -11,7 +11,8 @@ public protocol ToolRouter: AnyObject, Sendable {
     func updateToolConfigs(
         gridPointer: GridPointerConfig,
         virtualKeyboard: VirtualKeyboardConfig,
-        toolPalette: ToolPaletteConfig
+        toolPalette: ToolPaletteConfig,
+        appSwitcher: AppSwitcherConfig
     )
 }
 
@@ -19,7 +20,8 @@ public extension ToolRouter {
     func updateToolConfigs(
         gridPointer: GridPointerConfig,
         virtualKeyboard: VirtualKeyboardConfig,
-        toolPalette: ToolPaletteConfig
+        toolPalette: ToolPaletteConfig,
+        appSwitcher: AppSwitcherConfig
     ) {}
 }
 

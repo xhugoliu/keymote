@@ -208,7 +208,7 @@ struct SettingsRootView: View {
                 isActiveTab: isActiveTab,
                 highlightFill: highlightParent,
                 icon: {
-                    KeymoteMarkIcon(size: 13.5, connected: true)
+                    KeymoteMarkIcon(size: 15.5, outline: true)
                         .foregroundStyle(highlightParent ? palette.activeInk : (isActiveTab ? palette.inkPrimary : palette.inkSecondary))
                 },
                 onPrimaryTap: {
@@ -256,7 +256,9 @@ struct SettingsRootView: View {
                     Button {
                         viewModel.selectedTab = .layersAndKeys
                         viewModel.newLayerName = ""
+                        viewModel.newLayerIcon = nil
                         viewModel.newLayerInCycle = true
+                        viewModel.selectedIconCategory = .workspace
                         viewModel.showNewLayerSheet = true
                     } label: {
                         HStack(spacing: KM.Space.xs) {
@@ -289,10 +291,10 @@ struct SettingsRootView: View {
             viewModel.selectedLayerID = layer.id
         } label: {
             HStack(spacing: KM.Space.xs) {
-                Circle()
-                    .fill(selected ? palette.activeInk : palette.inkMuted.opacity(0.65))
-                    .frame(width: 4, height: 4)
+                Image(systemName: layer.resolvedIcon)
+                    .font(KM.TypeScale.caption(.medium))
                     .frame(width: 14)
+                    .foregroundStyle(selected ? palette.activeInk : palette.inkSecondary)
 
                 Text(layer.displayName)
                     .font(KM.TypeScale.label(selected ? .semibold : .regular))
@@ -321,6 +323,7 @@ struct SettingsRootView: View {
             Button(L10n.tr("layersTab.ctx.edit")) {
                 viewModel.selectedTab = .layersAndKeys
                 viewModel.selectedLayerID = layer.id
+                viewModel.focusIconCategory(for: layer.resolvedIcon, fallback: .workspace)
                 viewModel.showLayerSettingsPopover = true
             }
             Button(L10n.tr("layersTab.ctx.duplicate")) {
@@ -343,7 +346,7 @@ struct SettingsRootView: View {
     private func duplicateLayerFromSidebar(_ source: Layer) {
         let copyName = L10n.tr("layer.copySuffix", source.displayName)
         let newID = viewModel.draft.nextAvailableLayerID(suggestedName: source.id.rawValue + "_copy")
-        let copy = Layer(id: newID, name: copyName, accentHex: source.accentHex, bindings: source.bindings)
+        let copy = Layer(id: newID, name: copyName, icon: source.icon, accentHex: source.accentHex, bindings: source.bindings)
         viewModel.mutate { profile in
             profile.keymap.layers[newID] = copy
             if profile.keymap.layerOrder.contains(source.id) {
@@ -389,17 +392,19 @@ struct SettingsRootView: View {
                 VStack(alignment: .leading, spacing: KM.Space.xxxs) {
                     ForEach(ToolsSubtab.allCases) { subtab in
                         let selected = (viewModel.selectedTab == .tools && viewModel.selectedToolsSubtab == subtab)
+                        let toolIcon = viewModel.draft.iconName(for: subtab.toolID)
+                        let toolName = viewModel.draft.displayName(for: subtab.toolID)
                         Button {
                             viewModel.selectedTab = .tools
                             viewModel.selectedToolsSubtab = subtab
                         } label: {
                             HStack(spacing: KM.Space.xs) {
-                                Image(systemName: subtab.symbolName)
+                                Image(systemName: toolIcon)
                                     .font(KM.TypeScale.caption(.medium))
                                     .frame(width: 14)
                                     .foregroundStyle(selected ? palette.activeInk : palette.inkSecondary)
 
-                                Text(subtab.title)
+                                Text(toolName)
                                     .font(KM.TypeScale.label(selected ? .semibold : .regular))
                                     .foregroundStyle(selected ? palette.activeInk : palette.inkPrimary)
                                     .lineLimit(1)
@@ -416,6 +421,14 @@ struct SettingsRootView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            Button(L10n.tr("toolsTab.ctx.customize")) {
+                                viewModel.selectedTab = .tools
+                                viewModel.selectedToolsSubtab = subtab
+                                viewModel.focusIconCategory(for: toolIcon, fallback: .tools)
+                                viewModel.showToolIdentityPopover = true
+                            }
+                        }
                     }
                 }
             }

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none">
+  <!-- Pure monochrome wireframe Keymote mark (24x24, 1.55pt stroke matching SF Symbols & rc003-*.svg for UI navigation) -->
+
+  <!-- 1. UNDERNEATH: 捺 -45° Pointer outline meeting remote's outer walls flush at y = ±3.5 -->
+  <g transform="translate(12, 12) rotate(-45)" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M -5.0,-3.5 L 0,-10.5 L 5.0,-3.5"/>
+    <path d="M -1.55,3.5 V 8.8 A 1.55,1.55 0 0 0 1.55,8.8 V 3.5"/>
+  </g>
+
+  <!-- 2. ON TOP: 撇 +45° RC003 Remote outline with D-pad ring, 3 left keys, right volume rocker & TV key -->
+  <g transform="translate(12, 12) rotate(45)">
+    <rect x="-3.5" y="-10.4" width="7.0" height="20.8" rx="2.2" stroke="currentColor" stroke-width="1.55"/>
+    <circle cx="0" cy="-5.2" r="1.5" stroke="currentColor" stroke-width="1.2"/>
+    <circle cx="-1.2" cy="-0.2" r="0.62" fill="currentColor"/>
+    <circle cx="-1.2" cy="2.6" r="0.62" fill="currentColor"/>
+    <circle cx="-1.2" cy="5.4" r="0.62" fill="currentColor"/>
+    <line x1="1.2" y1="-0.2" x2="1.2" y2="2.6" stroke="currentColor" stroke-width="1.24" stroke-linecap="round"/>
+    <circle cx="1.2" cy="5.4" r="0.62" fill="currentColor"/>
+  </g>
+</svg>

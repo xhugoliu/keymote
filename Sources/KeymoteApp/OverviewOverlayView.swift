@@ -157,6 +157,9 @@ struct OverviewOverlayView: View {
                     .fill(KM.Overlay.inkSecondary)
                     .frame(width: 4, height: 4)
             }
+            Image(systemName: layer.icon)
+                .font(.system(size: compact ? 10 : 10.5, weight: .medium))
+                .foregroundStyle(isSelected ? KM.Overlay.emphasisInk : KM.Overlay.inkSecondary)
             Text(layer.name)
                 .font(compact ? KM.TypeScale.label(isSelected ? .semibold : .regular) : KM.TypeScale.body(isSelected ? .semibold : .regular))
                 .foregroundStyle(isSelected ? KM.Overlay.emphasisInk : KM.Overlay.inkSecondary)

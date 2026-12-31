@@ -680,6 +680,7 @@ struct VirtualKeyboardToolEditorView: View {
                 palette: palette,
                 allowEngineAndMacro: true,
                 allowExternalCommands: viewModel.snapshot.config.allowExternalCommands,
+                toolNameProvider: { viewModel.draft.displayName(for: $0) },
                 onEnableExternalCommands: { viewModel.appViewModel.setAllowExternalCommands(true) },
                 onRecordingStateChanged: { viewModel.setShortcutRecordingActive($0) }
             )

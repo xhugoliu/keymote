@@ -132,6 +132,7 @@ public struct KeyBehavior: Codable, Equatable, Hashable, Sendable {
 public struct Layer: Codable, Equatable, Identifiable, Sendable {
     public let id: LayerID
     public var name: String
+    public var icon: String?
     public var accentHex: String?
     public var bindings: [KeyID: KeyBehavior]
 
@@ -140,14 +141,24 @@ public struct Layer: Codable, Equatable, Identifiable, Sendable {
         DefaultKeymap.localizedLayerName(id: id, rawName: name)
     }
 
+    /// Resolved SF Symbol name: custom `icon` if non-empty, otherwise the built-in/fallback icon for `id`.
+    public var resolvedIcon: String {
+        if let custom = icon?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
+            return custom
+        }
+        return KeymoteIconCatalog.defaultLayerIcon(for: id)
+    }
+
     public init(
         id: LayerID,
         name: String,
+        icon: String? = nil,
         accentHex: String? = nil,
         bindings: [KeyID: KeyBehavior] = [:]
     ) {
         self.id = id
         self.name = name
+        self.icon = icon
         self.accentHex = accentHex
         self.bindings = bindings
     }

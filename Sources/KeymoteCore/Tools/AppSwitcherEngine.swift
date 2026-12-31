@@ -2,12 +2,35 @@ import Foundation
 
 /// Configuration for the built-in native macOS `⌘Tab` interactive App Switcher tool (`ToolID.appSwitcher`).
 public struct AppSwitcherConfig: Codable, Equatable, Hashable, Sendable {
+    public var name: String?
+    public var icon: String?
     /// Initial hold delay (ms) before held navigation keys auto-repeat across apps.
     public var repeatDelayMs: Int
     /// Auto-repeat interval (ms) while holding a navigation key.
     public var repeatIntervalMs: Int
 
-    public init(repeatDelayMs: Int = 240, repeatIntervalMs: Int = 110) {
+    public var displayName: String {
+        if let custom = name?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
+            return custom
+        }
+        return ToolID.appSwitcher.displayName
+    }
+
+    public var resolvedIcon: String {
+        if let custom = icon?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
+            return custom
+        }
+        return KeymoteIconCatalog.defaultToolIcon(for: .appSwitcher)
+    }
+
+    public init(
+        name: String? = nil,
+        icon: String? = nil,
+        repeatDelayMs: Int = 240,
+        repeatIntervalMs: Int = 110
+    ) {
+        self.name = name
+        self.icon = icon
         self.repeatDelayMs = max(1, repeatDelayMs)
         self.repeatIntervalMs = max(1, repeatIntervalMs)
     }
@@ -55,8 +78,8 @@ public struct AppSwitcherConfig: Codable, Equatable, Hashable, Sendable {
 
         return HUDToolReference(
             id: .appSwitcher,
-            name: ToolID.appSwitcher.displayName,
-            symbolName: "rectangle.stack",
+            name: displayName,
+            symbolName: resolvedIcon,
             accentHex: nil,
             subtitle: L10n.tr("switcher.ref.subtitle"),
             keySummaries: summaries

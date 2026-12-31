@@ -80,6 +80,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
     public var gridPointer: GridPointerConfig
     public var virtualKeyboard: VirtualKeyboardConfig
     public var toolPalette: ToolPaletteConfig
+    public var appSwitcher: AppSwitcherConfig
     public var voiceTiming: VoiceTimingConfig
 
     public init(
@@ -91,6 +92,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
         gridPointer: GridPointerConfig = .rc003Default(),
         virtualKeyboard: VirtualKeyboardConfig = .rc003Default(),
         toolPalette: ToolPaletteConfig = .rc003Default(),
+        appSwitcher: AppSwitcherConfig = .rc003Default(),
         voiceTiming: VoiceTimingConfig = .default
     ) {
         self.schemaVersion = schemaVersion
@@ -101,6 +103,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
         self.gridPointer = gridPointer
         self.virtualKeyboard = virtualKeyboard
         self.toolPalette = toolPalette
+        self.appSwitcher = appSwitcher
         self.voiceTiming = voiceTiming
     }
 
@@ -114,8 +117,76 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
             gridPointer: .rc003Default(),
             virtualKeyboard: .rc003Default(),
             toolPalette: .rc003Default(),
+            appSwitcher: .rc003Default(),
             voiceTiming: .default
         )
+    }
+
+    /// Resolved display name for any built-in tool (user override if set, otherwise localized default).
+    public func displayName(for toolID: ToolID) -> String {
+        switch toolID {
+        case .gridPointer: return gridPointer.displayName
+        case .virtualKeyboard: return virtualKeyboard.displayName
+        case .toolPalette: return toolPalette.displayName
+        case .appSwitcher: return appSwitcher.displayName
+        default: return toolID.displayName
+        }
+    }
+
+    /// Resolved SF Symbol name for any built-in tool (user override if set, otherwise built-in default).
+    public func iconName(for toolID: ToolID) -> String {
+        switch toolID {
+        case .gridPointer: return gridPointer.resolvedIcon
+        case .virtualKeyboard: return virtualKeyboard.resolvedIcon
+        case .toolPalette: return toolPalette.resolvedIcon
+        case .appSwitcher: return appSwitcher.resolvedIcon
+        default: return KeymoteIconCatalog.defaultToolIcon(for: toolID)
+        }
+    }
+
+    /// Raw user-customized name override for a built-in tool (`nil` when using localized default).
+    public func customToolName(for toolID: ToolID) -> String? {
+        switch toolID {
+        case .gridPointer: return gridPointer.name
+        case .virtualKeyboard: return virtualKeyboard.name
+        case .toolPalette: return toolPalette.name
+        case .appSwitcher: return appSwitcher.name
+        default: return nil
+        }
+    }
+
+    /// Raw user-customized icon override for a built-in tool (`nil` when using built-in default).
+    public func customToolIcon(for toolID: ToolID) -> String? {
+        switch toolID {
+        case .gridPointer: return gridPointer.icon
+        case .virtualKeyboard: return virtualKeyboard.icon
+        case .toolPalette: return toolPalette.icon
+        case .appSwitcher: return appSwitcher.icon
+        default: return nil
+        }
+    }
+
+    /// Updates a built-in tool's custom display name and/or icon (normalizing empty/default values back to `nil`).
+    public mutating func setToolName(_ rawName: String?, for toolID: ToolID) {
+        let normalized = KeymoteIconCatalog.normalizedCustomToolName(rawName, for: toolID)
+        switch toolID {
+        case .gridPointer: gridPointer.name = normalized
+        case .virtualKeyboard: virtualKeyboard.name = normalized
+        case .toolPalette: toolPalette.name = normalized
+        case .appSwitcher: appSwitcher.name = normalized
+        default: break
+        }
+    }
+
+    public mutating func setToolIcon(_ rawIcon: String?, for toolID: ToolID) {
+        let normalized = KeymoteIconCatalog.normalizedCustomIcon(rawIcon, defaultIcon: KeymoteIconCatalog.defaultToolIcon(for: toolID))
+        switch toolID {
+        case .gridPointer: gridPointer.icon = normalized
+        case .virtualKeyboard: virtualKeyboard.icon = normalized
+        case .toolPalette: toolPalette.icon = normalized
+        case .appSwitcher: appSwitcher.icon = normalized
+        default: break
+        }
     }
 
     /// Scans all layer bindings (including macro steps) and virtual keyboard cells for `OSAction.runCommand`.

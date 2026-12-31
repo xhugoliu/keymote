@@ -299,6 +299,14 @@ public enum ProfileValidator {
             diagnostics.append(.init(severity: .error, path: "tools.toolPalette.repeatIntervalMs", message: L10n.tr("diag.val.minOneMs")))
         }
 
+        let sw = profile.appSwitcher
+        if sw.repeatDelayMs < 1 {
+            diagnostics.append(.init(severity: .error, path: "tools.appSwitcher.repeatDelayMs", message: L10n.tr("diag.val.minOneMs")))
+        }
+        if sw.repeatIntervalMs < 1 {
+            diagnostics.append(.init(severity: .error, path: "tools.appSwitcher.repeatIntervalMs", message: L10n.tr("diag.val.minOneMs")))
+        }
+
         // 6. Reachability & security warnings
         let cycleIDs = profile.keymap.cycleLayerIDs
         let anyCycleHasOverview = cycleIDs.contains { id in

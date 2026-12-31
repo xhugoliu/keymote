@@ -1206,5 +1206,25 @@
   "paletteEditor.params.altCloseKey": "备选关闭键",
   "paletteEditor.params.prevPageKey": "上一分组",
   "paletteEditor.params.nextPageKey": "下一分组",
-  "paletteEditor.params.nextMonitorKey": "切换显示器"
+  "paletteEditor.params.nextMonitorKey": "切换显示器",
+
+  "iconCat.workspace": "空间",
+  "iconCat.tools": "工具",
+  "iconCat.media": "媒体",
+  "iconCat.apps": "应用",
+  "iconCat.system": "系统",
+  "iconCat.actions": "动作",
+  "iconPicker.label": "图标",
+  "iconPicker.placeholder": "SF Symbol（如 macwindow）",
+  "iconPicker.resetDefault": "默认",
+  "iconPicker.auto": "自动",
+  "iconPicker.invalidSymbol": "未找到该 SF Symbol",
+  "layersTab.popover.icon": "图标",
+  "layersTab.sheet.icon": "图标",
+  "toolsTab.customize": "名称与图标",
+  "toolsTab.popover.title": "工具外观",
+  "toolsTab.popover.displayName": "显示名称",
+  "toolsTab.popover.namePlaceholder": "默认：{0}",
+  "toolsTab.popover.resetIdentity": "恢复默认名称与图标",
+  "toolsTab.ctx.customize": "编辑名称与图标…"
 }

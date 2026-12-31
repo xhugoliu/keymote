@@ -13,6 +13,7 @@ struct ActionEditorView: View {
     let palette: KM.PopoverPalette
     var allowEngineAndMacro: Bool = true
     var allowExternalCommands: Bool = true
+    var toolNameProvider: ((ToolID) -> String)? = nil
     var onEnableExternalCommands: (() -> Void)? = nil
     var onRecordingStateChanged: ((Bool) -> Void)? = nil
 
@@ -576,6 +577,9 @@ struct ActionEditorView: View {
                         ),
                         palette: palette
                     ) { tool in
+                        if let custom = toolNameProvider?(tool) {
+                            return custom
+                        }
                         switch tool {
                         case .gridPointer: return ToolID.gridPointer.displayName
                         case .virtualKeyboard: return ToolID.virtualKeyboard.displayName
@@ -827,6 +831,7 @@ struct HoldActionEditorView: View {
     let availableAudioInputs: [AudioInputDeviceInfo]
     let palette: KM.PopoverPalette
     var allowExternalCommands: Bool = true
+    var toolNameProvider: ((ToolID) -> String)? = nil
     var onEnableExternalCommands: (() -> Void)? = nil
     var onRecordingStateChanged: ((Bool) -> Void)? = nil
 
@@ -872,6 +877,7 @@ struct HoldActionEditorView: View {
                     availableAudioInputs: availableAudioInputs,
                     palette: palette,
                     allowExternalCommands: allowExternalCommands,
+                    toolNameProvider: toolNameProvider,
                     onEnableExternalCommands: onEnableExternalCommands,
                     onRecordingStateChanged: onRecordingStateChanged
                 )
@@ -883,6 +889,7 @@ struct HoldActionEditorView: View {
                     availableAudioInputs: availableAudioInputs,
                     palette: palette,
                     allowExternalCommands: allowExternalCommands,
+                    toolNameProvider: toolNameProvider,
                     onEnableExternalCommands: onEnableExternalCommands,
                     onRecordingStateChanged: onRecordingStateChanged
                 )

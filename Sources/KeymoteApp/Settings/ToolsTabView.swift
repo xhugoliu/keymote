@@ -32,16 +32,19 @@ struct ToolsTabView: View {
 
     private var topToolBar: some View {
         let currentTool = viewModel.selectedToolsSubtab
+        let toolID = currentTool.toolID
+        let toolIcon = viewModel.draft.iconName(for: toolID)
+        let toolName = viewModel.draft.displayName(for: toolID)
         let canReset = canResetSelectedTool
         let isPalettePreviewOpen = (viewModel.snapshot.hud.activeToolID == .toolPalette)
 
         return HStack(spacing: KM.Space.md) {
             HStack(spacing: KM.Space.sm) {
-                Image(systemName: currentTool.symbolName)
+                Image(systemName: toolIcon)
                     .font(KM.TypeScale.body(.semibold))
                     .foregroundStyle(palette.inkPrimary)
 
-                Text(currentTool.title)
+                Text(toolName)
                     .font(KM.TypeScale.title(.semibold))
                     .foregroundStyle(palette.inkPrimary)
                     .lineLimit(1)
@@ -67,6 +70,16 @@ struct ToolsTabView: View {
 
             Spacer(minLength: KM.Space.sm)
 
+            Button(L10n.tr("toolsTab.customize")) {
+                viewModel.focusIconCategory(for: toolIcon, fallback: .tools)
+                viewModel.showToolIdentityPopover.toggle()
+            }
+            .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
+            .fixedSize()
+            .popover(isPresented: $viewModel.showToolIdentityPopover, arrowEdge: .bottom) {
+                toolIdentityPopover(for: toolID)
+            }
+
             if currentTool == .toolPalette {
                 Button(isPalettePreviewOpen ? L10n.tr("paletteEditor.closePreview") : L10n.tr("paletteEditor.previewOverlay")) {
                     if isPalettePreviewOpen {
@@ -91,6 +104,78 @@ struct ToolsTabView: View {
         .frame(height: KM.Layout.settingsHeaderHeight)
     }
 
+    private func toolIdentityPopover(for toolID: ToolID) -> some View {
+        let customName = viewModel.draft.customToolName(for: toolID)
+        let customIcon = viewModel.draft.customToolIcon(for: toolID)
+        let resolvedIcon = viewModel.draft.iconName(for: toolID)
+        let hasCustomIdentity = (customName != nil || customIcon != nil)
+
+        return VStack(alignment: .leading, spacing: KM.Space.md) {
+            HStack {
+                Text(L10n.tr("toolsTab.popover.title"))
+                    .font(KM.TypeScale.body(.semibold))
+                    .foregroundStyle(palette.inkPrimary)
+                Spacer()
+                Text(toolID.rawValue)
+                    .font(KM.TypeScale.micro(.regular, mono: true))
+                    .foregroundStyle(palette.inkMuted)
+            }
+
+            KMFormRow(label: L10n.tr("toolsTab.popover.displayName"), palette: palette, labelWidth: 64) {
+                KMTextField(
+                    placeholder: L10n.tr("toolsTab.popover.namePlaceholder", toolID.displayName),
+                    text: Binding<String>(
+                        get: { viewModel.draft.customToolName(for: toolID) ?? "" },
+                        set: { nextName in
+                            viewModel.mutate(coalesceKey: "tool.name.\(toolID.rawValue)") { profile in
+                                profile.setToolName(nextName, for: toolID)
+                            }
+                        }
+                    ),
+                    palette: palette
+                )
+            }
+
+            VStack(alignment: .leading, spacing: KM.Space.xs) {
+                Text(L10n.tr("iconPicker.label"))
+                    .font(KM.TypeScale.caption(.medium))
+                    .foregroundStyle(palette.inkSecondary)
+
+                KMIconPickerGrid(
+                    selectedIcon: customIcon,
+                    resolvedIcon: resolvedIcon,
+                    resetLabel: L10n.tr("iconPicker.resetDefault"),
+                    category: $viewModel.selectedIconCategory,
+                    palette: palette
+                ) { nextIcon in
+                    viewModel.mutate(coalesceKey: "tool.icon.\(toolID.rawValue)") { profile in
+                        profile.setToolIcon(nextIcon, for: toolID)
+                    }
+                }
+            }
+
+            if hasCustomIdentity {
+                Rectangle()
+                    .fill(palette.line)
+                    .frame(height: KM.Stroke.hairline)
+
+                HStack {
+                    Spacer()
+                    Button(L10n.tr("toolsTab.popover.resetIdentity")) {
+                        viewModel.mutate { profile in
+                            profile.setToolName(nil, for: toolID)
+                            profile.setToolIcon(nil, for: toolID)
+                        }
+                    }
+                    .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
+                }
+            }
+        }
+        .padding(KM.Space.lg)
+        .frame(width: 344)
+        .background(palette.canvas)
+    }
+
     private var canResetSelectedTool: Bool {
         let builtin = KeymoteProfile.builtinDefault()
         switch viewModel.selectedToolsSubtab {
@@ -104,7 +189,8 @@ struct ToolsTabView: View {
             return viewModel.draft.toolPalette != builtin.toolPalette
                 || (viewModel.draft.toolFallbackKeys[.toolPalette] ?? []) != (builtin.toolFallbackKeys[.toolPalette] ?? [])
         case .appSwitcher:
-            return (viewModel.draft.toolFallbackKeys[.appSwitcher] ?? []) != (builtin.toolFallbackKeys[.appSwitcher] ?? [])
+            return viewModel.draft.appSwitcher != builtin.appSwitcher
+                || (viewModel.draft.toolFallbackKeys[.appSwitcher] ?? []) != (builtin.toolFallbackKeys[.appSwitcher] ?? [])
         }
     }
 
@@ -122,6 +208,7 @@ struct ToolsTabView: View {
                 profile.toolPalette = builtin.toolPalette
                 profile.toolFallbackKeys[.toolPalette] = builtin.toolFallbackKeys[.toolPalette]
             case .appSwitcher:
+                profile.appSwitcher = builtin.appSwitcher
                 profile.toolFallbackKeys[.appSwitcher] = builtin.toolFallbackKeys[.appSwitcher]
             }
         }

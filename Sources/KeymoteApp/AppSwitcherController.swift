@@ -44,6 +44,17 @@ final class AppSwitcherController: ToolRouter, @unchecked Sendable {
         }
     }
 
+    func updateToolConfigs(
+        gridPointer: GridPointerConfig,
+        virtualKeyboard: VirtualKeyboardConfig,
+        toolPalette: ToolPaletteConfig,
+        appSwitcher: AppSwitcherConfig
+    ) {
+        DispatchQueue.main.async { [weak self] in
+            self?.config = appSwitcher
+        }
+    }
+
     // MARK: - Main-Actor Lifecycle & Input Handling
 
     @MainActor
@@ -135,9 +146,10 @@ final class AppSwitcherController: ToolRouter, @unchecked Sendable {
 
     @MainActor
     private func showHintPill() {
+        let pillView = AppSwitcherHintPillView(title: config.displayName, icon: config.resolvedIcon)
         let panel: NSPanel
         if let existing = hintPanel {
-            existing.contentView = NSHostingView(rootView: AppSwitcherHintPillView())
+            existing.contentView = NSHostingView(rootView: pillView)
             panel = existing
         } else {
             let p = NSPanel(
@@ -153,7 +165,7 @@ final class AppSwitcherController: ToolRouter, @unchecked Sendable {
             p.hasShadow = false
             p.ignoresMouseEvents = true
             p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-            p.contentView = NSHostingView(rootView: AppSwitcherHintPillView())
+            p.contentView = NSHostingView(rootView: pillView)
             hintPanel = p
             panel = p
         }
@@ -184,13 +196,16 @@ final class AppSwitcherController: ToolRouter, @unchecked Sendable {
 }
 
 private struct AppSwitcherHintPillView: View {
+    let title: String
+    let icon: String
+
     var body: some View {
         HStack(spacing: KM.Space.sm) {
-            Circle()
-                .fill(KM.Overlay.inkPrimary)
-                .frame(width: 5, height: 5)
+            Image(systemName: icon)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(KM.Overlay.inkPrimary)
 
-            Text(L10n.tr("switcher.pill.title"))
+            Text(title)
                 .font(KM.TypeScale.body(.semibold))
                 .foregroundStyle(KM.Overlay.inkPrimary)
                 .lineLimit(1)

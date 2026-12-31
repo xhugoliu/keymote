@@ -1206,5 +1206,25 @@
   "paletteEditor.params.altCloseKey": "Alt Close Key",
   "paletteEditor.params.prevPageKey": "Previous Group",
   "paletteEditor.params.nextPageKey": "Next Group",
-  "paletteEditor.params.nextMonitorKey": "Next Display"
+  "paletteEditor.params.nextMonitorKey": "Next Display",
+
+  "iconCat.workspace": "Space",
+  "iconCat.tools": "Tools",
+  "iconCat.media": "Media",
+  "iconCat.apps": "Apps",
+  "iconCat.system": "System",
+  "iconCat.actions": "Action",
+  "iconPicker.label": "Icon",
+  "iconPicker.placeholder": "SF Symbol (e.g. macwindow)",
+  "iconPicker.resetDefault": "Default",
+  "iconPicker.auto": "Auto",
+  "iconPicker.invalidSymbol": "Unknown SF Symbol",
+  "layersTab.popover.icon": "Icon",
+  "layersTab.sheet.icon": "Icon",
+  "toolsTab.customize": "Name & Icon",
+  "toolsTab.popover.title": "Tool Appearance",
+  "toolsTab.popover.displayName": "Name",
+  "toolsTab.popover.namePlaceholder": "Default: {0}",
+  "toolsTab.popover.resetIdentity": "Reset Name & Icon",
+  "toolsTab.ctx.customize": "Edit Name & Icon…"
 }

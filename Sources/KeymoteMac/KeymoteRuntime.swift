@@ -650,7 +650,8 @@ public final class KeymoteRuntime: @unchecked Sendable {
             router.updateToolConfigs(
                 gridPointer: profile.gridPointer,
                 virtualKeyboard: profile.virtualKeyboard,
-                toolPalette: profile.toolPalette
+                toolPalette: profile.toolPalette,
+                appSwitcher: profile.appSwitcher
             )
         }
     }
@@ -766,7 +767,8 @@ public final class KeymoteRuntime: @unchecked Sendable {
         executor.toolRouter?.updateToolConfigs(
             gridPointer: profile.gridPointer,
             virtualKeyboard: profile.virtualKeyboard,
-            toolPalette: profile.toolPalette
+            toolPalette: profile.toolPalette,
+            appSwitcher: profile.appSwitcher
         )
         emitSnapshotLocked()
     }

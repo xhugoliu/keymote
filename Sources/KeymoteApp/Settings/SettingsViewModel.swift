@@ -30,12 +30,12 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var symbolName: String {
         switch self {
         case .layersAndKeys: return "av.remote"
-        case .tools: return "square.grid.2x2"
-        case .appRules: return "app.badge"
-        case .inputAndTiming: return "slider.horizontal.3"
+        case .tools: return KeymoteIconCatalog.Chrome.tools
+        case .appRules: return KeymoteIconCatalog.Chrome.appRules
+        case .inputAndTiming: return KeymoteIconCatalog.Chrome.inputAndTiming
         case .voice: return "mic"
-        case .generalAndAppearance: return "gearshape"
-        case .configAndSecurity: return "doc.badge.gearshape"
+        case .generalAndAppearance: return KeymoteIconCatalog.Chrome.generalAndAppearance
+        case .configAndSecurity: return KeymoteIconCatalog.Chrome.configAndSecurity
         }
     }
 }
@@ -48,6 +48,15 @@ enum ToolsSubtab: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    var toolID: ToolID {
+        switch self {
+        case .gridPointer: return .gridPointer
+        case .virtualKeyboard: return .virtualKeyboard
+        case .toolPalette: return .toolPalette
+        case .appSwitcher: return .appSwitcher
+        }
+    }
+
     var title: String {
         switch self {
         case .gridPointer: return L10n.tr("toolsTab.subtab.gridPointer")
@@ -58,12 +67,7 @@ enum ToolsSubtab: String, CaseIterable, Identifiable {
     }
 
     var symbolName: String {
-        switch self {
-        case .gridPointer: return "viewfinder"
-        case .virtualKeyboard: return "keyboard"
-        case .toolPalette: return "square.grid.2x2"
-        case .appSwitcher: return "rectangle.stack"
-        }
+        KeymoteIconCatalog.defaultToolIcon(for: toolID)
     }
 
     init?(toolID: ToolID) {
@@ -187,7 +191,11 @@ final class SettingsViewModel: ObservableObject {
     @Published var showNewLayerSheet: Bool = false
     @Published var showLayerSettingsPopover: Bool = false
     @Published var newLayerName: String = ""
+    @Published var newLayerIcon: String? = nil
     @Published var newLayerInCycle: Bool = true
+    @Published var selectedIconCategory: KeymoteIconCategory = .workspace
+    @Published var showToolIdentityPopover: Bool = false
+    @Published var showPaletteItemIconPicker: Bool = false
     @Published var pendingDeleteLayerID: LayerID?
     @Published var pendingDeleteRefs: [String] = []
     @Published var manualBundleInputs: [Int: String] = [:]
@@ -284,6 +292,10 @@ final class SettingsViewModel: ObservableObject {
     func refreshLocalization() {
         refreshDiagnostics()
         objectWillChange.send()
+    }
+
+    func focusIconCategory(for symbol: String, fallback: KeymoteIconCategory = .workspace) {
+        selectedIconCategory = KeymoteIconCatalog.category(containing: symbol) ?? fallback
     }
 
     var snapshot: RuntimeStateSnapshot {
