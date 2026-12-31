@@ -81,7 +81,7 @@ public enum ProfileValidator {
         }
 
         // 4. Per-layer binding & reference checks
-        let knownTools: Set<ToolID> = [.gridPointer, .virtualKeyboard, .appSwitcher]
+        let knownTools: Set<ToolID> = [.gridPointer, .virtualKeyboard, .appSwitcher, .toolPalette]
         for layerID in layers.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
             guard let layer = layers[layerID] else { continue }
             let layerPath = "layers.\(layerID.rawValue)"
@@ -254,6 +254,49 @@ public enum ProfileValidator {
                     message: L10n.tr("diag.val.initialColOutOfRange", vk.initialCol, firstPage.cols)
                 ))
             }
+        }
+
+        let tp = profile.toolPalette
+        if tp.pages.isEmpty {
+            diagnostics.append(.init(severity: .error, path: "tools.toolPalette.pages", message: L10n.tr("diag.val.paletteNeedsOnePage")))
+        } else {
+            var seenPageIDs = Set<String>()
+            for (pIdx, page) in tp.pages.enumerated() {
+                let pPath = "tools.toolPalette.pages.\(page.id.isEmpty ? String(pIdx) : page.id)"
+                if page.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    diagnostics.append(.init(severity: .error, path: "\(pPath).id", message: L10n.tr("diag.val.pageIDEmpty")))
+                } else if !seenPageIDs.insert(page.id).inserted {
+                    diagnostics.append(.init(severity: .error, path: "\(pPath).id", message: L10n.tr("diag.val.pageIDDuplicate", page.id)))
+                }
+                if page.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    diagnostics.append(.init(severity: .error, path: "\(pPath).name", message: L10n.tr("diag.val.pageNameEmpty")))
+                }
+                if page.columns < 1 || page.columns > 5 {
+                    diagnostics.append(.init(severity: .error, path: "\(pPath).columns", message: L10n.tr("diag.val.paletteColsRange")))
+                }
+                if page.items.isEmpty {
+                    diagnostics.append(.init(severity: .error, path: "\(pPath).items", message: L10n.tr("diag.val.palettePageNeedsItem")))
+                }
+                for (iIdx, item) in page.items.enumerated() {
+                    let iPath = "\(pPath).items[\(iIdx)]"
+                    if item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        diagnostics.append(.init(severity: .error, path: "\(iPath).title", message: L10n.tr("diag.val.paletteItemTitleEmpty")))
+                    }
+                    validateAction(
+                        item.action,
+                        path: "\(iPath).action",
+                        layers: layers,
+                        knownTools: knownTools,
+                        into: &diagnostics
+                    )
+                }
+            }
+        }
+        if tp.repeatDelayMs < 1 {
+            diagnostics.append(.init(severity: .error, path: "tools.toolPalette.repeatDelayMs", message: L10n.tr("diag.val.minOneMs")))
+        }
+        if tp.repeatIntervalMs < 1 {
+            diagnostics.append(.init(severity: .error, path: "tools.toolPalette.repeatIntervalMs", message: L10n.tr("diag.val.minOneMs")))
         }
 
         // 6. Reachability & security warnings

@@ -290,7 +290,11 @@ struct ConfigStoreAndReloadTests {
             func openTool(id: ToolID) { opened.mutate { $0.append(id) } }
             func closeTool(id: ToolID) { closed.mutate { $0.append(id) } }
             func handleToolKeyEdge(toolID: ToolID, edge: PhysicalKeyEdge) {}
-            func updateToolConfigs(gridPointer: GridPointerConfig, virtualKeyboard: VirtualKeyboardConfig) {
+            func updateToolConfigs(
+                gridPointer: GridPointerConfig,
+                virtualKeyboard: VirtualKeyboardConfig,
+                toolPalette: ToolPaletteConfig
+            ) {
                 latestGrid.value = gridPointer
                 latestVK.value = virtualKeyboard
             }

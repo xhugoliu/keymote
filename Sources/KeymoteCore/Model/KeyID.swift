@@ -125,12 +125,14 @@ public struct ToolID: RawRepresentable, Codable, CodingKeyRepresentable, Hashabl
     public static let gridPointer = ToolID("gridPointer")
     public static let virtualKeyboard = ToolID("virtualKeyboard")
     public static let appSwitcher = ToolID("appSwitcher")
+    public static let toolPalette = ToolID("toolPalette")
 
     public var displayName: String {
         switch self {
         case .gridPointer: return L10n.tr("tool.gridPointer")
         case .virtualKeyboard: return L10n.tr("tool.virtualKeyboard")
         case .appSwitcher: return L10n.tr("tool.appSwitcher")
+        case .toolPalette: return L10n.tr("tool.toolPalette")
         default: return rawValue
         }
     }

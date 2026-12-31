@@ -12,6 +12,7 @@ final class KeymoteAppDelegate: NSObject, NSApplicationDelegate {
     private var hudController: HUDWindowController?
     private var gridPointerController: GridPointerController?
     private var virtualKeyboardController: VirtualKeyboardController?
+    private var toolPaletteController: ToolPaletteController?
     private var appSwitcherController: AppSwitcherController?
     private var toolCoordinator: ToolCoordinator?
     private var signalSources: [DispatchSourceSignal] = []
@@ -38,14 +39,17 @@ final class KeymoteAppDelegate: NSObject, NSApplicationDelegate {
         let initialProfile = viewModel.runtime.currentProfile
         let gridTool = GridPointerController(runtime: viewModel.runtime, config: initialProfile.gridPointer)
         let virtualKeyboardTool = VirtualKeyboardController(runtime: viewModel.runtime, config: initialProfile.virtualKeyboard)
+        let toolPaletteTool = ToolPaletteController(runtime: viewModel.runtime, config: initialProfile.toolPalette)
         let appSwitcherTool = AppSwitcherController(runtime: viewModel.runtime)
         let coordinator = ToolCoordinator(handlers: [
             .gridPointer: gridTool,
             .virtualKeyboard: virtualKeyboardTool,
+            .toolPalette: toolPaletteTool,
             .appSwitcher: appSwitcherTool,
         ])
         gridPointerController = gridTool
         virtualKeyboardController = virtualKeyboardTool
+        toolPaletteController = toolPaletteTool
         appSwitcherController = appSwitcherTool
         toolCoordinator = coordinator
         viewModel.runtime.setToolRouter(coordinator)
@@ -233,14 +237,26 @@ enum KeymoteSelfTest {
             return 1
         }
 
-        // Verify unified 30s idle auto-dismiss for overlays (Virtual Keyboard via TV release)
+        // Verify unified 30s idle auto-dismiss for overlays (Virtual Keyboard via TV tap + Tool Palette via TV doubleTap)
         _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: 1_000_000_000)))
-        let vkOpen = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: 1_040_000_000)))
-        let vkIdle = engine.handle(.timerFired(.overlayIdle, atNs: 31_040_000_000))
-        guard vkOpen.effects.contains(.scheduleTimer(.overlayIdle, fireAtNs: 31_040_000_000)),
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: 1_040_000_000)))
+        let vkOpen = engine.handle(.timerFired(.doubleTap, atNs: 1_240_000_000))
+        let vkIdle = engine.handle(.timerFired(.overlayIdle, atNs: 31_240_000_000))
+        guard vkOpen.effects.contains(.scheduleTimer(.overlayIdle, fireAtNs: 31_240_000_000)),
               vkIdle.effects == [.closeTool(.virtualKeyboard)],
               vkIdle.hud.activeToolID == nil else {
             fputs("Self-test failed: 30s overlay idle auto-dismiss mismatch\n", stderr)
+            return 1
+        }
+
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: 32_000_000_000)))
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: 32_040_000_000)))
+        let paletteOpen = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: 32_120_000_000)))
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: 32_160_000_000)))
+        _ = engine.handle(.closeTool(atNs: 32_200_000_000))
+        guard paletteOpen.effects.contains(.openTool(.toolPalette)),
+              paletteOpen.hud.activeToolID == .toolPalette else {
+            fputs("Self-test failed: TV doubleTap should open Tool Palette\n", stderr)
             return 1
         }
 

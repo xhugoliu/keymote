@@ -41,6 +41,7 @@ public struct KeymoteEngine: Sendable {
         toolReferences: [HUDToolReference] = [
             GridPointerConfig.rc003Default().keymapReference(),
             VirtualKeyboardConfig.rc003Default().keymapReference(),
+            ToolPaletteConfig.rc003Default().keymapReference(),
             AppSwitcherConfig.rc003Default().keymapReference(),
         ],
         toolFallbackKeys: [ToolID: Set<KeyID>] = DefaultKeymap.defaultToolFallbackKeys
@@ -54,13 +55,18 @@ public struct KeymoteEngine: Sendable {
     public init(profile: KeymoteProfile) {
         self.init(
             keymap: profile.keymap,
-            toolReferences: [
-                profile.gridPointer.keymapReference(),
-                profile.virtualKeyboard.keymapReference(),
-                AppSwitcherConfig.rc003Default().keymapReference(),
-            ],
+            toolReferences: Self.makeToolReferences(for: profile),
             toolFallbackKeys: profile.toolFallbackKeys
         )
+    }
+
+    private static func makeToolReferences(for profile: KeymoteProfile) -> [HUDToolReference] {
+        [
+            profile.gridPointer.keymapReference(),
+            profile.virtualKeyboard.keymapReference(),
+            profile.toolPalette.keymapReference(),
+            AppSwitcherConfig.rc003Default().keymapReference(),
+        ]
     }
 
     /// Current read-only HUD state projection.
@@ -121,11 +127,7 @@ public struct KeymoteEngine: Sendable {
             closeActiveToolIfNeeded(effects: &effects)
             keymap = profile.keymap
             toolFallbackKeys = profile.toolFallbackKeys
-            toolReferences = [
-                profile.gridPointer.keymapReference(),
-                profile.virtualKeyboard.keymapReference(),
-                AppSwitcherConfig.rc003Default().keymapReference(),
-            ]
+            toolReferences = Self.makeToolReferences(for: profile)
             reconcileCurrentLayerAfterReload()
 
         case .selectLayer(let layerID, _):
@@ -151,11 +153,7 @@ public struct KeymoteEngine: Sendable {
             performResetAll(effects: &effects)
 
         case .refreshLocalization(let profile):
-            toolReferences = [
-                profile.gridPointer.keymapReference(),
-                profile.virtualKeyboard.keymapReference(),
-                AppSwitcherConfig.rc003Default().keymapReference(),
-            ]
+            toolReferences = Self.makeToolReferences(for: profile)
         }
 
         syncOverlayIdleTimer(

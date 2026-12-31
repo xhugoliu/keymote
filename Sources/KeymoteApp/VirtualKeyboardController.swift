@@ -130,7 +130,11 @@ final class VirtualKeyboardController: ToolRouter, @unchecked Sendable {
         }
     }
 
-    func updateToolConfigs(gridPointer: GridPointerConfig, virtualKeyboard: VirtualKeyboardConfig) {
+    func updateToolConfigs(
+        gridPointer: GridPointerConfig,
+        virtualKeyboard: VirtualKeyboardConfig,
+        toolPalette: ToolPaletteConfig
+    ) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             let previousInitialDock = self.config.initialDockPosition

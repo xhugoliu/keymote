@@ -50,7 +50,7 @@ struct VirtualKeyboardToolEditorView: View {
         }
     }
 
-    // MARK: - Sub-Toolbar (Mode Switcher + Page Strip)
+    // MARK: - Sub-Toolbar (Clean Mode Switcher Only; Page Strip Lives Full-Width Below)
 
     private var vkSubToolbar: some View {
         HStack(spacing: KM.Space.md) {
@@ -60,59 +60,46 @@ struct VirtualKeyboardToolEditorView: View {
                 palette: palette,
                 title: \.title
             )
-            .frame(width: 212)
+            .frame(width: 240)
 
-            if viewModel.vkEditorMode == .matrix {
-                Rectangle()
-                    .fill(palette.line)
-                    .frame(width: KM.Stroke.hairline, height: 18)
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: KM.Space.xxs) {
-                        ForEach(vk.pages, id: \.id) { page in
-                            pageTabChip(page)
-                        }
-                    }
-                    .padding(KM.Layout.tabBarInset)
-                    .background(
-                        RoundedRectangle(cornerRadius: KM.Layout.tabBarOuterRadius, style: .continuous)
-                            .fill(palette.surface)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: KM.Layout.tabBarOuterRadius, style: .continuous)
-                                    .strokeBorder(palette.line, lineWidth: KM.Stroke.hairline)
-                            )
-                    )
-                }
-
-                Spacer(minLength: KM.Space.xs)
-
-                if let currentPage = viewModel.currentVKPage {
-                    Button(L10n.tr("vkEditor.page.settings")) {
-                        viewModel.showVKPageSettingsPopover.toggle()
-                    }
-                    .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
-                    .fixedSize()
-                    .popover(isPresented: $viewModel.showVKPageSettingsPopover, arrowEdge: .bottom) {
-                        pageSettingsPopover(currentPage)
-                    }
-                }
-
-                Button(L10n.tr("vkEditor.page.new")) {
-                    viewModel.newVKPageName = ""
-                    viewModel.newVKPageRows = 5
-                    viewModel.newVKPageCols = 10
-                    viewModel.newVKPageTemplate = .withModifiers
-                    viewModel.showVKNewPageSheet = true
-                }
-                .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
-                .fixedSize()
-            } else {
-                Spacer(minLength: 0)
-            }
+            Spacer(minLength: 0)
         }
         .padding(.horizontal, KM.Space.xl)
         .padding(.vertical, KM.Space.sm)
         .background(palette.canvas)
+    }
+
+    private var vkPageStrip: some View {
+        HStack(spacing: KM.Space.sm) {
+            KMHorizontalTabStrip(palette: palette) {
+                ForEach(vk.pages, id: \.id) { page in
+                    pageTabChip(page)
+                }
+            }
+
+            Spacer(minLength: KM.Space.xs)
+
+            if let currentPage = viewModel.currentVKPage {
+                Button(L10n.tr("vkEditor.page.settings")) {
+                    viewModel.showVKPageSettingsPopover.toggle()
+                }
+                .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
+                .fixedSize()
+                .popover(isPresented: $viewModel.showVKPageSettingsPopover, arrowEdge: .bottom) {
+                    pageSettingsPopover(currentPage)
+                }
+            }
+
+            Button(L10n.tr("vkEditor.page.new")) {
+                viewModel.newVKPageName = ""
+                viewModel.newVKPageRows = 5
+                viewModel.newVKPageCols = 10
+                viewModel.newVKPageTemplate = .withModifiers
+                viewModel.showVKNewPageSheet = true
+            }
+            .buttonStyle(KMMonochromeButtonStyle(palette: palette, compact: true))
+            .fixedSize()
+        }
     }
 
     private func pageTabChip(_ page: VirtualKeyboardPageSpec) -> some View {
@@ -173,6 +160,7 @@ struct VirtualKeyboardToolEditorView: View {
     private var matrixWorkspace: some View {
         KMScrollView(palette: palette) {
             VStack(alignment: .leading, spacing: KM.Space.lg) {
+                vkPageStrip
                 if let pageIndex = viewModel.currentVKPageIndex, pageIndex < vk.pages.count {
                     let page = vk.pages[pageIndex]
                     matrixCanvasCard(page: page, pageIndex: pageIndex)

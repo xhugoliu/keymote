@@ -1,6 +1,6 @@
 # Keymote 外部声明式配置与热重载规范
 
-> 状态：**活跃设计规范（2026-12-31 同步，`v0.12.0` 3 层默认预设 + 内置浏览器/影音一次性自动切层 + 5 方位 HUD 胶囊 + 全量可配置 + 原生 GUI 6 页设置窗口含工具拓扑与矩阵编辑及增量 Diff 写回 + 中英双语国际化）**，作为 Keymote 外部声明式 JSONC 配置文件、增量预设合并与差分写回、JSON Schema 校验、父目录级热重载、CLI 校验与外部命令安全边界的唯一技术规范。  
+> 状态：**活跃设计规范（2026-12-31 同步，`v0.13.0` 3 层默认预设 + 四大内置交互工具含 D-Pad 快捷工具盘 `toolPalette` + 内置浏览器/影音一次性自动切层 + 5 方位 HUD 胶囊 + 全量可配置 + 原生 GUI 6 页设置窗口与增量 Diff 写回 + 中英双语国际化）**，作为 Keymote 外部声明式 JSONC 配置文件、增量预设合并与差分写回、JSON Schema 校验、父目录级热重载、CLI 校验与外部命令安全边界的唯一技术规范。  
 > **1.0.0 前快速迭代策略**：当前处于 `0.x.y` 快速演进期，**允许对配置 Schema / DSL 做破坏性变更，不保留历史配置兼容别名或迁移提示**，始终以最新 `keymote.schema.json` 与本文档为准。  
 > 配套架构基线见 [v1-architecture-spec.md](v1-architecture-spec.md) 与 [voice-mic-spec.md](voice-mic-spec.md)；硬件边界严格遵循 [hardware-dossier.md](hardware-dossier.md)（严格 `1KRO`、`RC003` 13 键、ATVV HTT-only）。
 
@@ -119,9 +119,9 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
 | `layers` | `{ [LayerID]: LayerPatch \| null }` | `{}` | 层的增量覆盖、新增或删除（设为 `null` 删除内置层） |
 | `appRulesMode` | `"replace" \| "prepend" \| "append"` | `"replace"` | `appRules` 与内置浏览器/影音规则的合并方式（传 `"appRules": []` 可关闭默认自动切层） |
 | `appRules` | `AppRule[]` | 内置浏览器→`tab`、影音→`media` | 前台应用一次性自动切层规则（靠前优先；切入命中应用触发一次，未命中维持原选中层，下次再进入命中应用重触发） |
-| `toolFallbackKeys` | `{ [ToolID]: KeyID[] }` | `{ gridPointer: ["power","voice"], virtualKeyboard: ["power","voice"], appSwitcher: ["power"] }` | 工具接管期间回退到底座层的物理键（`appSwitcher` 刻意不回退 `voice` 以防干扰按住的 `⌘`） |
+| `toolFallbackKeys` | `{ [ToolID]: KeyID[] }` | `{ gridPointer: ["power","voice"], virtualKeyboard: ["power","voice"], toolPalette: ["power","voice"], appSwitcher: ["power"] }` | 工具接管期间回退到底座层的物理键（`appSwitcher` 刻意不回退 `voice` 以防干扰按住的 `⌘`） |
 | `voice` | `object` | 见 4.7 | 语音会话高级时序与不可用回退策略（不含运行态麦源） |
-| `tools` | `object` | 见 4.8 | 内置工具基础参数（`gridPointer` / `virtualKeyboard`） |
+| `tools` | `object` | 见 4.8 | 内置工具全量参数（`gridPointer` / `virtualKeyboard` / `toolPalette`） |
 
 ### 4.2 键位组合字符串语法（`KeyChord`）
 
@@ -269,6 +269,9 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
   - 位置与初始光标：`initialDockPosition`（`"bottom" | "top" | "left" | "right"`）、`initialRow`、`initialCol`
   - 阈值：`directionHoldJumpMs`、`okRepeatDelayMs`、`okRepeatIntervalMs`、`physicalHoldMs`、`closeHoldDockMs`
   - 物理键与长按左修饰：`closeKey`、`confirmKey`、`backspaceKey`、`spaceKey`、`returnKey`、`prevPageKey`、`nextPageKey`、`backHoldModifier`、`homeHoldModifier`、`prevPageHoldModifier`、`nextPageHoldModifier`
+- **`tools.toolPalette`**：
+  - 分组与卡片：`pageOrder`（分组顺序，内置分组 ID 为 `system` / `window` / `apps` / `audio`）、`pages`（支持对象增量覆盖/设 `null` 隐藏内置组/新增组，或完整数组；每组含 `name`、`columns` (`1..5`)、`items` 卡片列表，每张卡片含 `id`、`title`、`subtitle`、`symbolName`、`action`、`dismissAfterTrigger`）
+  - 会话与控制键：`rememberLastSelection`、`confirmKey`、`keepOpenTriggerKey`、`closeKey`、`altCloseKey`、`prevPageKey`、`nextPageKey`、`nextMonitorKey`、`repeatDelayMs`、`repeatIntervalMs`
 
 ### 4.9 无头 CLI 校验与 Schema 输出（面向 AI Agent 与自动化）
 

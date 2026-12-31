@@ -83,12 +83,14 @@ public enum DefaultKeymap {
     )
 
     /// Shared TV-key global tool anchor across all layers:
-    /// tap (on release, zero double-tap delay) -> built-in Virtual Keyboard,
+    /// tap -> built-in Virtual Keyboard,
+    /// doubleTap -> built-in D-Pad Tool Palette,
     /// hold (≥ 220ms) -> built-in interactive native `⌘Tab` App Switcher.
     public static let tvToolAnchorBehavior = KeyBehavior(
         tap: .openTool(.virtualKeyboard),
+        doubleTap: .openTool(.toolPalette),
         hold: .trigger(.openTool(.appSwitcher)),
-        timing: TimingOverride(holdMs: 220)
+        timing: TimingOverride(holdMs: 220, doubleTapWindowMs: 200)
     )
 
     /// Shared D-pad arrow tap + smooth 120Hz pointer hold bindings (used by Window & Tab layers).
@@ -122,6 +124,7 @@ public enum DefaultKeymap {
         .gridPointer: [.power, .voice],
         .virtualKeyboard: [.power, .voice],
         .appSwitcher: [.power],
+        .toolPalette: [.power, .voice],
     ]
 
     /// Mainstream macOS browsers that automatically enter the `tab` (`标签`) layer on app activation.

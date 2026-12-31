@@ -279,6 +279,40 @@ struct KMStepperPill: View {
     }
 }
 
+// MARK: - Adaptive Horizontal Tab Strip (Hug Content When Fits, Smooth Scroll + Intact Border When Overflowing)
+
+struct KMHorizontalTabStrip<Content: View>: View {
+    let palette: KM.PopoverPalette
+    var fill: Color? = nil
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: KM.Layout.tabBarOuterRadius, style: .continuous)
+        let bg = fill ?? palette.surface
+
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: KM.Space.xxs) {
+                content()
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(KM.Layout.tabBarInset)
+            .background(shape.fill(bg))
+            .overlay(shape.strokeBorder(palette.line, lineWidth: KM.Stroke.hairline))
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: KM.Space.xxs) {
+                    content()
+                }
+                .padding(KM.Layout.tabBarInset)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .background(shape.fill(bg))
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(palette.line, lineWidth: KM.Stroke.hairline))
+        }
+    }
+}
+
 // MARK: - Architectural Form Row (Fixed Left Label Axis)
 
 struct KMFormRow<Content: View>: View {

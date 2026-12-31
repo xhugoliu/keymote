@@ -569,7 +569,7 @@ struct ActionEditorView: View {
             case .openTool(let toolID):
                 KMFormRow(label: L10n.tr("actionEditor.label.targetTool"), palette: palette) {
                     KMMenuPicker(
-                        options: [ToolID.gridPointer, .virtualKeyboard, .appSwitcher],
+                        options: [ToolID.gridPointer, .virtualKeyboard, .toolPalette, .appSwitcher],
                         selection: Binding<ToolID>(
                             get: { toolID },
                             set: { action = .engine(.openTool($0)) }
@@ -579,6 +579,7 @@ struct ActionEditorView: View {
                         switch tool {
                         case .gridPointer: return ToolID.gridPointer.displayName
                         case .virtualKeyboard: return ToolID.virtualKeyboard.displayName
+                        case .toolPalette: return ToolID.toolPalette.displayName
                         case .appSwitcher: return L10n.tr("actionEditor.tool.appSwitcher")
                         default: return tool.displayName
                         }

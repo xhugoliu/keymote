@@ -396,42 +396,31 @@ struct GridPointerToolEditorView: View {
             }
         ) {
             VStack(alignment: .leading, spacing: KM.Space.md) {
-                // Horizontal level selector chips
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: KM.Space.xxs) {
-                        ForEach(Array(levels.enumerated()), id: \.offset) { idx, level in
-                            let selected = (idx == safeIndex)
-                            Button {
-                                viewModel.selectedGridLevelIndex = idx
-                            } label: {
-                                HStack(spacing: KM.Space.xxs) {
-                                    Text(L10n.tr("gridEditor.levels.levelLabel", idx + 1))
-                                        .font(KM.TypeScale.caption(selected ? .semibold : .medium))
-                                        .foregroundStyle(selected ? palette.activeInk : palette.inkPrimary)
-                                    Text(levelDimBadge(level))
-                                        .font(KM.TypeScale.micro(.medium, mono: true))
-                                        .foregroundStyle(selected ? palette.activeInk.opacity(0.74) : palette.inkMuted)
-                                }
-                                .padding(.horizontal, KM.Space.sm)
-                                .padding(.vertical, KM.Space.xs)
-                                .background(
-                                    RoundedRectangle(cornerRadius: KM.Layout.tabBarInnerRadius, style: .continuous)
-                                        .fill(selected ? palette.activeFill : Color.clear)
-                                )
-                                .contentShape(Rectangle())
+                // Horizontal level selector chips (hug content when fits; scroll cleanly inside intact border on overflow)
+                KMHorizontalTabStrip(palette: palette, fill: palette.canvas) {
+                    ForEach(Array(levels.enumerated()), id: \.offset) { idx, level in
+                        let selected = (idx == safeIndex)
+                        Button {
+                            viewModel.selectedGridLevelIndex = idx
+                        } label: {
+                            HStack(spacing: KM.Space.xxs) {
+                                Text(L10n.tr("gridEditor.levels.levelLabel", idx + 1))
+                                    .font(KM.TypeScale.caption(selected ? .semibold : .medium))
+                                    .foregroundStyle(selected ? palette.activeInk : palette.inkPrimary)
+                                Text(levelDimBadge(level))
+                                    .font(KM.TypeScale.micro(.medium, mono: true))
+                                    .foregroundStyle(selected ? palette.activeInk.opacity(0.74) : palette.inkMuted)
                             }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(KM.Layout.tabBarInset)
-                    .background(
-                        RoundedRectangle(cornerRadius: KM.Layout.tabBarOuterRadius, style: .continuous)
-                            .fill(palette.canvas)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: KM.Layout.tabBarOuterRadius, style: .continuous)
-                                    .strokeBorder(palette.line, lineWidth: KM.Stroke.hairline)
+                            .padding(.horizontal, KM.Space.sm)
+                            .padding(.vertical, KM.Space.xs)
+                            .background(
+                                RoundedRectangle(cornerRadius: KM.Layout.tabBarInnerRadius, style: .continuous)
+                                    .fill(selected ? palette.activeFill : Color.clear)
                             )
-                    )
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
 
                 if safeIndex < levels.count {

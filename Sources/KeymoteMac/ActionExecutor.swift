@@ -2,17 +2,25 @@ import AppKit
 import Foundation
 import KeymoteCore
 
-/// Protocol for built-in interactive tools (Grid Pointer, Virtual Keyboard, future Tool Palette)
+/// Protocol for built-in interactive tools (Grid Pointer, Virtual Keyboard, Tool Palette, App Switcher)
 /// that temporarily take over physical remote keys while active.
 public protocol ToolRouter: AnyObject, Sendable {
     func openTool(id: ToolID)
     func closeTool(id: ToolID)
     func handleToolKeyEdge(toolID: ToolID, edge: PhysicalKeyEdge)
-    func updateToolConfigs(gridPointer: GridPointerConfig, virtualKeyboard: VirtualKeyboardConfig)
+    func updateToolConfigs(
+        gridPointer: GridPointerConfig,
+        virtualKeyboard: VirtualKeyboardConfig,
+        toolPalette: ToolPaletteConfig
+    )
 }
 
 public extension ToolRouter {
-    func updateToolConfigs(gridPointer: GridPointerConfig, virtualKeyboard: VirtualKeyboardConfig) {}
+    func updateToolConfigs(
+        gridPointer: GridPointerConfig,
+        virtualKeyboard: VirtualKeyboardConfig,
+        toolPalette: ToolPaletteConfig
+    ) {}
 }
 
 /// Protocol for routing voice dictation triggers and mic-source switching through `VoiceSessionCoordinator`.

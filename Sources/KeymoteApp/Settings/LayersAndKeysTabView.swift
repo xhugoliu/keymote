@@ -69,42 +69,31 @@ struct LayersAndKeysTabView: View {
         let onDemandIDs = keymap.allOrderedLayerIDs.filter { !cycleIDs.contains($0) }
 
         return HStack(spacing: KM.Space.md) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: KM.Space.xxs) {
-                    ForEach(cycleIDs, id: \.self) { layerID in
+            KMHorizontalTabStrip(palette: palette) {
+                ForEach(cycleIDs, id: \.self) { layerID in
+                    if let layer = keymap.layers[layerID] {
+                        layerTabChip(
+                            layer: layer,
+                            badge: layerID == keymap.baseLayerID ? L10n.tr("layer.badge.base") : nil
+                        )
+                    }
+                }
+
+                if !onDemandIDs.isEmpty {
+                    Rectangle()
+                        .fill(palette.lineStrong)
+                        .frame(width: KM.Stroke.regular, height: 14)
+                        .padding(.horizontal, KM.Space.xxs)
+
+                    ForEach(onDemandIDs, id: \.self) { layerID in
                         if let layer = keymap.layers[layerID] {
                             layerTabChip(
                                 layer: layer,
-                                badge: layerID == keymap.baseLayerID ? L10n.tr("layer.badge.base") : nil
+                                badge: keymap.onDemandRoleBadge(for: layerID)
                             )
                         }
                     }
-
-                    if !onDemandIDs.isEmpty {
-                        Rectangle()
-                            .fill(palette.lineStrong)
-                            .frame(width: KM.Stroke.regular, height: 14)
-                            .padding(.horizontal, KM.Space.xxs)
-
-                        ForEach(onDemandIDs, id: \.self) { layerID in
-                            if let layer = keymap.layers[layerID] {
-                                layerTabChip(
-                                    layer: layer,
-                                    badge: keymap.onDemandRoleBadge(for: layerID)
-                                )
-                            }
-                        }
-                    }
                 }
-                .padding(KM.Layout.tabBarInset)
-                .background(
-                    RoundedRectangle(cornerRadius: KM.Layout.tabBarOuterRadius, style: .continuous)
-                        .fill(palette.surface)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: KM.Layout.tabBarOuterRadius, style: .continuous)
-                                .strokeBorder(palette.line, lineWidth: KM.Stroke.hairline)
-                        )
-                )
             }
 
             Spacer(minLength: KM.Space.xs)

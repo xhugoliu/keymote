@@ -185,7 +185,7 @@ public enum ProfilePatchEncoder {
             root["toolFallbackKeys"] = fallbackPatch
         }
 
-        // 10. tools (gridPointer & virtualKeyboard incremental diff + lossless passthrough)
+        // 10. tools (gridPointer, virtualKeyboard & toolPalette incremental diff + lossless passthrough)
         var toolsPatch: [String: Any] = [:]
         let gpPatch = diffGridPointer(profile.gridPointer, base: base.gridPointer)
         if !gpPatch.isEmpty {
@@ -194,6 +194,10 @@ public enum ProfilePatchEncoder {
         let vkPatch = diffVirtualKeyboard(profile.virtualKeyboard, base: base.virtualKeyboard)
         if !vkPatch.isEmpty {
             toolsPatch["virtualKeyboard"] = vkPatch
+        }
+        let tpPatch = diffToolPalette(profile.toolPalette, base: base.toolPalette)
+        if !tpPatch.isEmpty {
+            toolsPatch["toolPalette"] = tpPatch
         }
         if !toolsPatch.isEmpty {
             root["tools"] = toolsPatch
@@ -388,6 +392,66 @@ public enum ProfilePatchEncoder {
             }
 
             // `ProfileCodec` preserves base order minus deleted, then appends newly added keys in sorted ID order.
+            let expectedOrder = base.pages.map(\.id).filter { !deletedIDs.contains($0) } + addedIDs.sorted()
+            let actualOrder = current.pages.map(\.id)
+            if actualOrder != expectedOrder {
+                obj["pageOrder"] = actualOrder
+            }
+        }
+
+        return obj
+    }
+
+    private static func diffToolPalette(_ current: ToolPaletteConfig, base: ToolPaletteConfig) -> [String: Any] {
+        var obj: [String: Any] = [:]
+        if current.rememberLastSelection != base.rememberLastSelection { obj["rememberLastSelection"] = current.rememberLastSelection }
+        if current.confirmKey != base.confirmKey { obj["confirmKey"] = current.confirmKey.rawValue }
+        if current.keepOpenTriggerKey != base.keepOpenTriggerKey { obj["keepOpenTriggerKey"] = current.keepOpenTriggerKey?.rawValue ?? NSNull() }
+        if current.closeKey != base.closeKey { obj["closeKey"] = current.closeKey.rawValue }
+        if current.altCloseKey != base.altCloseKey { obj["altCloseKey"] = current.altCloseKey?.rawValue ?? NSNull() }
+        if current.prevPageKey != base.prevPageKey { obj["prevPageKey"] = current.prevPageKey.rawValue }
+        if current.nextPageKey != base.nextPageKey { obj["nextPageKey"] = current.nextPageKey.rawValue }
+        if current.nextMonitorKey != base.nextMonitorKey { obj["nextMonitorKey"] = current.nextMonitorKey.rawValue }
+        if current.repeatDelayMs != base.repeatDelayMs { obj["repeatDelayMs"] = current.repeatDelayMs }
+        if current.repeatIntervalMs != base.repeatIntervalMs { obj["repeatIntervalMs"] = current.repeatIntervalMs }
+
+        if current.pages != base.pages {
+            let baseByID = Dictionary(uniqueKeysWithValues: base.pages.map { ($0.id, $0) })
+            let currentByID = Dictionary(uniqueKeysWithValues: current.pages.map { ($0.id, $0) })
+
+            var pagesMap: [String: Any] = [:]
+            var deletedIDs = Set<String>()
+            var addedIDs: [String] = []
+
+            for basePage in base.pages where currentByID[basePage.id] == nil {
+                pagesMap[basePage.id] = NSNull()
+                deletedIDs.insert(basePage.id)
+            }
+
+            for page in current.pages {
+                if let basePage = baseByID[page.id] {
+                    if page == basePage { continue }
+                    var patchPage: [String: Any] = [:]
+                    if page.name != basePage.name { patchPage["name"] = page.name }
+                    if page.columns != basePage.columns { patchPage["columns"] = page.columns }
+                    if page.items != basePage.items {
+                        patchPage["items"] = page.items.map(ProfileCodec.encodeToolPaletteItem)
+                    }
+                    if !patchPage.isEmpty {
+                        pagesMap[page.id] = patchPage
+                    }
+                } else {
+                    addedIDs.append(page.id)
+                    var fullPage = ProfileCodec.encodeToolPalettePage(page)
+                    fullPage.removeValue(forKey: "id")
+                    pagesMap[page.id] = fullPage
+                }
+            }
+
+            if !pagesMap.isEmpty {
+                obj["pages"] = pagesMap
+            }
+
             let expectedOrder = base.pages.map(\.id).filter { !deletedIDs.contains($0) } + addedIDs.sorted()
             let actualOrder = current.pages.map(\.id)
             if actualOrder != expectedOrder {

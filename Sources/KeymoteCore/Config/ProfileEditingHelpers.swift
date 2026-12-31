@@ -113,6 +113,11 @@ public extension KeymoteProfile {
                 }
             }
         }
+        for page in toolPalette.pages {
+            for item in page.items where Self.actionReferencesLayer(item.action, target: layerID) {
+                refs.append(L10n.tr("ref.paletteItem", page.displayName, item.displayTitle))
+            }
+        }
         return refs
     }
 
@@ -174,6 +179,22 @@ public extension KeymoteProfile {
                     cells: cells
                 )
             }
+        }
+
+        for pIdx in toolPalette.pages.indices {
+            var items = toolPalette.pages[pIdx].items
+            items.removeAll { Self.actionReferencesLayer($0.action, target: layerID) }
+            if items.isEmpty && !toolPalette.pages[pIdx].items.isEmpty {
+                items = [
+                    ToolPaletteItem(
+                        id: "fallback_base",
+                        title: "Base Layer",
+                        action: .engine(.resetLayer),
+                        dismissAfterTrigger: true
+                    )
+                ]
+            }
+            toolPalette.pages[pIdx].items = items
         }
         return true
     }
@@ -258,6 +279,16 @@ public extension KeymoteProfile {
                     cols: page.cols,
                     cells: cells
                 )
+            }
+        }
+
+        for pIdx in toolPalette.pages.indices {
+            for iIdx in toolPalette.pages[pIdx].items.indices {
+                let currentAction = toolPalette.pages[pIdx].items[iIdx].action
+                let rewritten = Self.rewritingLayerReference(currentAction, from: oldID, to: cleanNewID)
+                if rewritten != currentAction {
+                    toolPalette.pages[pIdx].items[iIdx].action = rewritten
+                }
             }
         }
         return true
@@ -626,5 +657,60 @@ public extension VirtualKeyboardConfig {
     /// Looks up the built-in default specification for `pageID` (if it is one of the 5 stock pages).
     static func builtinPage(id: String) -> VirtualKeyboardPageSpec? {
         rc003Default().pages.first { $0.id == id }
+    }
+}
+
+// MARK: - Tool Palette Visual Editing Helpers
+
+public extension ToolPaletteConfig {
+    /// Generates a unique slug page ID from a user-friendly page name.
+    func nextAvailablePageID(suggestedName: String) -> String {
+        let asciiSlug = suggestedName
+            .lowercased()
+            .unicodeScalars
+            .map { CharacterSet.alphanumerics.contains($0) ? String($0) : "_" }
+            .joined()
+            .replacingOccurrences(of: "_+", with: "_", options: .regularExpression)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "_"))
+
+        let existing = Set(pages.map(\.id))
+        let prefix = asciiSlug.isEmpty ? "group" : asciiSlug
+        if !existing.contains(prefix) {
+            return prefix
+        }
+        var idx = 2
+        while existing.contains("\(prefix)_\(idx)") {
+            idx += 1
+        }
+        return "\(prefix)_\(idx)"
+    }
+
+    /// Looks up the built-in default page specification by ID.
+    static func builtinPage(id: String) -> ToolPalettePageSpec? {
+        rc003Default().pages.first { $0.id == id }
+    }
+}
+
+public extension ToolPalettePageSpec {
+    /// Generates a unique slug item ID within this page.
+    func nextAvailableItemID(suggestedTitle: String) -> String {
+        let asciiSlug = suggestedTitle
+            .lowercased()
+            .unicodeScalars
+            .map { CharacterSet.alphanumerics.contains($0) ? String($0) : "_" }
+            .joined()
+            .replacingOccurrences(of: "_+", with: "_", options: .regularExpression)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "_"))
+
+        let existing = Set(items.map(\.id))
+        let prefix = asciiSlug.isEmpty ? "item" : asciiSlug
+        if !existing.contains(prefix) {
+            return prefix
+        }
+        var idx = 2
+        while existing.contains("\(prefix)_\(idx)") {
+            idx += 1
+        }
+        return "\(prefix)_\(idx)"
     }
 }

@@ -114,6 +114,7 @@ public enum ProfileJSONSchema {
                     "properties": [
                         "gridPointer": ["$ref": "#/$defs/GridPointerToolConfig"],
                         "virtualKeyboard": ["$ref": "#/$defs/VirtualKeyboardToolConfig"],
+                        "toolPalette": ["$ref": "#/$defs/ToolPaletteToolConfig"],
                     ],
                 ],
             ],
@@ -269,7 +270,7 @@ public enum ProfileJSONSchema {
                                 "layer": ["type": "string"],
                                 "step": ["type": "integer"],
                                 "timeoutMs": ["type": "integer", "minimum": 1],
-                                "tool": ["type": "string", "enum": ["gridPointer", "virtualKeyboard", "appSwitcher"]],
+                                "tool": ["type": "string", "enum": ["gridPointer", "virtualKeyboard", "appSwitcher", "toolPalette"]],
                                 "defaultDelayMs": ["type": "integer", "minimum": 0],
                                 "steps": ["type": "array"],
                             ],
@@ -476,6 +477,73 @@ public enum ProfileJSONSchema {
                         "homeHoldModifier": ["type": "string", "enum": modifierTokens],
                         "prevPageHoldModifier": ["type": "string", "enum": modifierTokens],
                         "nextPageHoldModifier": ["type": "string", "enum": modifierTokens],
+                    ],
+                ],
+                "ToolPaletteItem": [
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["action"],
+                    "properties": [
+                        "id": ["type": "string", "minLength": 1],
+                        "title": ["type": "string", "minLength": 1],
+                        "subtitle": ["type": ["string", "null"]],
+                        "symbolName": ["type": ["string", "null"]],
+                        "action": ["$ref": "#/$defs/Action"],
+                        "dismissAfterTrigger": ["type": "boolean", "default": true],
+                    ],
+                ],
+                "ToolPalettePage": [
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": [
+                        "id": ["type": "string", "minLength": 1],
+                        "name": ["type": "string", "minLength": 1],
+                        "columns": ["type": "integer", "minimum": 1, "maximum": 5, "default": 3],
+                        "items": [
+                            "type": "array",
+                            "minItems": 1,
+                            "items": ["$ref": "#/$defs/ToolPaletteItem"],
+                        ],
+                    ],
+                ],
+                "ToolPaletteToolConfig": [
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": [
+                        "pageOrder": [
+                            "type": "array",
+                            "items": ["type": "string", "minLength": 1],
+                            "description": "Ordered list of Tool Palette page IDs.",
+                        ],
+                        "pages": [
+                            "oneOf": [
+                                [
+                                    "type": "object",
+                                    "description": "Map of page ID to ToolPalettePage override (or null to hide a built-in page).",
+                                    "additionalProperties": [
+                                        "oneOf": [
+                                            ["type": "null"],
+                                            ["$ref": "#/$defs/ToolPalettePage"],
+                                        ],
+                                    ],
+                                ],
+                                [
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": ["$ref": "#/$defs/ToolPalettePage"],
+                                ],
+                            ],
+                        ],
+                        "rememberLastSelection": ["type": "boolean", "default": true],
+                        "confirmKey": ["$ref": "#/$defs/KeyID"],
+                        "keepOpenTriggerKey": ["oneOf": [["type": "null"], ["$ref": "#/$defs/KeyID"]]],
+                        "closeKey": ["$ref": "#/$defs/KeyID"],
+                        "altCloseKey": ["oneOf": [["type": "null"], ["$ref": "#/$defs/KeyID"]]],
+                        "prevPageKey": ["$ref": "#/$defs/KeyID"],
+                        "nextPageKey": ["$ref": "#/$defs/KeyID"],
+                        "nextMonitorKey": ["$ref": "#/$defs/KeyID"],
+                        "repeatDelayMs": ["type": "integer", "minimum": 1],
+                        "repeatIntervalMs": ["type": "integer", "minimum": 1],
                     ],
                 ],
             ],

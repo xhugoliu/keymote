@@ -64,7 +64,11 @@ final class GridPointerController: ToolRouter, @unchecked Sendable {
         }
     }
 
-    func updateToolConfigs(gridPointer: GridPointerConfig, virtualKeyboard: VirtualKeyboardConfig) {
+    func updateToolConfigs(
+        gridPointer: GridPointerConfig,
+        virtualKeyboard: VirtualKeyboardConfig,
+        toolPalette: ToolPaletteConfig
+    ) {
         DispatchQueue.main.async { [weak self] in
             self?.config = gridPointer
         }

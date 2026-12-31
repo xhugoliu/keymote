@@ -225,6 +225,7 @@ public enum ProfileCodec {
         root["tools"] = [
             "gridPointer": encodeGridPointerConfig(profile.gridPointer),
             "virtualKeyboard": encodeVirtualKeyboardConfig(profile.virtualKeyboard),
+            "toolPalette": encodeToolPaletteConfig(profile.toolPalette),
         ]
 
         let data = try JSONSerialization.data(
@@ -612,6 +613,12 @@ public enum ProfileCodec {
                         } else {
                             ctx.error("tools.virtualKeyboard", L10n.tr("diag.codec.mustBeObject"))
                         }
+                    case "toolPalette":
+                        if let tpDict = dict[toolKey] as? [String: Any] {
+                            applyToolPaletteOverlay(tpDict, into: &profile.toolPalette, ctx: &ctx)
+                        } else {
+                            ctx.error("tools.toolPalette", L10n.tr("diag.codec.mustBeObject"))
+                        }
                     default:
                         ctx.warning("tools.\(toolKey)", L10n.tr("diag.codec.unknownToolConfig", toolKey))
                     }
@@ -981,6 +988,277 @@ public enum ProfileCodec {
                 ctx.error("tools.virtualKeyboard.nextPageHoldModifier", L10n.tr("diag.codec.invalidModifierName"))
             }
         }
+    }
+
+    private static func applyToolPaletteOverlay(
+        _ dict: [String: Any],
+        into tp: inout ToolPaletteConfig,
+        ctx: inout ParseContext
+    ) {
+        let allowed: Set<String> = [
+            "pageOrder", "pages", "rememberLastSelection",
+            "confirmKey", "keepOpenTriggerKey", "closeKey", "altCloseKey",
+            "prevPageKey", "nextPageKey", "nextMonitorKey",
+            "repeatDelayMs", "repeatIntervalMs",
+        ]
+        for k in dict.keys.sorted() where !allowed.contains(k) {
+            ctx.warning("tools.toolPalette.\(k)", L10n.tr("diag.codec.unknownField", k))
+        }
+        if let rawPages = dict["pages"] {
+            applyToolPalettePagesOverlay(rawPages, into: &tp.pages, ctx: &ctx)
+        }
+        if let rawOrder = dict["pageOrder"] {
+            applyToolPalettePageOrder(rawOrder, into: &tp.pages, ctx: &ctx)
+        }
+        if let v = dict["rememberLastSelection"] {
+            if let b = asBool(v) { tp.rememberLastSelection = b } else { ctx.error("tools.toolPalette.rememberLastSelection", L10n.tr("diag.codec.mustBeBool")) }
+        }
+        if let v = dict["confirmKey"] {
+            if let s = v as? String, !s.isEmpty { tp.confirmKey = KeyID(s) } else { ctx.error("tools.toolPalette.confirmKey", L10n.tr("diag.codec.mustBeNonEmptyKeyName")) }
+        }
+        if let v = dict["keepOpenTriggerKey"] {
+            if v is NSNull {
+                tp.keepOpenTriggerKey = nil
+            } else if let s = v as? String, !s.isEmpty {
+                tp.keepOpenTriggerKey = KeyID(s)
+            } else {
+                ctx.error("tools.toolPalette.keepOpenTriggerKey", L10n.tr("diag.codec.mustBeNonEmptyKeyOrNull"))
+            }
+        }
+        if let v = dict["closeKey"] {
+            if let s = v as? String, !s.isEmpty { tp.closeKey = KeyID(s) } else { ctx.error("tools.toolPalette.closeKey", L10n.tr("diag.codec.mustBeNonEmptyKeyName")) }
+        }
+        if let v = dict["altCloseKey"] {
+            if v is NSNull {
+                tp.altCloseKey = nil
+            } else if let s = v as? String, !s.isEmpty {
+                tp.altCloseKey = KeyID(s)
+            } else {
+                ctx.error("tools.toolPalette.altCloseKey", L10n.tr("diag.codec.mustBeNonEmptyKeyOrNull"))
+            }
+        }
+        if let v = dict["prevPageKey"] {
+            if let s = v as? String, !s.isEmpty { tp.prevPageKey = KeyID(s) } else { ctx.error("tools.toolPalette.prevPageKey", L10n.tr("diag.codec.mustBeNonEmptyKeyName")) }
+        }
+        if let v = dict["nextPageKey"] {
+            if let s = v as? String, !s.isEmpty { tp.nextPageKey = KeyID(s) } else { ctx.error("tools.toolPalette.nextPageKey", L10n.tr("diag.codec.mustBeNonEmptyKeyName")) }
+        }
+        if let v = dict["nextMonitorKey"] {
+            if let s = v as? String, !s.isEmpty { tp.nextMonitorKey = KeyID(s) } else { ctx.error("tools.toolPalette.nextMonitorKey", L10n.tr("diag.codec.mustBeNonEmptyKeyName")) }
+        }
+        if let v = dict["repeatDelayMs"] {
+            if let n = asInt(v), n >= 1 { tp.repeatDelayMs = n } else { ctx.error("tools.toolPalette.repeatDelayMs", L10n.tr("diag.codec.mustBePositiveInt")) }
+        }
+        if let v = dict["repeatIntervalMs"] {
+            if let n = asInt(v), n >= 1 { tp.repeatIntervalMs = n } else { ctx.error("tools.toolPalette.repeatIntervalMs", L10n.tr("diag.codec.mustBePositiveInt")) }
+        }
+    }
+
+    private static func applyToolPalettePagesOverlay(
+        _ raw: Any,
+        into pages: inout [ToolPalettePageSpec],
+        ctx: inout ParseContext
+    ) {
+        if let arr = raw as? [Any] {
+            var replaced: [ToolPalettePageSpec] = []
+            for (idx, item) in arr.enumerated() {
+                let pPath = "tools.toolPalette.pages[\(idx)]"
+                guard let obj = item as? [String: Any] else {
+                    ctx.error(pPath, L10n.tr("diag.codec.pageMustBeObject"))
+                    continue
+                }
+                guard let id = obj["id"] as? String, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    ctx.error("\(pPath).id", L10n.tr("diag.codec.pageNeedsID"))
+                    continue
+                }
+                if let parsed = parseToolPalettePage(id: id, dict: obj, existing: nil, path: pPath, ctx: &ctx) {
+                    replaced.append(parsed)
+                }
+            }
+            pages = replaced
+            return
+        }
+
+        guard let map = raw as? [String: Any] else {
+            ctx.error("tools.toolPalette.pages", L10n.tr("diag.codec.pagesMustBeMapOrArray"))
+            return
+        }
+
+        for pageID in map.keys.sorted() {
+            let pPath = "tools.toolPalette.pages.\(pageID)"
+            let val = map[pageID]
+            if val is NSNull {
+                pages.removeAll { $0.id == pageID }
+                continue
+            }
+            guard let obj = val as? [String: Any] else {
+                ctx.error(pPath, L10n.tr("diag.codec.pageMustBeObjectOrNull"))
+                continue
+            }
+            let existingIdx = pages.firstIndex { $0.id == pageID }
+            let existing = existingIdx.map { pages[$0] }
+            if let merged = parseToolPalettePage(id: pageID, dict: obj, existing: existing, path: pPath, ctx: &ctx) {
+                if let idx = existingIdx {
+                    pages[idx] = merged
+                } else {
+                    pages.append(merged)
+                }
+            }
+        }
+    }
+
+    private static func applyToolPalettePageOrder(
+        _ raw: Any,
+        into pages: inout [ToolPalettePageSpec],
+        ctx: inout ParseContext
+    ) {
+        guard let arr = raw as? [Any] else {
+            ctx.error("tools.toolPalette.pageOrder", L10n.tr("diag.codec.pageOrderMustBeStringArray"))
+            return
+        }
+        let byID = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0) })
+        var ordered: [ToolPalettePageSpec] = []
+        var seen = Set<String>()
+        for (idx, item) in arr.enumerated() {
+            guard let id = item as? String, !id.isEmpty else {
+                ctx.error("tools.toolPalette.pageOrder[\(idx)]", L10n.tr("diag.codec.pageIDNonEmpty"))
+                continue
+            }
+            guard let page = byID[id] else {
+                ctx.error("tools.toolPalette.pageOrder[\(idx)]", L10n.tr("diag.codec.pageNotFound", id))
+                continue
+            }
+            if seen.insert(id).inserted {
+                ordered.append(page)
+            }
+        }
+        pages = ordered
+    }
+
+    private static func parseToolPalettePage(
+        id: String,
+        dict: [String: Any],
+        existing: ToolPalettePageSpec?,
+        path: String,
+        ctx: inout ParseContext
+    ) -> ToolPalettePageSpec? {
+        let allowed: Set<String> = ["id", "name", "columns", "items"]
+        for k in dict.keys.sorted() where !allowed.contains(k) {
+            ctx.warning("\(path).\(k)", L10n.tr("diag.codec.unknownField", k))
+        }
+
+        var name = existing?.name ?? id
+        if let rawName = dict["name"] {
+            if let s = rawName as? String {
+                name = s
+            } else {
+                ctx.error("\(path).name", L10n.tr("diag.codec.mustBeString"))
+            }
+        }
+
+        var columns = existing?.columns ?? 3
+        if let rawCols = dict["columns"] {
+            if let n = asInt(rawCols), n >= 1 && n <= 5 {
+                columns = n
+            } else {
+                ctx.error("\(path).columns", L10n.tr("diag.codec.paletteColsRange"))
+            }
+        }
+
+        var items = existing?.items ?? []
+        if let rawItems = dict["items"] {
+            guard let arr = rawItems as? [Any] else {
+                ctx.error("\(path).items", L10n.tr("diag.codec.mustBeArray"))
+                return nil
+            }
+            var parsedItems: [ToolPaletteItem] = []
+            for (idx, itemRaw) in arr.enumerated() {
+                if let parsed = parseToolPaletteItem(itemRaw, index: idx, path: "\(path).items[\(idx)]", ctx: &ctx) {
+                    parsedItems.append(parsed)
+                }
+            }
+            items = parsedItems
+        } else if existing == nil {
+            ctx.error("\(path).items", L10n.tr("diag.codec.paletteNewPageNeedsItems"))
+            return nil
+        }
+
+        return ToolPalettePageSpec(id: id, name: name, columns: columns, items: items)
+    }
+
+    private static func parseToolPaletteItem(
+        _ raw: Any,
+        index: Int,
+        path: String,
+        ctx: inout ParseContext
+    ) -> ToolPaletteItem? {
+        guard let obj = raw as? [String: Any] else {
+            ctx.error(path, L10n.tr("diag.codec.mustBeObject"))
+            return nil
+        }
+        let allowed: Set<String> = ["id", "title", "subtitle", "symbolName", "action", "dismissAfterTrigger"]
+        for k in obj.keys.sorted() where !allowed.contains(k) {
+            ctx.warning("\(path).\(k)", L10n.tr("diag.codec.unknownField", k))
+        }
+        guard let rawAction = obj["action"],
+              let action = parseAction(rawAction, path: "\(path).action", ctx: &ctx) else {
+            if obj["action"] == nil {
+                ctx.error("\(path).action", L10n.tr("diag.codec.paletteItemNeedsAction"))
+            }
+            return nil
+        }
+
+        let title: String
+        if let rawTitle = obj["title"] {
+            if let s = rawTitle as? String {
+                title = s
+            } else {
+                ctx.error("\(path).title", L10n.tr("diag.codec.mustBeString"))
+                return nil
+            }
+        } else {
+            title = action.defaultHUDLabel
+        }
+
+        let id: String
+        if let rawID = obj["id"], !(rawID is NSNull) {
+            if let s = rawID as? String, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                id = s
+            } else {
+                ctx.error("\(path).id", L10n.tr("diag.codec.mustBeNonEmptyString"))
+                return nil
+            }
+        } else {
+            id = "item_\(index + 1)"
+        }
+
+        var subtitle: String?
+        if let rawSub = obj["subtitle"], !(rawSub is NSNull) {
+            if let s = rawSub as? String { subtitle = s } else { ctx.error("\(path).subtitle", L10n.tr("diag.codec.mustBeString")) }
+        }
+
+        var symbolName: String?
+        if let rawSym = obj["symbolName"], !(rawSym is NSNull) {
+            if let s = rawSym as? String { symbolName = s } else { ctx.error("\(path).symbolName", L10n.tr("diag.codec.mustBeString")) }
+        }
+
+        var dismissAfterTrigger = true
+        if let rawDismiss = obj["dismissAfterTrigger"], !(rawDismiss is NSNull) {
+            if let b = asBool(rawDismiss) {
+                dismissAfterTrigger = b
+            } else {
+                ctx.error("\(path).dismissAfterTrigger", L10n.tr("diag.codec.mustBeBool"))
+            }
+        }
+
+        return ToolPaletteItem(
+            id: id,
+            title: title,
+            subtitle: subtitle,
+            symbolName: symbolName,
+            action: action,
+            dismissAfterTrigger: dismissAfterTrigger
+        )
     }
 
     // MARK: - Bindings, HoldAction & Action Parsers
@@ -1858,6 +2136,50 @@ public enum ProfileCodec {
             "prevPageHoldModifier": KeyChordDSL.formatModifier(v.prevPageHoldModifier),
             "nextPageHoldModifier": KeyChordDSL.formatModifier(v.nextPageHoldModifier),
         ]
+    }
+
+    internal static func encodeToolPaletteConfig(_ tp: ToolPaletteConfig) -> [String: Any] {
+        [
+            "pageOrder": tp.pages.map(\.id),
+            "pages": tp.pages.map(encodeToolPalettePage),
+            "rememberLastSelection": tp.rememberLastSelection,
+            "confirmKey": tp.confirmKey.rawValue,
+            "keepOpenTriggerKey": tp.keepOpenTriggerKey?.rawValue ?? NSNull(),
+            "closeKey": tp.closeKey.rawValue,
+            "altCloseKey": tp.altCloseKey?.rawValue ?? NSNull(),
+            "prevPageKey": tp.prevPageKey.rawValue,
+            "nextPageKey": tp.nextPageKey.rawValue,
+            "nextMonitorKey": tp.nextMonitorKey.rawValue,
+            "repeatDelayMs": tp.repeatDelayMs,
+            "repeatIntervalMs": tp.repeatIntervalMs,
+        ]
+    }
+
+    internal static func encodeToolPalettePage(_ page: ToolPalettePageSpec) -> [String: Any] {
+        [
+            "id": page.id,
+            "name": page.name,
+            "columns": page.columns,
+            "items": page.items.map(encodeToolPaletteItem),
+        ]
+    }
+
+    internal static func encodeToolPaletteItem(_ item: ToolPaletteItem) -> [String: Any] {
+        var obj: [String: Any] = [
+            "id": item.id,
+            "title": item.title,
+            "action": encodeAction(item.action),
+        ]
+        if let sub = item.subtitle, !sub.isEmpty {
+            obj["subtitle"] = sub
+        }
+        if let sym = item.symbolName, !sym.isEmpty {
+            obj["symbolName"] = sym
+        }
+        if !item.dismissAfterTrigger {
+            obj["dismissAfterTrigger"] = false
+        }
+        return obj
     }
 
     // MARK: - Grid Pointer Levels & Virtual Keyboard Pages Parsers / Encoders

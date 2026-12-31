@@ -256,14 +256,18 @@ struct ProfileConfigTests {
             #expect(safariItem.roleBadge == "App")
         }
 
-        // Reloading profile closes any open tool and updates toolReferences
+        // Reloading profile closes any open tool and keeps all 4 built-in toolReferences (including Tool Palette)
         _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: 200_000_000)))
         _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: 240_000_000)))
+        _ = engine.handle(.timerFired(.doubleTap, atNs: 440_000_000))
         #expect(engine.activeToolID == .virtualKeyboard)
-        let reloadOut = engine.handle(.reloadProfile(KeymoteProfile.builtinDefault(), atNs: 300_000_000))
+        let reloadOut = engine.handle(.reloadProfile(KeymoteProfile.builtinDefault(), atNs: 500_000_000))
         #expect(reloadOut.effects.contains(.closeTool(.virtualKeyboard)))
         #expect(reloadOut.hud.activeToolID == nil)
         #expect(reloadOut.hud.availableLayers.map(\.id) == [.window, .tab, .media])
+        #expect(reloadOut.hud.availableTools.map(\.id) == [.gridPointer, .virtualKeyboard, .toolPalette, .appSwitcher])
+        let locOut = engine.handle(.refreshLocalization(profile: KeymoteProfile.builtinDefault()))
+        #expect(locOut.hud.availableTools.map(\.id) == [.gridPointer, .virtualKeyboard, .toolPalette, .appSwitcher])
     }
 
     @Test("语义校验捕获非法引用、删除 baseLayer、非法速度曲线，并对外部命令与预留字段产出警告")

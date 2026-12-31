@@ -639,7 +639,11 @@ public final class KeymoteRuntime: @unchecked Sendable {
         executor.toolRouter = router
         if let router {
             let profile = currentProfile
-            router.updateToolConfigs(gridPointer: profile.gridPointer, virtualKeyboard: profile.virtualKeyboard)
+            router.updateToolConfigs(
+                gridPointer: profile.gridPointer,
+                virtualKeyboard: profile.virtualKeyboard,
+                toolPalette: profile.toolPalette
+            )
         }
     }
 
@@ -749,7 +753,8 @@ public final class KeymoteRuntime: @unchecked Sendable {
         voiceCoordinator.applyTimingConfig(profile.voiceTiming)
         executor.toolRouter?.updateToolConfigs(
             gridPointer: profile.gridPointer,
-            virtualKeyboard: profile.virtualKeyboard
+            virtualKeyboard: profile.virtualKeyboard,
+            toolPalette: profile.toolPalette
         )
         emitSnapshotLocked()
     }

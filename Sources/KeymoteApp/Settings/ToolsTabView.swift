@@ -20,6 +20,8 @@ struct ToolsTabView: View {
                 GridPointerToolEditorView(viewModel: viewModel, palette: palette)
             case .virtualKeyboard:
                 VirtualKeyboardToolEditorView(viewModel: viewModel, palette: palette)
+            case .toolPalette:
+                ToolPaletteToolEditorView(viewModel: viewModel, palette: palette)
             case .appSwitcher:
                 appSwitcherEditor
             }
@@ -30,6 +32,7 @@ struct ToolsTabView: View {
 
     private var topToolBar: some View {
         let canReset = canResetSelectedTool
+        let isPalettePreviewOpen = (viewModel.snapshot.hud.activeToolID == .toolPalette)
 
         return HStack(spacing: KM.Space.md) {
             HStack(spacing: KM.Space.xxs) {
@@ -64,6 +67,19 @@ struct ToolsTabView: View {
 
             Spacer(minLength: KM.Space.sm)
 
+            if viewModel.selectedToolsSubtab == .toolPalette {
+                Button(isPalettePreviewOpen ? L10n.tr("paletteEditor.closePreview") : L10n.tr("paletteEditor.previewOverlay")) {
+                    if isPalettePreviewOpen {
+                        viewModel.appViewModel.runtime.closeActiveTool()
+                    } else {
+                        viewModel.flushPendingSaveImmediately()
+                        viewModel.appViewModel.runtime.performAction(.engine(.openTool(.toolPalette)))
+                    }
+                }
+                .buttonStyle(KMMonochromeButtonStyle(palette: palette, prominent: isPalettePreviewOpen, compact: true))
+                .fixedSize()
+            }
+
             Button(L10n.tr("toolsTab.resetTool")) {
                 resetSelectedTool()
             }
@@ -84,6 +100,9 @@ struct ToolsTabView: View {
         case .virtualKeyboard:
             return viewModel.draft.virtualKeyboard != builtin.virtualKeyboard
                 || (viewModel.draft.toolFallbackKeys[.virtualKeyboard] ?? []) != (builtin.toolFallbackKeys[.virtualKeyboard] ?? [])
+        case .toolPalette:
+            return viewModel.draft.toolPalette != builtin.toolPalette
+                || (viewModel.draft.toolFallbackKeys[.toolPalette] ?? []) != (builtin.toolFallbackKeys[.toolPalette] ?? [])
         case .appSwitcher:
             return (viewModel.draft.toolFallbackKeys[.appSwitcher] ?? []) != (builtin.toolFallbackKeys[.appSwitcher] ?? [])
         }
@@ -99,6 +118,9 @@ struct ToolsTabView: View {
             case .virtualKeyboard:
                 profile.virtualKeyboard = builtin.virtualKeyboard
                 profile.toolFallbackKeys[.virtualKeyboard] = builtin.toolFallbackKeys[.virtualKeyboard]
+            case .toolPalette:
+                profile.toolPalette = builtin.toolPalette
+                profile.toolFallbackKeys[.toolPalette] = builtin.toolFallbackKeys[.toolPalette]
             case .appSwitcher:
                 profile.toolFallbackKeys[.appSwitcher] = builtin.toolFallbackKeys[.appSwitcher]
             }

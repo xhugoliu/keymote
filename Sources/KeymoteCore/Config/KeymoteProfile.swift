@@ -79,6 +79,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
     public var toolFallbackKeys: [ToolID: Set<KeyID>]
     public var gridPointer: GridPointerConfig
     public var virtualKeyboard: VirtualKeyboardConfig
+    public var toolPalette: ToolPaletteConfig
     public var voiceTiming: VoiceTimingConfig
 
     public init(
@@ -89,6 +90,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
         toolFallbackKeys: [ToolID: Set<KeyID>] = DefaultKeymap.defaultToolFallbackKeys,
         gridPointer: GridPointerConfig = .rc003Default(),
         virtualKeyboard: VirtualKeyboardConfig = .rc003Default(),
+        toolPalette: ToolPaletteConfig = .rc003Default(),
         voiceTiming: VoiceTimingConfig = .default
     ) {
         self.schemaVersion = schemaVersion
@@ -98,6 +100,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
         self.toolFallbackKeys = toolFallbackKeys
         self.gridPointer = gridPointer
         self.virtualKeyboard = virtualKeyboard
+        self.toolPalette = toolPalette
         self.voiceTiming = voiceTiming
     }
 
@@ -110,6 +113,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
             toolFallbackKeys: DefaultKeymap.defaultToolFallbackKeys,
             gridPointer: .rc003Default(),
             virtualKeyboard: .rc003Default(),
+            toolPalette: .rc003Default(),
             voiceTiming: .default
         )
     }
@@ -159,6 +163,12 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
                 if case .action(let action, _) = cell.kind {
                     collect(from: action)
                 }
+            }
+        }
+
+        for page in toolPalette.pages {
+            for item in page.items {
+                collect(from: item.action)
             }
         }
 

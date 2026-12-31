@@ -3,7 +3,7 @@ import KeymoteCore
 import KeymoteMac
 
 /// Multiplexes `ToolRouter` calls across all registered built-in interactive tools
-/// (`ToolID.gridPointer`, `ToolID.virtualKeyboard`, and future tools).
+/// (`ToolID.gridPointer`, `ToolID.virtualKeyboard`, `ToolID.toolPalette`, `ToolID.appSwitcher`).
 final class ToolCoordinator: ToolRouter, @unchecked Sendable {
     private let handlers: [ToolID: ToolRouter]
 
@@ -23,9 +23,17 @@ final class ToolCoordinator: ToolRouter, @unchecked Sendable {
         handlers[toolID]?.handleToolKeyEdge(toolID: toolID, edge: edge)
     }
 
-    func updateToolConfigs(gridPointer: GridPointerConfig, virtualKeyboard: VirtualKeyboardConfig) {
+    func updateToolConfigs(
+        gridPointer: GridPointerConfig,
+        virtualKeyboard: VirtualKeyboardConfig,
+        toolPalette: ToolPaletteConfig
+    ) {
         for handler in handlers.values {
-            handler.updateToolConfigs(gridPointer: gridPointer, virtualKeyboard: virtualKeyboard)
+            handler.updateToolConfigs(
+                gridPointer: gridPointer,
+                virtualKeyboard: virtualKeyboard,
+                toolPalette: toolPalette
+            )
         }
     }
 }

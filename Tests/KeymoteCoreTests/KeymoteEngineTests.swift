@@ -649,36 +649,48 @@ struct KeymoteEngineTests {
         #expect(closeOut.hud.activeToolID == nil)
     }
 
-    @Test("全层 TV 键松手单击打开虚拟键盘、长按 220ms 打开应用切换并吞掉松手，断连自动关闭工具")
-    func defaultTVTapOpensVirtualKeyboardAndHoldOpensAppSwitcher() {
+    @Test("全层 TV 键单击打开虚拟键盘、双击打开工具盘、长按 220ms 打开应用切换并吞掉松手，断连自动关闭工具")
+    func defaultTVTapOpensVirtualKeyboardDoubleTapOpensPaletteAndHoldOpensAppSwitcher() {
         var engine = KeymoteEngine(keymap: DefaultKeymap.make())
 
         let tvDown = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(100))))
         #expect(tvDown.effects == [.scheduleTimer(.hold, fireAtNs: ms(320))])
         #expect(tvDown.hud.activeToolID == nil)
 
-        // Short release (< 220ms) opens Virtual Keyboard immediately (no doubleTap delay)
+        // Short release schedules 200ms doubleTap window; firing opens Virtual Keyboard
         let tvUp = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(150))))
-        #expect(tvUp.effects == [.cancelTimer(.hold), .openTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(30_150))])
-        #expect(tvUp.hud.activeToolID == .virtualKeyboard)
+        #expect(tvUp.effects == [.cancelTimer(.hold), .scheduleTimer(.doubleTap, fireAtNs: ms(350))])
+        let tvTap = engine.handle(.timerFired(.doubleTap, atNs: ms(350)))
+        #expect(tvTap.effects == [.openTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(30_350))])
+        #expect(tvTap.hud.activeToolID == .virtualKeyboard)
 
         // Subsequent key edges forward directly to Virtual Keyboard & refresh 30s idle timer
-        let arrowEdge = PhysicalKeyEdge(key: .right, kind: .down, timestampNs: ms(200))
+        let arrowEdge = PhysicalKeyEdge(key: .right, kind: .down, timestampNs: ms(400))
         let fwd = engine.handle(.keyEdge(arrowEdge))
-        #expect(fwd.effects == [.forwardToTool(toolID: .virtualKeyboard, edge: arrowEdge), .scheduleTimer(.overlayIdle, fireAtNs: ms(30_200))])
+        #expect(fwd.effects == [.forwardToTool(toolID: .virtualKeyboard, edge: arrowEdge), .scheduleTimer(.overlayIdle, fireAtNs: ms(30_400))])
 
         // Disconnect closes active tool automatically to prevent stuck timers/modifiers
         let disc = engine.handle(.deviceDisconnected(atNs: ms(500)))
         #expect(disc.effects == [.closeTool(.virtualKeyboard), .cancelTimer(.overlayIdle)])
         #expect(disc.hud.activeToolID == nil)
 
+        // Double-tap TV opens Tool Palette immediately on second press & swallows second release
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(550))))
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(580))))
+        let tvDouble = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(640))))
+        #expect(tvDouble.effects == [.cancelTimer(.doubleTap), .openTool(.toolPalette), .scheduleTimer(.overlayIdle, fireAtNs: ms(30_640))])
+        #expect(tvDouble.hud.activeToolID == .toolPalette)
+        let tvDoubleUp = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(660))))
+        #expect(tvDoubleUp.effects.isEmpty)
+        _ = engine.handle(.closeTool(atNs: ms(680)))
+
         // Hold TV (>= 220ms) on Tab layer opens App Switcher & swallows release
-        _ = engine.handle(.selectLayer(.tab, atNs: ms(600)))
-        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(700))))
-        let tvHold = engine.handle(.timerFired(.hold, atNs: ms(920)))
-        #expect(tvHold.effects == [.openTool(.appSwitcher), .scheduleTimer(.overlayIdle, fireAtNs: ms(30_920))])
+        _ = engine.handle(.selectLayer(.tab, atNs: ms(700)))
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(750))))
+        let tvHold = engine.handle(.timerFired(.hold, atNs: ms(970)))
+        #expect(tvHold.effects == [.openTool(.appSwitcher), .scheduleTimer(.overlayIdle, fireAtNs: ms(30_970))])
         #expect(tvHold.hud.activeToolID == .appSwitcher)
-        let tvHoldUp = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(960))))
+        let tvHoldUp = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(1010))))
         #expect(tvHoldUp.effects.isEmpty)
     }
 
@@ -843,10 +855,11 @@ struct KeymoteEngineTests {
         #expect(homeHold.effects == [.performAction(.mediaKey(.mute))])
         _ = engine.handle(.keyEdge(.init(key: .home, kind: .up, timestampNs: ms(2820))))
 
-        // Global anchors: TV tap opens Virtual Keyboard on release (and hold opens App Switcher)
+        // Global anchors: TV tap opens Virtual Keyboard, doubleTap opens Tool Palette, hold opens App Switcher
         _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(3000))))
-        let tvOpen = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(3040))))
-        #expect(tvOpen.effects == [.cancelTimer(.hold), .openTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(33_040))])
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(3040))))
+        let tvOpen = engine.handle(.timerFired(.doubleTap, atNs: ms(3240)))
+        #expect(tvOpen.effects == [.openTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(33_240))])
     }
 
     @Test("总览全量接管：支持十字盘/音±浏览层与工具、↑↓跳组、OK 切层或启动工具、返回/电源关闭不漏键")
@@ -854,7 +867,7 @@ struct KeymoteEngineTests {
         L10n.withLanguage(.zhHans) {
             var engine = KeymoteEngine(keymap: DefaultKeymap.make())
             #expect(!engine.hudSnapshot.showOverview)
-            #expect(engine.hudSnapshot.availableTools.map(\.id) == [.gridPointer, .virtualKeyboard, .appSwitcher])
+            #expect(engine.hudSnapshot.availableTools.map(\.id) == [.gridPointer, .virtualKeyboard, .toolPalette, .appSwitcher])
 
             // 1. Long press Power -> enters interactive Overview takeover on active layer (.window)
             let downOut = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(100))))
@@ -887,6 +900,8 @@ struct KeymoteEngineTests {
             #expect(holdOn.hud.keySummaries[.voice]?.doubleTapMs == 200)
             #expect(holdOn.hud.keySummaries[.voice]?.holdMs == 220)
             #expect(holdOn.hud.keySummaries[.tv]?.tapLabel == "虚拟键盘")
+            #expect(holdOn.hud.keySummaries[.tv]?.doubleTapLabel == "工具盘")
+            #expect(holdOn.hud.keySummaries[.tv]?.doubleTapMs == 200)
             #expect(holdOn.hud.keySummaries[.tv]?.holdLabel == "应用切换")
             #expect(holdOn.hud.keySummaries[.tv]?.holdMs == 220)
 
@@ -1032,38 +1047,39 @@ struct KeymoteEngineTests {
         _ = engine.handle(.selectLayer(.window, atNs: ms(900)))
         _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(950))))
         _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(990))))
+        _ = engine.handle(.timerFired(.doubleTap, atNs: ms(1190)))
         #expect(engine.activeToolID == .virtualKeyboard)
 
-        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(1050))))
-        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(1100))))
-        let vkVoiceDouble = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(1180))))
+        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(1250))))
+        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(1300))))
+        let vkVoiceDouble = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(1380))))
         #expect(vkVoiceDouble.effects == [
             .cancelTimer(.doubleTap),
             .performAction(.cycleVoiceMicSource),
-            .scheduleTimer(.overlayIdle, fireAtNs: ms(31_180)),
+            .scheduleTimer(.overlayIdle, fireAtNs: ms(31_380)),
         ])
         #expect(vkVoiceDouble.hud.activeToolID == .virtualKeyboard)
-        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(1220))))
+        _ = engine.handle(.keyEdge(.init(key: .voice, kind: .up, timestampNs: ms(1420))))
 
         // 3. Inside Virtual Keyboard: Power hold closes tool and opens Overview right on VirtualKeyboard tab (resets 30s idle)
-        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1300))))
-        let vkPowerHold = engine.handle(.timerFired(.hold, atNs: ms(1560)))
-        #expect(vkPowerHold.effects == [.closeTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(31_560))])
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(1500))))
+        let vkPowerHold = engine.handle(.timerFired(.hold, atNs: ms(1760)))
+        #expect(vkPowerHold.effects == [.closeTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(31_760))])
         #expect(vkPowerHold.hud.activeToolID == nil)
         #expect(vkPowerHold.hud.showOverview)
         #expect(vkPowerHold.hud.overviewTarget == .tool(.virtualKeyboard))
-        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1620))))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(1820))))
 
         // 4. Inside Grid Pointer: Power tap closes tool and switches straight to Tab (next layer after Window) on release
-        _ = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(1700))))
-        _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(1740))))
-        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(1800))))
-        _ = engine.handle(.timerFired(.hold, atNs: ms(2040)))
-        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(2100))))
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .down, timestampNs: ms(1900))))
+        _ = engine.handle(.keyEdge(.init(key: .back, kind: .up, timestampNs: ms(1940))))
+        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .down, timestampNs: ms(2000))))
+        _ = engine.handle(.timerFired(.hold, atNs: ms(2240)))
+        _ = engine.handle(.keyEdge(.init(key: .ok, kind: .up, timestampNs: ms(2300))))
         #expect(engine.activeToolID == .gridPointer)
 
-        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(2200))))
-        let gridPowerTap = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(2260))))
+        _ = engine.handle(.keyEdge(.init(key: .power, kind: .down, timestampNs: ms(2400))))
+        let gridPowerTap = engine.handle(.keyEdge(.init(key: .power, kind: .up, timestampNs: ms(2460))))
         #expect(gridPowerTap.effects == [.cancelTimer(.hold), .closeTool(.gridPointer), .cancelTimer(.overlayIdle)])
         #expect(gridPowerTap.hud.activeToolID == nil)
         #expect(gridPowerTap.hud.activeLayerID == .tab)
@@ -1108,8 +1124,9 @@ struct KeymoteEngineTests {
 
         // 3. Virtual Keyboard: opens via TV tap -> holding Voice PTT defers idle timeout -> releasing Voice refreshes 30s -> timeout closes OSK
         _ = engine.handle(.keyEdge(.init(key: .tv, kind: .down, timestampNs: ms(100_000))))
-        let vkOpen = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(100_040))))
-        #expect(vkOpen.effects == [.cancelTimer(.hold), .openTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(130_040))])
+        _ = engine.handle(.keyEdge(.init(key: .tv, kind: .up, timestampNs: ms(100_040))))
+        let vkOpen = engine.handle(.timerFired(.doubleTap, atNs: ms(100_240)))
+        #expect(vkOpen.effects == [.openTool(.virtualKeyboard), .scheduleTimer(.overlayIdle, fireAtNs: ms(130_240))])
 
         _ = engine.handle(.keyEdge(.init(key: .voice, kind: .down, timestampNs: ms(110_000))))
         _ = engine.handle(.timerFired(.hold, atNs: ms(110_220)))

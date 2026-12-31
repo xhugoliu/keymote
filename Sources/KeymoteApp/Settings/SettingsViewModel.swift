@@ -40,6 +40,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 enum ToolsSubtab: String, CaseIterable, Identifiable {
     case gridPointer
     case virtualKeyboard
+    case toolPalette
     case appSwitcher
 
     var id: String { rawValue }
@@ -48,7 +49,22 @@ enum ToolsSubtab: String, CaseIterable, Identifiable {
         switch self {
         case .gridPointer: return L10n.tr("toolsTab.subtab.gridPointer")
         case .virtualKeyboard: return L10n.tr("toolsTab.subtab.virtualKeyboard")
+        case .toolPalette: return L10n.tr("toolsTab.subtab.toolPalette")
         case .appSwitcher: return L10n.tr("toolsTab.subtab.appSwitcher")
+        }
+    }
+}
+
+enum PaletteEditorMode: String, CaseIterable, Identifiable {
+    case pages
+    case params
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .pages: return L10n.tr("paletteEditor.mode.pages")
+        case .params: return L10n.tr("paletteEditor.mode.params")
         }
     }
 }
@@ -182,6 +198,16 @@ final class SettingsViewModel: ObservableObject {
     @Published var newVKPageTemplate: VKNewPageTemplate = .withModifiers
     @Published var pendingDeleteVKPageID: String?
 
+    // Tool Palette editor transient UI state
+    @Published var paletteEditorMode: PaletteEditorMode = .pages
+    @Published var selectedPalettePageID: String = "system"
+    @Published var selectedPaletteItemIndex: Int = 0
+    @Published var showPalettePageSettingsPopover: Bool = false
+    @Published var showPaletteNewPageSheet: Bool = false
+    @Published var newPalettePageName: String = ""
+    @Published var newPalettePageColumns: Int = 3
+    @Published var pendingDeletePalettePageID: String?
+
     let appViewModel: AppViewModel
 
     private var lastSyncedProfile: KeymoteProfile
@@ -209,6 +235,8 @@ final class SettingsViewModel: ObservableObject {
         self.selectedVKPageID = initial.virtualKeyboard.pages.first?.id ?? "input"
         self.selectedVKRow = initial.virtualKeyboard.initialRow
         self.selectedVKCol = initial.virtualKeyboard.initialCol
+        self.selectedPalettePageID = initial.toolPalette.pages.first?.id ?? "system"
+        self.selectedPaletteItemIndex = 0
         self.gridPreviewEngine = GridPointerEngine(
             config: initial.gridPointer,
             initialRegion: Self.gridPreviewBaseRegion
@@ -264,6 +292,15 @@ final class SettingsViewModel: ObservableObject {
     var currentVKPage: VirtualKeyboardPageSpec? {
         guard let idx = currentVKPageIndex else { return draft.virtualKeyboard.pages.first }
         return draft.virtualKeyboard.pages[idx]
+    }
+
+    var currentPalettePageIndex: Int? {
+        draft.toolPalette.pages.firstIndex { $0.id == selectedPalettePageID }
+    }
+
+    var currentPalettePage: ToolPalettePageSpec? {
+        guard let idx = currentPalettePageIndex else { return draft.toolPalette.pages.first }
+        return draft.toolPalette.pages[idx]
     }
 
     var patchJSONPreview: String {
@@ -566,6 +603,14 @@ final class SettingsViewModel: ObservableObject {
         } else {
             selectedVKRow = 0
             selectedVKCol = 0
+        }
+        if !draft.toolPalette.pages.contains(where: { $0.id == selectedPalettePageID }) {
+            selectedPalettePageID = draft.toolPalette.pages.first?.id ?? ""
+        }
+        if let palettePage = currentPalettePage, !palettePage.items.isEmpty {
+            selectedPaletteItemIndex = max(0, min(selectedPaletteItemIndex, palettePage.items.count - 1))
+        } else {
+            selectedPaletteItemIndex = 0
         }
     }
 }
