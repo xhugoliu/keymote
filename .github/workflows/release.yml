@@ -108,9 +108,11 @@ jobs:
           set -euo pipefail
 
           if [[ -z "$APPLE_CERTIFICATE_P12_BASE64" || -z "$APPLE_CERTIFICATE_PASSWORD" ]]; then
-            echo "Apple Developer certificate secrets not configured; using zero-config ad-hoc signing."
+            echo "Code signing certificate secrets not configured; using zero-config ad-hoc signing."
             {
+              echo "signing_mode=ad-hoc"
               echo "signing_identity=-"
+              echo "leaf_sha1="
               echo "keychain_path="
               echo "notary_profile="
               echo "notarized=false"
@@ -145,36 +147,63 @@ jobs:
 
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
 
-          IDENTITY="$APPLE_SIGNING_IDENTITY"
-          if [[ -z "$IDENTITY" ]]; then
-            IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | sed -nE 's/.*"((Developer ID Application:[^"]+))".*/\1/p' | head -n 1)"
+          # Resolve imported identity: supports both Apple Developer ID Application certs
+          # and project-wide self-signed Release certs (which pin `certificate leaf = H"<sha1>"`
+          # so macOS TCC permissions survive across updates without requiring Keychain trust).
+          IDENTITIES_ALL="$(security find-identity -p codesigning "$KEYCHAIN_PATH" || true)"
+          MATCHED_LINE=""
+          if [[ -n "$APPLE_SIGNING_IDENTITY" ]]; then
+            MATCHED_LINE="$(printf '%s\n' "$IDENTITIES_ALL" | grep -F "\"$APPLE_SIGNING_IDENTITY\"" | head -n 1 || true)"
           fi
-          if [[ -z "$IDENTITY" ]]; then
-            echo "Error: could not locate a 'Developer ID Application' identity in imported certificate" >&2
+          if [[ -z "$MATCHED_LINE" ]]; then
+            MATCHED_LINE="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -F '"Developer ID Application:' | head -n 1 || true)"
+          fi
+          if [[ -z "$MATCHED_LINE" ]]; then
+            MATCHED_LINE="$(printf '%s\n' "$IDENTITIES_ALL" | grep -E '^[[:space:]]*[0-9]+\)[[:space:]]+[0-9A-Fa-f]{40}[[:space:]]+"' | head -n 1 || true)"
+          fi
+
+          IDENTITY_HASH="$(printf '%s\n' "$MATCHED_LINE" | sed -nE 's/^[[:space:]]*[0-9]+\)[[:space:]]+([0-9A-Fa-f]{40})[[:space:]]+".*/\1/p' | tr '[:upper:]' '[:lower:]')"
+          IDENTITY_NAME="$(printf '%s\n' "$MATCHED_LINE" | sed -nE 's/^[[:space:]]*[0-9]+\)[[:space:]]+[0-9A-Fa-f]{40}[[:space:]]+"([^"]+)".*/\1/p')"
+
+          if [[ -z "$IDENTITY_HASH" || -z "$IDENTITY_NAME" ]]; then
+            echo "Error: could not locate a code signing identity in imported certificate." >&2
             exit 1
           fi
 
+          SIGNING_MODE="self-signed"
+          SIGNING_IDENTITY="$IDENTITY_HASH"
+          LEAF_SHA1="$IDENTITY_HASH"
           NOTARY_PROFILE=""
           NOTARIZED="false"
-          if [[ -n "$APPLE_NOTARY_KEY_BASE64" && -n "$APPLE_NOTARY_KEY_ID" && -n "$APPLE_NOTARY_ISSUER_ID" ]]; then
-            NOTARY_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
-            printf '%s' "$APPLE_NOTARY_KEY_BASE64" | base64 --decode > "$NOTARY_KEY_PATH"
-            chmod 600 "$NOTARY_KEY_PATH"
 
-            NOTARY_PROFILE="keymote-notary"
-            xcrun notarytool store-credentials "$NOTARY_PROFILE" \
-              --key "$NOTARY_KEY_PATH" \
-              --key-id "$APPLE_NOTARY_KEY_ID" \
-              --issuer "$APPLE_NOTARY_ISSUER_ID" \
-              --keychain "$KEYCHAIN_PATH"
-            NOTARIZED="true"
-            echo "Apple notarization enabled (App Store Connect API key)."
+          if [[ "$IDENTITY_NAME" == "Developer ID Application:"* ]]; then
+            SIGNING_MODE="developer-id"
+            SIGNING_IDENTITY="$IDENTITY_NAME"
+            LEAF_SHA1=""
+            if [[ -n "$APPLE_NOTARY_KEY_BASE64" && -n "$APPLE_NOTARY_KEY_ID" && -n "$APPLE_NOTARY_ISSUER_ID" ]]; then
+              NOTARY_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+              printf '%s' "$APPLE_NOTARY_KEY_BASE64" | base64 --decode > "$NOTARY_KEY_PATH"
+              chmod 600 "$NOTARY_KEY_PATH"
+
+              NOTARY_PROFILE="keymote-notary"
+              xcrun notarytool store-credentials "$NOTARY_PROFILE" \
+                --key "$NOTARY_KEY_PATH" \
+                --key-id "$APPLE_NOTARY_KEY_ID" \
+                --issuer "$APPLE_NOTARY_ISSUER_ID" \
+                --keychain "$KEYCHAIN_PATH"
+              NOTARIZED="true"
+              echo "Apple Developer ID signing + notarization enabled."
+            else
+              echo "Apple Developer ID signing enabled (notarization secrets not configured)."
+            fi
           else
-            echo "Developer ID signing enabled (notarization secrets not configured)."
+            echo "Self-signed Release signing enabled (\"${IDENTITY_NAME}\", leaf SHA-1=${LEAF_SHA1})."
           fi
 
           {
-            echo "signing_identity=$IDENTITY"
+            echo "signing_mode=$SIGNING_MODE"
+            echo "signing_identity=$SIGNING_IDENTITY"
+            echo "leaf_sha1=$LEAF_SHA1"
             echo "keychain_path=$KEYCHAIN_PATH"
             echo "notary_profile=$NOTARY_PROFILE"
             echo "notarized=$NOTARIZED"
@@ -187,6 +216,7 @@ jobs:
           KEYMOTE_BUILD_NUMBER: ${{ github.run_number }}
           SWIFT_WARNINGS_AS_ERRORS: "1"
           CODESIGN_IDENTITY: ${{ steps.signing.outputs.signing_identity }}
+          CODESIGN_LEAF_SHA1: ${{ steps.signing.outputs.leaf_sha1 }}
           CODESIGN_KEYCHAIN: ${{ steps.signing.outputs.keychain_path }}
         run: ./scripts/build-app.sh release --skip-tests
 
@@ -208,12 +238,20 @@ jobs:
           spctl --assess --type execute --verbose=4 dist/Keymote.app
 
       - name: Smoke test bundled binaries
+        env:
+          SIGNING_MODE: ${{ steps.signing.outputs.signing_mode }}
+          LEAF_SHA1: ${{ steps.signing.outputs.leaf_sha1 }}
         run: |
           set -euo pipefail
           APP="dist/Keymote.app"
           BIN="$APP/Contents/MacOS/Keymote"
           plutil -lint "$APP/Contents/Info.plist"
           codesign --verify --deep --strict --verbose=2 "$APP"
+          DR_OUT="$(codesign -d -r- "$APP" 2>&1)"
+          echo "$DR_OUT"
+          if [[ "$SIGNING_MODE" == "self-signed" ]]; then
+            echo "$DR_OUT" | grep -F "certificate leaf = H\"${LEAF_SHA1}\""
+          fi
           [[ "$("$BIN" --version)" == "keymote ${{ steps.meta.outputs.version }}" ]]
           "$BIN" --self-test
           "$BIN" --print-schema | python3 -c "import json,sys; json.load(sys.stdin)"
@@ -260,6 +298,7 @@ jobs:
           TAG: ${{ steps.meta.outputs.tag }}
           VERSION: ${{ steps.meta.outputs.version }}
           IS_PRERELEASE: ${{ steps.meta.outputs.is_prerelease }}
+          SIGNING_MODE: ${{ steps.signing.outputs.signing_mode }}
           NOTARIZED: ${{ steps.signing.outputs.notarized }}
           ZIP_NAME: ${{ steps.package.outputs.zip_name }}
           ZIP_PATH: ${{ steps.package.outputs.zip_path }}
@@ -291,7 +330,11 @@ jobs:
             echo "### Manual Installation (DMG / ZIP)"
             echo "1. Download \`${DMG_NAME}\` (or \`${ZIP_NAME}\`) and drag \`Keymote.app\` into \`/Applications\`."
             if [[ "$NOTARIZED" != "true" ]]; then
-              echo "2. **Ad-hoc signed build**: remove Gatekeeper quarantine once before launching:"
+              if [[ "$SIGNING_MODE" == "self-signed" ]]; then
+                echo "2. **Self-signed release build** (stable identity — future updates preserve macOS permissions): remove Gatekeeper quarantine once before launching:"
+              else
+                echo "2. **Ad-hoc signed build**: remove Gatekeeper quarantine once before launching:"
+              fi
               echo '   ```bash'
               echo '   xattr -dr com.apple.quarantine /Applications/Keymote.app'
               echo '   ```'

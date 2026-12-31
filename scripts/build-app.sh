@@ -155,8 +155,14 @@ sign_bundle() {
     if [[ -n "${CODESIGN_KEYCHAIN:-}" ]]; then
         args+=(--keychain "$CODESIGN_KEYCHAIN")
     fi
-    if [[ "$is_app" == "1" && "$SIGN_IDENTITY" == "$DEFAULT_CERT" ]]; then
-        args+=(--requirements "=designated => identifier \"com.xhugoliu.keymote\" and certificate leaf[subject.CN] = \"$SIGN_IDENTITY\"")
+    if [[ "$is_app" == "1" ]]; then
+        if [[ -n "${CODESIGN_LEAF_SHA1:-}" ]]; then
+            local leaf_sha1
+            leaf_sha1="$(printf '%s' "$CODESIGN_LEAF_SHA1" | tr '[:upper:]' '[:lower:]')"
+            args+=(--requirements "=designated => identifier \"com.xhugoliu.keymote\" and certificate leaf = H\"${leaf_sha1}\"")
+        elif [[ "$SIGN_IDENTITY" == "$DEFAULT_CERT" ]]; then
+            args+=(--requirements "=designated => identifier \"com.xhugoliu.keymote\" and certificate leaf[subject.CN] = \"$SIGN_IDENTITY\"")
+        fi
     fi
     if [[ "$ENABLE_HARDENED_RUNTIME" == "1" ]]; then
         if [[ "$is_app" == "1" ]]; then

@@ -17,8 +17,6 @@
   <code>macOS 14+</code> · <code>Swift 6</code> · <code>MIT</code>
 </p>
 
-> **当前状态（`v1.0.0`）**：macOS 全量核心能力（1KRO 3 层默认预设、应用自动切层、全屏总览、四大内置交互工具、多麦源与 MIT 遥控器无线麦驱动、原生 CrAnE 设置窗口、分类图标自定义、中英双语界面、全量外部 JSONC 配置热重载、102 项 Swift Testing 单测与 GitHub Releases / Homebrew 分发）均已完备。当前聚焦 macOS 体验维护，跨平台适配欢迎社区贡献。
-
 ---
 
 ## 功能展示
@@ -147,10 +145,10 @@ xattr -dr com.apple.quarantine /Applications/Keymote.app
 # 1. 首次运行：在登录钥匙串创建本地自签证书（"Keymote Local Dev"），避免重编掉系统权限
 ./scripts/setup-codesign.sh
 
-# 2. 运行 102 项单测、Release 编译、内嵌驱动、签名并安装拉起 /Applications/Keymote.app
+# 2. 运行全部单元测试、Release 编译、内嵌驱动、签名并安装拉起 /Applications/Keymote.app
 ./scripts/build-app.sh --install --launch
 
-# 仅运行单元测试（KeymoteCoreTests 79 项 + KeymoteMacTests 23 项）
+# 仅运行单元测试（KeymoteCoreTests + KeymoteMacTests）
 swift test --enable-swift-testing --disable-xctest
 
 # 重新程序合成全部中英双语展示图与动图（需 `brew install webp`）
@@ -161,7 +159,7 @@ swift test --enable-swift-testing --disable-xctest
 
 ### 应用内更新
 
-**设置 → 通用与外观** 提供「检查更新」与每日静默自动检查（基于 GitHub Releases 上的 `latest.json`，遵循 macOS 系统代理设置，网络抖动自动重试一次）。确认更新后自动下载、校验 SHA256 与代码签名并完成原地替换重启。ad-hoc 签名版本更新后如权限失效，在「系统设置 → 隐私与安全性」重新勾选即可。
+**设置 → 通用与外观** 提供「检查更新」与每日静默自动检查（基于 GitHub Releases 上的 `latest.json`，遵循 macOS 系统代理设置，网络抖动自动重试一次）。确认更新后自动下载、校验 SHA256 与代码签名并完成原地替换重启；正式发行包使用固定项目签名证书，后续版本更新可自动保留输入监控与辅助功能授权（仅当从不同签名来源切换时需重新勾选一次）。
 
 ---
 
@@ -191,7 +189,7 @@ swift test --enable-swift-testing --disable-xctest
 
 ## 路线图
 
-- **macOS 持续打磨（`v1.0.0` 已就绪）**：Phase 1–2 全部核心能力与 CI/CD、Homebrew 分发均已落地，后续围绕日常体验细节与稳定性持续演进，并保持配置 Schema 向下兼容。
+- **macOS 持续打磨**：Phase 1–2 核心能力、CI/CD 与 Homebrew 分发均已落地，后续围绕日常体验细节与稳定性持续演进，并保持配置 Schema 向下兼容。
 - **跨平台与多设备扩展（欢迎外部贡献）**：`KeymoteCore` 保持纯 `Foundation` 零平台依赖并已预留 `primary` 逻辑主修饰键；因当前开发环境仅限 macOS，Windows / Linux 宿主适配及更多设备的 `DeviceProfile` 暂不主动推进，欢迎社区通过 Issue / PR 参与贡献。
 
 ## 许可证
@@ -218,8 +216,6 @@ swift test --enable-swift-testing --disable-xctest
   &nbsp;&nbsp;|&nbsp;&nbsp;
   <code>macOS 14+</code> · <code>Swift 6</code> · <code>MIT</code>
 </p>
-
-> **Current Status (`v1.0.0`)**: All core macOS capabilities (1KRO 3-layer preset, one-shot app auto-switching, full-screen Overview, 4 built-in interactive tools, multi-source & MIT BLE wireless mic driver, native CrAnE GUI Settings, categorized icon customization, full bilingual i18n, external JSONC hot-reload, 102 Swift Testing unit tests, and automated GitHub Releases / Homebrew distribution) are complete and ready for daily use. Cross-platform contributions are welcome.
 
 ---
 
@@ -349,10 +345,10 @@ To use `RC003`'s built-in ATVV wireless microphone, run the pre-built installer 
 # 1. One-time: create a local self-signed Code Signing cert ("Keymote Local Dev") to preserve TCC permissions
 ./scripts/setup-codesign.sh
 
-# 2. Run all 102 unit tests, build release + bundled driver, sign, install to /Applications/Keymote.app, and launch
+# 2. Run all unit tests, build release + bundled driver, sign, install to /Applications/Keymote.app, and launch
 ./scripts/build-app.sh --install --launch
 
-# Run unit tests only (79 KeymoteCoreTests + 23 KeymoteMacTests)
+# Run unit tests only (KeymoteCoreTests + KeymoteMacTests)
 swift test --enable-swift-testing --disable-xctest
 
 # Regenerate all 12 bilingual showcase WebP images & animations (requires `brew install webp`)
@@ -363,7 +359,7 @@ swift test --enable-swift-testing --disable-xctest
 
 ### In-App Updates
 
-**Settings → General & Appearance** includes a native zero-dependency updater powered by GitHub Releases `latest.json` (honors macOS system proxy, retries once on transient network errors, verifies SHA256 + code signature + `--self-test`, and performs an atomic swap + relaunch). Ad-hoc signed updates may prompt you to re-toggle Input Monitoring or Accessibility in System Settings.
+**Settings → General & Appearance** includes a native zero-dependency updater powered by GitHub Releases `latest.json` (honors macOS system proxy, retries once on transient network errors, verifies SHA256 + code signature + `--self-test`, and performs an atomic swap + relaunch). Release builds use a consistent project code-signing identity so Input Monitoring and Accessibility permissions stay intact across subsequent updates (re-toggling is only needed when switching from a differently signed build).
 
 ---
 
@@ -393,7 +389,7 @@ swift test --enable-swift-testing --disable-xctest
 
 ## Roadmap
 
-- **macOS Maintenance (`v1.0.0`)**: All Phase 1–2 capabilities, CI/CD pipelines, and Homebrew Cask distribution are complete; future updates focus on ergonomics, reliability, and backward-compatible config evolution.
+- **macOS Maintenance**: All Phase 1–2 capabilities, CI/CD pipelines, and Homebrew Cask distribution are complete; future updates focus on ergonomics, reliability, and backward-compatible config evolution.
 - **Cross-Platform & Multi-Device (Contributions Welcome)**: `KeymoteCore` stays pure `Foundation` with zero platform coupling and `primary` logical modifiers reserved. Since active development is macOS-only for now, Windows / Linux host backends and additional `DeviceProfile` hardware adapters are not actively developed here — community Issues and PRs are warmly welcome.
 
 ## License
