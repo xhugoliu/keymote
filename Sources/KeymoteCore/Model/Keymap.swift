@@ -88,43 +88,21 @@ public struct KeyBehavior: Codable, Equatable, Hashable, Sendable {
     public var doubleTap: Action?
     public var hold: HoldAction?
     public var timing: TimingOverride?
-    public var hudLabel: String?
 
     public init(
         tap: Action? = nil,
         doubleTap: Action? = nil,
         hold: HoldAction? = nil,
-        timing: TimingOverride? = nil,
-        hudLabel: String? = nil
+        timing: TimingOverride? = nil
     ) {
         self.tap = tap
         self.doubleTap = doubleTap
         self.hold = hold
         self.timing = timing
-        self.hudLabel = hudLabel
     }
 
     public var isEmpty: Bool {
         tap == nil && doubleTap == nil && hold == nil
-    }
-
-    public var resolvedPrimaryHUDLabel: String {
-        if let hudLabel, !hudLabel.isEmpty { return hudLabel }
-        if let tap { return tap.defaultHUDLabel }
-        if let hold { return hold.defaultHUDLabel }
-        if let doubleTap { return doubleTap.defaultHUDLabel }
-        return ""
-    }
-
-    public var resolvedSecondaryHUDLabel: String? {
-        var parts: [String] = []
-        if tap != nil, let hold {
-            parts.append(L10n.tr("behavior.secondaryHold", hold.defaultHUDLabel))
-        }
-        if let doubleTap {
-            parts.append(L10n.tr("behavior.secondaryDouble", doubleTap.defaultHUDLabel))
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 }
 
@@ -133,7 +111,6 @@ public struct Layer: Codable, Equatable, Identifiable, Sendable {
     public let id: LayerID
     public var name: String
     public var icon: String?
-    public var accentHex: String?
     public var bindings: [KeyID: KeyBehavior]
 
     /// Dynamically localized display name for built-in layers when unmodified; custom user names pass through verbatim.
@@ -153,13 +130,11 @@ public struct Layer: Codable, Equatable, Identifiable, Sendable {
         id: LayerID,
         name: String,
         icon: String? = nil,
-        accentHex: String? = nil,
         bindings: [KeyID: KeyBehavior] = [:]
     ) {
         self.id = id
         self.name = name
         self.icon = icon
-        self.accentHex = accentHex
         self.bindings = bindings
     }
 }

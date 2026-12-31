@@ -138,7 +138,7 @@ struct ToolPaletteEngineTests {
                 id: "tile_left",
                 title: "Tile Left",
                 subtitle: "filmwm",
-                symbolName: "rectangle.lefthalf.filled",
+                icon: "rectangle.lefthalf.filled",
                 action: .os(.runCommand(CommandSpec(executable: "/usr/local/bin/filmwmctl", arguments: ["focus", "left"], label: "左窗"))),
                 dismissAfterTrigger: false
             )

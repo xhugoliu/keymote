@@ -276,7 +276,6 @@ struct ConfigStoreAndReloadTests {
         final class MockKeySource: KeyEventSource, @unchecked Sendable {
             var onKeyEdges: (@Sendable ([PhysicalKeyEdge]) -> Void)?
             var onConnectionChanged: (@Sendable (RC003DeviceInfo?) -> Void)?
-            var onStatusMessage: (@Sendable (String) -> Void)?
             func start() {}
             func stop() {}
         }
@@ -418,7 +417,6 @@ struct ConfigStoreAndReloadTests {
         final class MockKeySource: KeyEventSource, @unchecked Sendable {
             var onKeyEdges: (@Sendable ([PhysicalKeyEdge]) -> Void)?
             var onConnectionChanged: (@Sendable (RC003DeviceInfo?) -> Void)?
-            var onStatusMessage: (@Sendable (String) -> Void)?
             func start() {}
             func stop() {}
         }

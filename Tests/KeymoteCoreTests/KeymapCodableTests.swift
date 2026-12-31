@@ -49,14 +49,12 @@ struct KeymapCodableTests {
                 .base: Layer(
                     id: .base,
                     name: "全量校验",
-                    accentHex: "#0A84FF",
                     bindings: [
                         .voice: KeyBehavior(
                             tap: .voiceToggle(KeyChord(modifiers: [.leftControl, .leftShift, .leftCommand], key: nil)),
                             doubleTap: .cycleVoiceMicSource,
                             hold: .continuous(.voicePushToTalk(KeyChord(modifiers: [.rightControl, .rightShift, .rightCommand], key: nil))),
-                            timing: TimingOverride(holdMs: 210, doubleTapWindowMs: 200),
-                            hudLabel: "语音"
+                            timing: TimingOverride(holdMs: 210, doubleTapWindowMs: 200)
                         ),
                         .up: KeyBehavior(hold: .continuous(.movePointer(.up, profile: PointerSpeedProfile(maxSpeedPtPerSec: 1500)))),
                         .volUp: KeyBehavior(hold: .continuous(.smoothScroll(.up, profile: ScrollSpeedProfile(invertDirection: true)))),
@@ -71,7 +69,7 @@ struct KeymapCodableTests {
                             tap: .os(.runCommand(CommandSpec(executable: "/usr/local/bin/filmwmctl", arguments: ["focus", "left"], label: "左窗"))),
                             doubleTap: .macro(mixedMacro)
                         ),
-                        .power: KeyBehavior(tap: .cycleLayer(step: 1), doubleTap: .cycleLayer(step: -1), hold: .continuous(.peekOverview)),
+                        .power: KeyBehavior(tap: .cycleLayer(step: 1), doubleTap: .cycleLayer(step: -1), hold: .trigger(.toggleOverview)),
                         .tv: KeyBehavior(tap: .openTool(.gridPointer)),
                     ]
                 ),

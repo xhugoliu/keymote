@@ -207,7 +207,6 @@ public enum DefaultKeymap {
         let windowLayer = Layer(
             id: .window,
             name: "Window",
-            accentHex: nil,
             bindings: windowBindings
         )
 
@@ -251,7 +250,6 @@ public enum DefaultKeymap {
         let tabLayer = Layer(
             id: .tab,
             name: "Tab",
-            accentHex: nil,
             bindings: tabBindings
         )
 
@@ -259,7 +257,6 @@ public enum DefaultKeymap {
         let mediaLayer = Layer(
             id: .media,
             name: "Media",
-            accentHex: nil,
             bindings: [
                 .power: powerCycleBehavior,
 

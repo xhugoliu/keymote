@@ -202,7 +202,6 @@ public enum ProfileJSONSchema {
                     "properties": [
                         "name": ["type": "string", "description": "Layer display name."],
                         "icon": ["type": ["string", "null"], "description": "Optional SF Symbol name for this layer (null uses built-in default)."],
-                        "accentHex": ["type": ["string", "null"], "description": "Optional hex accent color."],
                         "replace": ["type": "boolean", "default": false, "description": "When true, discards inherited base bindings before merging."],
                         "useTemplates": [
                             "type": "array",
@@ -232,7 +231,6 @@ public enum ProfileJSONSchema {
                         "hold": ["$ref": "#/$defs/HoldAction"],
                         "holdMs": ["type": "integer", "minimum": 1],
                         "doubleTapWindowMs": ["type": "integer", "minimum": 1],
-                        "label": ["type": "string", "description": "Optional short label for HUD and Overview."],
                     ],
                 ],
                 "Action": [
@@ -284,7 +282,7 @@ public enum ProfileJSONSchema {
                         ["$ref": "#/$defs/Action"],
                         [
                             "type": "string",
-                            "description": "Continuous hold shorthand: movePointer:<dir> | smoothScroll:<dir> | voicePTT:<chord> | holdChord:<chord> | peekOverview",
+                            "description": "Continuous hold shorthand: movePointer:<dir> | smoothScroll:<dir> | voicePTT:<chord> | holdChord:<chord>",
                         ],
                         [
                             "type": "object",
@@ -296,7 +294,7 @@ public enum ProfileJSONSchema {
                                 "intervalMs": ["type": "integer", "minimum": 1],
                                 "type": [
                                     "type": "string",
-                                    "enum": ["movePointer", "smoothScroll", "voicePushToTalk", "holdChord", "peekOverview"],
+                                    "enum": ["movePointer", "smoothScroll", "voicePushToTalk", "holdChord"],
                                 ],
                                 "direction": ["type": "string", "enum": directions],
                                 "chord": ["type": "string"],
@@ -493,7 +491,7 @@ public enum ProfileJSONSchema {
                         "id": ["type": "string", "minLength": 1],
                         "title": ["type": "string", "minLength": 1],
                         "subtitle": ["type": ["string", "null"]],
-                        "symbolName": ["type": ["string", "null"]],
+                        "icon": ["type": ["string", "null"], "description": "Optional SF Symbol name (null auto-derives from action)."],
                         "action": ["$ref": "#/$defs/Action"],
                         "dismissAfterTrigger": ["type": "boolean", "default": true],
                     ],

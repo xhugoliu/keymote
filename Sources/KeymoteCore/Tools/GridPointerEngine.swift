@@ -203,7 +203,6 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
 
         func setSlot(
             _ key: KeyID,
-            primary: String,
             tap: String? = nil,
             doubleTap: String? = nil,
             hold: String? = nil,
@@ -212,8 +211,6 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
         ) {
             slots[key] = HUDKeySlotSummary(
                 key: key,
-                primaryLabel: primary,
-                secondaryLabel: hold.map { L10n.tr("behavior.secondaryHold", $0) },
                 tapLabel: tap,
                 doubleTapLabel: doubleTap,
                 holdLabel: hold,
@@ -237,37 +234,34 @@ public struct GridPointerConfig: Codable, Equatable, Sendable {
                 case .down: L10n.tr("grid.ref.bottomRight")
                 default: L10n.tr("grid.ref.cropRegion")
                 }
-                setSlot(key, primary: label, tap: label)
+                setSlot(key, tap: label)
             }
         }
 
         setSlot(
             directClickKey,
-            primary: L10n.tr("grid.ref.clickOrExit"),
             tap: L10n.tr("grid.ref.clickCenter"),
             hold: L10n.tr("grid.ref.exitTool"),
             holdMode: .trigger,
             holdMs: directClickHoldCancelMs
         )
-        setSlot(undoKey, primary: L10n.tr("grid.ref.undo"), tap: L10n.tr("grid.ref.undoOrExit"))
-        setSlot(switchActionKey, primary: L10n.tr("grid.ref.switchAction"), tap: L10n.tr("grid.ref.nextAction"))
+        setSlot(undoKey, tap: L10n.tr("grid.ref.undoOrExit"))
+        setSlot(switchActionKey, tap: L10n.tr("grid.ref.nextAction"))
         if let prevKey = prevActionAltKey {
-            setSlot(prevKey, primary: L10n.tr("grid.ref.prevAction"), tap: L10n.tr("grid.ref.prevAction"))
+            setSlot(prevKey, tap: L10n.tr("grid.ref.prevAction"))
         }
         if let nextKey = nextActionAltKey {
-            setSlot(nextKey, primary: L10n.tr("grid.ref.nextAction"), tap: L10n.tr("grid.ref.nextAction"))
+            setSlot(nextKey, tap: L10n.tr("grid.ref.nextAction"))
         }
-        setSlot(nextMonitorKey, primary: L10n.tr("grid.ref.switchMonitor"), tap: L10n.tr("grid.ref.switchMonitorLong"))
+        setSlot(nextMonitorKey, tap: L10n.tr("grid.ref.switchMonitorLong"))
         if let cancelKey {
-            setSlot(cancelKey, primary: L10n.tr("grid.ref.exit"), tap: L10n.tr("grid.ref.exitTool"))
+            setSlot(cancelKey, tap: L10n.tr("grid.ref.exitTool"))
         }
 
         return HUDToolReference(
             id: .gridPointer,
             name: displayName,
-            symbolName: resolvedIcon,
-            accentHex: nil,
-            subtitle: L10n.tr("grid.ref.subtitle"),
+            icon: resolvedIcon,
             keySummaries: slots
         )
     }

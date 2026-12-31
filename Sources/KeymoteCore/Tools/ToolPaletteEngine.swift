@@ -77,7 +77,7 @@ public struct ToolPaletteItem: Codable, Equatable, Hashable, Sendable, Identifia
     public var id: String
     public var title: String
     public var subtitle: String?
-    public var symbolName: String?
+    public var icon: String?
     public var action: Action
     public var dismissAfterTrigger: Bool
 
@@ -85,14 +85,14 @@ public struct ToolPaletteItem: Codable, Equatable, Hashable, Sendable, Identifia
         id: String,
         title: String,
         subtitle: String? = nil,
-        symbolName: String? = nil,
+        icon: String? = nil,
         action: Action,
         dismissAfterTrigger: Bool = true
     ) {
         self.id = id
         self.title = title
         self.subtitle = subtitle
-        self.symbolName = symbolName
+        self.icon = icon
         self.action = action
         self.dismissAfterTrigger = dismissAfterTrigger
     }
@@ -109,10 +109,10 @@ public struct ToolPaletteItem: Codable, Equatable, Hashable, Sendable, Identifia
         return action.defaultHUDLabel
     }
 
-    /// Resolved SF Symbol name for rendering inside cards when no custom symbol is specified.
-    public var resolvedSymbolName: String {
-        if let symbolName, !symbolName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return symbolName
+    /// Resolved SF Symbol name for rendering inside cards when no custom icon is specified.
+    public var resolvedIcon: String {
+        if let icon, !icon.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return icon
         }
         switch action {
         case .input(let inp):
@@ -255,42 +255,42 @@ public struct ToolPaletteConfig: Codable, Equatable, Sendable {
                 ToolPaletteItem(
                     id: "mission_control",
                     title: "Mission Control",
-                    symbolName: "rectangle.3.group",
+                    icon: "rectangle.3.group",
                     action: .os(.missionControl),
                     dismissAfterTrigger: true
                 ),
                 ToolPaletteItem(
                     id: "show_desktop",
                     title: "Show Desktop",
-                    symbolName: "menubar.dock.rectangle",
+                    icon: "menubar.dock.rectangle",
                     action: .os(.showDesktop),
                     dismissAfterTrigger: true
                 ),
                 ToolPaletteItem(
                     id: "app_expose",
                     title: "App Exposé",
-                    symbolName: "macwindow.on.rectangle",
+                    icon: "macwindow.on.rectangle",
                     action: .os(.appExpose),
                     dismissAfterTrigger: true
                 ),
                 ToolPaletteItem(
                     id: "screenshot",
                     title: "Screenshot",
-                    symbolName: "camera.viewfinder",
+                    icon: "camera.viewfinder",
                     action: .os(.screenshotToolbar),
                     dismissAfterTrigger: true
                 ),
                 ToolPaletteItem(
                     id: "spotlight",
                     title: "Spotlight",
-                    symbolName: "magnifyingglass",
+                    icon: "magnifyingglass",
                     action: .keyChord(KeyChord(modifiers: [.leftCommand], key: .space)),
                     dismissAfterTrigger: true
                 ),
                 ToolPaletteItem(
                     id: "lock_screen",
                     title: "Lock Screen",
-                    symbolName: "lock",
+                    icon: "lock",
                     action: .keyChord(KeyChord(modifiers: [.leftControl, .leftCommand], key: .q)),
                     dismissAfterTrigger: true
                 ),
@@ -305,42 +305,42 @@ public struct ToolPaletteConfig: Codable, Equatable, Sendable {
                 ToolPaletteItem(
                     id: "left_space",
                     title: "Left Space",
-                    symbolName: "arrow.left.square",
+                    icon: "arrow.left.square",
                     action: .keyChord(KeyChord(modifiers: [.leftControl], key: .leftArrow)),
                     dismissAfterTrigger: false
                 ),
                 ToolPaletteItem(
                     id: "right_space",
                     title: "Right Space",
-                    symbolName: "arrow.right.square",
+                    icon: "arrow.right.square",
                     action: .keyChord(KeyChord(modifiers: [.leftControl], key: .rightArrow)),
                     dismissAfterTrigger: false
                 ),
                 ToolPaletteItem(
                     id: "next_window",
                     title: "Next Window",
-                    symbolName: "macwindow.on.rectangle",
+                    icon: "macwindow.on.rectangle",
                     action: .keyChord(KeyChord(modifiers: [.leftCommand], key: .grave)),
                     dismissAfterTrigger: false
                 ),
                 ToolPaletteItem(
                     id: "hide_app",
                     title: "Hide App",
-                    symbolName: "eye.slash",
+                    icon: "eye.slash",
                     action: .keyChord(KeyChord(modifiers: [.leftCommand], key: .h)),
                     dismissAfterTrigger: true
                 ),
                 ToolPaletteItem(
                     id: "fullscreen",
                     title: "Fullscreen",
-                    symbolName: "arrow.up.left.and.arrow.down.right",
+                    icon: "arrow.up.left.and.arrow.down.right",
                     action: .keyChord(KeyChord(modifiers: [.leftControl, .leftCommand], key: .f)),
                     dismissAfterTrigger: true
                 ),
                 ToolPaletteItem(
                     id: "force_quit",
                     title: "Force Quit",
-                    symbolName: "xmark.octagon",
+                    icon: "xmark.octagon",
                     action: .keyChord(KeyChord(modifiers: [.leftOption, .leftCommand], key: .escape)),
                     dismissAfterTrigger: true
                 ),
@@ -356,7 +356,7 @@ public struct ToolPaletteConfig: Codable, Equatable, Sendable {
                     id: "finder",
                     title: "Finder",
                     subtitle: "Finder",
-                    symbolName: "folder",
+                    icon: "folder",
                     action: .os(.activateApp(bundleID: "com.apple.finder")),
                     dismissAfterTrigger: true
                 ),
@@ -364,7 +364,7 @@ public struct ToolPaletteConfig: Codable, Equatable, Sendable {
                     id: "safari",
                     title: "Safari",
                     subtitle: "Browser",
-                    symbolName: "safari",
+                    icon: "safari",
                     action: .os(.activateApp(bundleID: "com.apple.Safari")),
                     dismissAfterTrigger: true
                 ),
@@ -372,7 +372,7 @@ public struct ToolPaletteConfig: Codable, Equatable, Sendable {
                     id: "terminal",
                     title: "Terminal",
                     subtitle: "CLI",
-                    symbolName: "terminal",
+                    icon: "terminal",
                     action: .os(.activateApp(bundleID: "com.apple.Terminal")),
                     dismissAfterTrigger: true
                 ),
@@ -380,7 +380,7 @@ public struct ToolPaletteConfig: Codable, Equatable, Sendable {
                     id: "notes",
                     title: "Notes",
                     subtitle: "Notes",
-                    symbolName: "note.text",
+                    icon: "note.text",
                     action: .os(.activateApp(bundleID: "com.apple.Notes")),
                     dismissAfterTrigger: true
                 ),
@@ -388,7 +388,7 @@ public struct ToolPaletteConfig: Codable, Equatable, Sendable {
                     id: "music",
                     title: "Music",
                     subtitle: "Audio",
-                    symbolName: "music.note",
+                    icon: "music.note",
                     action: .os(.activateApp(bundleID: "com.apple.Music")),
                     dismissAfterTrigger: true
                 ),
@@ -396,7 +396,7 @@ public struct ToolPaletteConfig: Codable, Equatable, Sendable {
                     id: "system_settings",
                     title: "System Settings",
                     subtitle: "macOS",
-                    symbolName: "gearshape",
+                    icon: "gearshape",
                     action: .os(.activateApp(bundleID: "com.apple.systempreferences")),
                     dismissAfterTrigger: true
                 ),
@@ -411,63 +411,63 @@ public struct ToolPaletteConfig: Codable, Equatable, Sendable {
                 ToolPaletteItem(
                     id: "vol_down",
                     title: "Vol -",
-                    symbolName: "speaker.wave.1",
+                    icon: "speaker.wave.1",
                     action: .mediaKey(.volumeDown),
                     dismissAfterTrigger: false
                 ),
                 ToolPaletteItem(
                     id: "mute",
                     title: "Mute",
-                    symbolName: "speaker.slash",
+                    icon: "speaker.slash",
                     action: .mediaKey(.mute),
                     dismissAfterTrigger: false
                 ),
                 ToolPaletteItem(
                     id: "vol_up",
                     title: "Vol +",
-                    symbolName: "speaker.wave.3",
+                    icon: "speaker.wave.3",
                     action: .mediaKey(.volumeUp),
                     dismissAfterTrigger: false
                 ),
                 ToolPaletteItem(
                     id: "bright_down",
                     title: "Bright -",
-                    symbolName: "sun.min",
+                    icon: "sun.min",
                     action: .mediaKey(.brightnessDown),
                     dismissAfterTrigger: false
                 ),
                 ToolPaletteItem(
                     id: "bright_up",
                     title: "Bright +",
-                    symbolName: "sun.max",
+                    icon: "sun.max",
                     action: .mediaKey(.brightnessUp),
                     dismissAfterTrigger: false
                 ),
                 ToolPaletteItem(
                     id: "cycle_mic",
                     title: "Cycle Mic",
-                    symbolName: "mic",
+                    icon: "mic",
                     action: .os(.cycleVoiceMicSource),
                     dismissAfterTrigger: false
                 ),
                 ToolPaletteItem(
                     id: "switch_ime",
                     title: "Switch IME",
-                    symbolName: "globe",
+                    icon: "globe",
                     action: .os(.switchInputSource),
                     dismissAfterTrigger: false
                 ),
                 ToolPaletteItem(
                     id: "play_pause",
                     title: "Play / Pause",
-                    symbolName: "playpause",
+                    icon: "playpause",
                     action: .mediaKey(.playPause),
                     dismissAfterTrigger: false
                 ),
                 ToolPaletteItem(
                     id: "launchpad",
                     title: "Launchpad",
-                    symbolName: "square.grid.3x3",
+                    icon: "square.grid.3x3",
                     action: .os(.launchpad),
                     dismissAfterTrigger: true
                 ),
@@ -483,7 +483,6 @@ public struct ToolPaletteConfig: Codable, Equatable, Sendable {
 
         func setSlot(
             _ key: KeyID,
-            primary: String,
             tap: String? = nil,
             hold: String? = nil,
             holdMode: HUDHoldMode? = nil,
@@ -491,8 +490,6 @@ public struct ToolPaletteConfig: Codable, Equatable, Sendable {
         ) {
             slots[key] = HUDKeySlotSummary(
                 key: key,
-                primaryLabel: primary,
-                secondaryLabel: hold.map { L10n.tr("behavior.secondaryHold", $0) },
                 tapLabel: tap,
                 doubleTapLabel: nil,
                 holdLabel: hold,
@@ -502,35 +499,32 @@ public struct ToolPaletteConfig: Codable, Equatable, Sendable {
             )
         }
 
-        setSlot(.up, primary: L10n.tr("palette.ref.moveUp"), tap: L10n.tr("palette.ref.moveUp"))
-        setSlot(.down, primary: L10n.tr("palette.ref.moveDown"), tap: L10n.tr("palette.ref.moveDown"))
-        setSlot(.left, primary: L10n.tr("palette.ref.moveLeft"), tap: L10n.tr("palette.ref.moveLeft"))
-        setSlot(.right, primary: L10n.tr("palette.ref.moveRight"), tap: L10n.tr("palette.ref.moveRight"))
+        setSlot(.up, tap: L10n.tr("palette.ref.moveUp"))
+        setSlot(.down, tap: L10n.tr("palette.ref.moveDown"))
+        setSlot(.left, tap: L10n.tr("palette.ref.moveLeft"))
+        setSlot(.right, tap: L10n.tr("palette.ref.moveRight"))
         setSlot(
             confirmKey,
-            primary: L10n.tr("palette.ref.run"),
             tap: L10n.tr("palette.ref.runTap"),
             hold: L10n.tr("palette.ref.runHold"),
             holdMode: .repeat,
             holdMs: repeatDelayMs
         )
         if let keepKey = keepOpenTriggerKey {
-            setSlot(keepKey, primary: L10n.tr("palette.ref.runKeepOpen"), tap: L10n.tr("palette.ref.runKeepOpen"))
+            setSlot(keepKey, tap: L10n.tr("palette.ref.runKeepOpen"))
         }
-        setSlot(closeKey, primary: L10n.tr("palette.ref.close"), tap: L10n.tr("palette.ref.close"))
+        setSlot(closeKey, tap: L10n.tr("palette.ref.close"))
         if let altClose = altCloseKey {
-            setSlot(altClose, primary: L10n.tr("palette.ref.close"), tap: L10n.tr("palette.ref.close"))
+            setSlot(altClose, tap: L10n.tr("palette.ref.close"))
         }
-        setSlot(prevPageKey, primary: L10n.tr("palette.ref.prevPage"), tap: L10n.tr("palette.ref.prevPage"))
-        setSlot(nextPageKey, primary: L10n.tr("palette.ref.nextPage"), tap: L10n.tr("palette.ref.nextPage"))
-        setSlot(nextMonitorKey, primary: L10n.tr("palette.ref.nextMonitor"), tap: L10n.tr("palette.ref.nextMonitor"))
+        setSlot(prevPageKey, tap: L10n.tr("palette.ref.prevPage"))
+        setSlot(nextPageKey, tap: L10n.tr("palette.ref.nextPage"))
+        setSlot(nextMonitorKey, tap: L10n.tr("palette.ref.nextMonitor"))
 
         return HUDToolReference(
             id: .toolPalette,
             name: displayName,
-            symbolName: resolvedIcon,
-            accentHex: nil,
-            subtitle: L10n.tr("palette.ref.subtitle"),
+            icon: resolvedIcon,
             keySummaries: slots
         )
     }

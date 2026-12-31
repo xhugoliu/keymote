@@ -1,6 +1,6 @@
 # Keymote 外部声明式配置与热重载规范
 
-> 状态：**活跃设计规范（2026-12-31 同步，`v0.15.0` 3 层默认预设 + 四大内置交互工具 + 内置浏览器/影音一次性自动切层 + 5 方位 HUD 胶囊 + 层与四大工具自定义名称/图标 + 原生 CrAnE 三组可展开设置窗口与增量 Diff 写回 + 中英双语国际化）**，作为 Keymote 外部声明式 JSONC 配置文件、增量预设合并与差分写回、JSON Schema 校验、父目录级热重载、CLI 校验与外部命令安全边界的唯一技术规范。  
+> 状态：**活跃设计规范（2026-12-31 同步，`v0.16.0` 3 层默认预设 + 四大内置交互工具 + 内置浏览器/影音一次性自动切层 + 5 方位 HUD 胶囊 + 层与四大工具自定义名称/图标 + 原生 CrAnE 三组可展开设置窗口与增量 Diff 写回 + 中英双语国际化）**，作为 Keymote 外部声明式 JSONC 配置文件、增量预设合并与差分写回、JSON Schema 校验、父目录级热重载、CLI 校验与外部命令安全边界的唯一技术规范。  
 > **1.0.0 前打磨策略**：当前处于 `0.x.y` 正式版前打磨期，优先保持 Schema 与扁平 DSL 简洁一致，不保留历史配置兼容别名或迁移提示，始终以最新 `keymote.schema.json` 与本文档为准。  
 > 配套架构基线见 [v1-architecture-spec.md](v1-architecture-spec.md) 与 [voice-mic-spec.md](voice-mic-spec.md)；硬件边界严格遵循 [hardware-dossier.md](hardware-dossier.md)（严格 `1KRO`、`RC003` 13 键、ATVV HTT-only）。
 
@@ -96,7 +96,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
   - `cycleLayerIDs`：严格按 `layerOrder` 中存在的有效层顺序返回（仅当 `layerOrder` 为空时回退至全部层），供 `cycleLayer(step:)` 使用；
   - `allOrderedLayerIDs`：`cycleLayerIDs` 排前，未列入 `layerOrder` 的按需层（App 专属层 / 前缀层）按 ID 排序跟在后面，供总览 `Overview` 与菜单栏展示。
 - **运行时可热更新**：
-  - `KeymoteEngine` 新增 `.reloadProfile(KeymoteProfile, atNs:)`（保留 `.reloadKeymap` 兼容旧单测），同时更新 `keymap`、`toolFallbackKeys` 与动态重算的 `toolReferences`（如用户修改网格指针/虚拟键盘快捷键后，总览对应工具页自动刷新）；
+  - `KeymoteEngine` 通过 `.reloadProfile(KeymoteProfile, atNs:)` 同时更新 `keymap`、`toolFallbackKeys` 与动态重算的 `toolReferences`（如用户修改网格指针/虚拟键盘快捷键后，总览对应工具页自动刷新）；
   - `GridPointerController` 与 `VirtualKeyboardController` 的 `config` 改为可变属性并暴露 `updateConfig(_:)`，每次打开工具使用最新配置；
   - `VoiceSessionCoordinator` 新增 `applyTimingConfig(_:)`，仅更新静态时序/回退参数，**绝不触碰** `selectedSource`、`routingMode` 与 `remoteMicGainPercent`。
 
@@ -119,7 +119,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
 | `motion` | `object` | 见 4.6 | 全局指针与平滑滚轮默认速度曲线（局部覆盖，未单配曲线的按键自动继承） |
 | `hud` | `object` | `{ "pillPosition": "bottom" }` | 悬浮状态胶囊位置（`top` / `bottom` / `left` / `right` / `center`，默认底部） |
 | `templates` | `{ [name]: { [KeyID]: KeyBehavior \| null } }` | `{}` | 声明式跨层共享键模板（加载期静态展开） |
-| `layers` | `{ [LayerID]: LayerPatch \| null }` | `{}` | 层的增量覆盖、新增或删除（支持 `name` / `icon` / `accentHex` / `replace` / `useTemplates` / `bindings`；设为 `null` 删除内置层） |
+| `layers` | `{ [LayerID]: LayerPatch \| null }` | `{}` | 层的增量覆盖、新增或删除（支持 `name` / `icon` / `replace` / `useTemplates` / `bindings`；设为 `null` 删除内置层） |
 | `appRulesMode` | `"replace" \| "prepend" \| "append"` | `"replace"` | `appRules` 与内置浏览器/影音规则的合并方式（传 `"appRules": []` 可关闭默认自动切层） |
 | `appRules` | `AppRule[]` | 内置浏览器→`tab`、影音→`media` | 前台应用一次性自动切层规则（靠前优先；切入命中应用触发一次，未命中维持原选中层，下次再进入命中应用重触发） |
 | `toolFallbackKeys` | `{ [ToolID]: KeyID[] }` | `{ gridPointer: ["power","voice"], virtualKeyboard: ["power","voice"], toolPalette: ["power","voice"], appSwitcher: ["power"] }` | 工具接管期间回退到底座层的物理键（`appSwitcher` 刻意不回退 `voice` 以防干扰按住的 `⌘`） |
@@ -178,8 +178,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
   "doubleTap": "key:return",       // 可选：双击 Action
   "hold": "tool:gridPointer",      // 可选：长按（trigger / repeat / continuous）
   "holdMs": 240,                   // 可选：单键覆盖 holdMs
-  "doubleTapWindowMs": 200,        // 可选：单键覆盖 doubleTapWindowMs
-  "label": "左键/回车"              // 可选：HUD / 总览自定义短标题
+  "doubleTapWindowMs": 200         // 可选：单键覆盖 doubleTapWindowMs
 }
 ```
 
@@ -187,13 +186,12 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
 1. **单次触发 (`trigger`)**：直接填写任意 `Action`（简写或对象），例如 `"hold": "tool:gridPointer"`，也可显式写 `{ "mode": "trigger", "action": "key:cmd+w" }`。
 2. **按住连发 (`repeat`)**：`{ "mode": "repeat", "action": "key:left", "fireOnDown": true, "delayMs": 240, "intervalMs": 90 }`（`fireOnDown` 默认 `true`，`delayMs`/`intervalMs` 省略时继承全局 `timing`）。
 3. **持续状态 (`continuous`)**：
-   - 简写：`"movePointer:up"` / `"smoothScroll:down"` / `"voicePTT:rctrl+rshift+rcmd"` / `"holdChord:lcmd+lshift"` / `"peekOverview"`；
+   - 简写：`"movePointer:up"` / `"smoothScroll:down"` / `"voicePTT:rctrl+rshift+rcmd"` / `"holdChord:lcmd+lshift"`；
    - 对象（需要自定义单键速度曲线时）：
      - `{ "mode": "continuous", "type": "movePointer", "direction": "up", "profile": { "maxSpeedPtPerSec": 1500 } }`
      - `{ "mode": "continuous", "type": "smoothScroll", "direction": "down", "profile": { "invertDirection": true } }`
      - `{ "mode": "continuous", "type": "voicePushToTalk", "chord": "rctrl+rshift+rcmd" }`
      - `{ "mode": "continuous", "type": "holdChord", "chord": "..." }`
-     - `{ "mode": "continuous", "type": "peekOverview" }`
 
 > 未指定单键 `profile` 的 `movePointer` / `smoothScroll` 在合并期自动继承顶层 `motion.pointer` / `motion.scroll`。
 
@@ -278,7 +276,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
   - 物理键与长按左修饰：`closeKey`、`confirmKey`、`backspaceKey`、`spaceKey`、`returnKey`、`prevPageKey`、`nextPageKey`、`backHoldModifier`、`homeHoldModifier`、`prevPageHoldModifier`、`nextPageHoldModifier`
 - **`tools.toolPalette`**：
   - 外观：`name`、`icon`
-  - 分组与卡片：`pageOrder`（分组顺序，内置分组 ID 为 `system` / `window` / `apps` / `audio`）、`pages`（支持对象增量覆盖/设 `null` 隐藏内置组/新增组，或完整数组；每组含 `name`、`columns` (`1..5`)、`items` 卡片列表，每张卡片含 `id`、`title`、`subtitle`、`symbolName`、`action`、`dismissAfterTrigger`）
+  - 分组与卡片：`pageOrder`（分组顺序，内置分组 ID 为 `system` / `window` / `apps` / `audio`）、`pages`（支持对象增量覆盖/设 `null` 隐藏内置组/新增组，或完整数组；每组含 `name`、`columns` (`1..5`)、`items` 卡片列表，每张卡片含 `id`、`title`、`subtitle`、`icon`、`action`、`dismissAfterTrigger`）
   - 会话与控制键：`rememberLastSelection`、`confirmKey`、`keepOpenTriggerKey`、`closeKey`、`altCloseKey`、`prevPageKey`、`nextPageKey`、`nextMonitorKey`、`repeatDelayMs`、`repeatIntervalMs`
 - **`tools.appSwitcher`**：
   - 外观：`name`、`icon`
@@ -368,8 +366,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
   //       "doubleTap": "os:cycleVoiceMicSource",
   //       "hold": "voicePTT:ropt+space",
   //       "holdMs": 220,
-  //       "doubleTapWindowMs": 200,
-  //       "label": "语音"
+  //       "doubleTapWindowMs": 200
   //     }
   //   }
   // },
@@ -422,20 +419,17 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
         "doubleTap": "os:cycleVoiceMicSource",
         "hold": "voicePTT:rctrl+rshift+rcmd",
         "holdMs": 220,
-        "doubleTapWindowMs": 200,
-        "label": "语音"
+        "doubleTapWindowMs": 200
       }
     },
     "globalAnchors": {
       "power": {
         "tap": "cycleLayer:next",
         "hold": "overview",
-        "holdMs": 260,
-        "label": "切层"
+        "holdMs": 260
       },
       "tv": {
-        "tap": "tool:virtualKeyboard",
-        "label": "虚拟键盘"
+        "tap": "tool:virtualKeyboard"
       }
     }
   },
@@ -449,8 +443,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
           "tap": "key:lctrl+lopt+n",
           "doubleTap": "key:lctrl+lopt+b",
           "hold": "key:lcmd+q",
-          "holdMs": 420,
-          "label": "导航/退应用"
+          "holdMs": 420
         }
       }
     },
@@ -466,9 +459,9 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
         "right": { "tap": { "type": "runCommand", "executable": "/usr/local/bin/filmwmctl", "arguments": ["focus", "right"], "label": "右窗" } },
         "up":    { "tap": { "type": "runCommand", "executable": "/usr/local/bin/filmwmctl", "arguments": ["focus", "up"],    "label": "上窗" } },
         "down":  { "tap": { "type": "runCommand", "executable": "/usr/local/bin/filmwmctl", "arguments": ["focus", "down"],  "label": "下窗" } },
-        "ok":    { "tap": "os:missionControl", "hold": "tool:gridPointer", "holdMs": 240, "label": "调度/网格" },
-        "back":  { "tap": "key:primary+w", "label": "关窗" },
-        "home":  { "tap": "os:showDesktop", "hold": "os:appExpose", "holdMs": 260, "label": "桌面/窗览" },
+        "ok":    { "tap": "os:missionControl", "hold": "tool:gridPointer", "holdMs": 240 },
+        "back":  { "tap": "key:primary+w" },
+        "home":  { "tap": "os:showDesktop", "hold": "os:appExpose", "holdMs": 260 },
         "volUp":   { "hold": { "mode": "repeat", "action": "media:volumeUp",   "fireOnDown": true, "intervalMs": 80 } },
         "volDown": { "hold": { "mode": "repeat", "action": "media:volumeDown", "fireOnDown": true, "intervalMs": 80 } }
       }
@@ -479,12 +472,12 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
       "name": "笔记",
       "useTemplates": ["globalAnchors", "personalVoice"],
       "bindings": {
-        "up":      { "tap": "key:up",    "hold": "smoothScroll:up",   "holdMs": 160, "label": "上/上滚" },
-        "down":    { "tap": "key:down",  "hold": "smoothScroll:down", "holdMs": 160, "label": "下/下滚" },
-        "left":    { "tap": "key:primary+[", "label": "后退" },
-        "right":   { "tap": "key:primary+]", "label": "前进" },
+        "up":      { "tap": "key:up",    "hold": "smoothScroll:up",   "holdMs": 160 },
+        "down":    { "tap": "key:down",  "hold": "smoothScroll:down", "holdMs": 160 },
+        "left":    { "tap": "key:primary+[" },
+        "right":   { "tap": "key:primary+]" },
         "ok":      { "tap": "mouse:left", "doubleTap": "key:return", "hold": "tool:gridPointer", "holdMs": 240 },
-        "back":    { "tap": "key:esc", "hold": "resetLayer", "holdMs": 260, "label": "退出/回默认" },
+        "back":    { "tap": "key:esc", "hold": "resetLayer", "holdMs": 260 },
         "home":    {
           "tap": {
             "type": "macro",
@@ -532,7 +525,7 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
 
 ---
 
-## 8. 落地与验收状态（`v0.15.0` 全量完成）
+## 8. 落地与验收状态（`v0.16.0` 全量完成）
 
 1. **阶段 1（`KeymoteCore` 全量配置内核、增量差分编码、分类图标库、国际化引擎与单测 · ✅ 已落地）**：
    - `Localization/L10n.swift` + `Resources/Localization/{en,zh-Hans}.json`（零依赖集中词典、`system / zh-Hans / en` 严格英文兜底、语言无关规范内置模型与动态展示本地化）；
@@ -546,4 +539,4 @@ public struct KeymoteProfile: Codable, Equatable, Sendable {
    - `ActionExecutor` 外部命令默认关闭总开关拦截 + 非阻塞并发子进程回收 + 离散动作胶囊反馈白名单；
    - **原生 CrAnE GUI 设置窗口**（三组可展开树状侧栏共 7 入口：可展开「按键与层」与「工具」直达四大工具全量可视化编辑器、应用规则、手感与时序、语音、通用与外观、配置与安全；支持 6 分类图标与自定义名称、总览 `菜单` 键深链定位、`系统默认 / 简体中文 / English` 实时热切换与 `{en,zh-Hans}.lproj/InfoPlist.strings` 系统权限弹窗本地化、280ms 防抖自动保存 + 50 步 `⌘Z/⇧⌘Z` 撤销重做、开窗显示于 Dock 与 `⌘Tab`、`⌘W` 仅关窗回落菜单栏后台、`⌘Q` 退出、自定义令牌悬浮滚动条 `KMScrollView`）；
    - `StatusBarController`、`OverviewOverlayView`、`HUDWindowController`、`GridPointerController`、`VirtualKeyboardController`、`ToolPaletteController`、`AppSwitcherController` 与 `--validate-config [path] [--json]` / `--print-schema` CLI；
-   - `KeymoteMacTests` 共 23 项 macOS 单测全绿（合计 **102 项**），当前版本 `v0.15.0 (build 27)` 已通过 `./scripts/build-app.sh --install --launch` 全链路验收。
+   - `KeymoteMacTests` 共 23 项 macOS 单测全绿（合计 **102 项**），当前版本 `v0.16.0 (build 28)` 已通过 `./scripts/build-app.sh --install --launch` 全链路验收。

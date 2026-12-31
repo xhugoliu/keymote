@@ -74,7 +74,7 @@ final class AppViewModel: ObservableObject {
         runtime.stop()
     }
 
-    func selectLayer(_ layerID: LayerID?) {
+    func selectLayer(_ layerID: LayerID) {
         runtime.selectLayer(layerID)
     }
 

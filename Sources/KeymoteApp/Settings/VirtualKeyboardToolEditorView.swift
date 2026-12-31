@@ -40,7 +40,7 @@ struct VirtualKeyboardToolEditorView: View {
         } message: {
             if let pageID = viewModel.pendingDeleteVKPageID,
                let page = vk.pages.first(where: { $0.id == pageID }) {
-                Text(L10n.tr("vkEditor.page.deleteConfirm", page.displayName, page.id))
+                Text(L10n.tr("vkEditor.page.deleteConfirm", page.displayName))
             }
         }
     }
@@ -156,7 +156,7 @@ struct VirtualKeyboardToolEditorView: View {
 
         return KMSectionCard(
             title: page.displayName,
-            badge: "\(page.id) · \(page.cols)×\(page.rows)",
+            badge: "\(page.cols)×\(page.rows)",
             palette: palette,
             headerAccessory: {
                 HStack(spacing: KM.Space.xs) {

@@ -700,7 +700,6 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
 
         func setSlot(
             _ key: KeyID,
-            primary: String,
             tap: String? = nil,
             doubleTap: String? = nil,
             hold: String? = nil,
@@ -709,8 +708,6 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
         ) {
             slots[key] = HUDKeySlotSummary(
                 key: key,
-                primaryLabel: primary,
-                secondaryLabel: hold.map { L10n.tr("behavior.secondaryHold", $0) },
                 tapLabel: tap,
                 doubleTapLabel: doubleTap,
                 holdLabel: hold,
@@ -720,24 +717,22 @@ public struct VirtualKeyboardConfig: Codable, Equatable, Sendable {
             )
         }
 
-        setSlot(.up, primary: L10n.tr("vk.ref.upPrimary"), tap: L10n.tr("vk.ref.upTap"), hold: L10n.tr("vk.ref.upHold"), holdMode: .trigger, holdMs: directionHoldJumpMs)
-        setSlot(.down, primary: L10n.tr("vk.ref.downPrimary"), tap: L10n.tr("vk.ref.downTap"), hold: L10n.tr("vk.ref.downHold"), holdMode: .trigger, holdMs: directionHoldJumpMs)
-        setSlot(.left, primary: L10n.tr("vk.ref.leftPrimary"), tap: L10n.tr("vk.ref.leftTap"), hold: L10n.tr("vk.ref.leftHold"), holdMode: .trigger, holdMs: directionHoldJumpMs)
-        setSlot(.right, primary: L10n.tr("vk.ref.rightPrimary"), tap: L10n.tr("vk.ref.rightTap"), hold: L10n.tr("vk.ref.rightHold"), holdMode: .trigger, holdMs: directionHoldJumpMs)
-        setSlot(confirmKey, primary: L10n.tr("vk.ref.confirmPrimary"), tap: L10n.tr("vk.ref.confirmTap"), hold: L10n.tr("vk.ref.confirmHold"), holdMode: .repeat, holdMs: okRepeatDelayMs)
-        setSlot(backspaceKey, primary: L10n.tr("vk.ref.backspacePrimary", backHoldModifier.compactSymbol), tap: L10n.tr("vk.ref.backspaceTap"), hold: L10n.tr("vk.ref.modLatchHold", backHoldModifier.compactSymbol), holdMode: .trigger, holdMs: physicalHoldMs)
-        setSlot(spaceKey, primary: L10n.tr("vk.ref.spacePrimary", homeHoldModifier.compactSymbol), tap: L10n.tr("vk.ref.spaceTap"), hold: L10n.tr("vk.ref.modLatchHold", homeHoldModifier.compactSymbol), holdMode: .trigger, holdMs: physicalHoldMs)
-        setSlot(returnKey, primary: L10n.tr("vk.ref.returnPrimary"), tap: L10n.tr("vk.ref.returnTap"), hold: L10n.tr("vk.ref.returnHold"), holdMode: .trigger, holdMs: physicalHoldMs)
-        setSlot(prevPageKey, primary: L10n.tr("vk.ref.prevPagePrimary", prevPageHoldModifier.compactSymbol), tap: L10n.tr("vk.ref.prevPageTap"), hold: L10n.tr("vk.ref.modLatchHold", prevPageHoldModifier.compactSymbol), holdMode: .trigger, holdMs: physicalHoldMs)
-        setSlot(nextPageKey, primary: L10n.tr("vk.ref.nextPagePrimary", nextPageHoldModifier.compactSymbol), tap: L10n.tr("vk.ref.nextPageTap"), hold: L10n.tr("vk.ref.modLatchHold", nextPageHoldModifier.compactSymbol), holdMode: .trigger, holdMs: physicalHoldMs)
-        setSlot(closeKey, primary: L10n.tr("vk.ref.closePrimary"), tap: L10n.tr("vk.ref.closeTap"), hold: L10n.tr("vk.ref.closeHold"), holdMode: .trigger, holdMs: closeHoldDockMs)
+        setSlot(.up, tap: L10n.tr("vk.ref.upTap"), hold: L10n.tr("vk.ref.upHold"), holdMode: .trigger, holdMs: directionHoldJumpMs)
+        setSlot(.down, tap: L10n.tr("vk.ref.downTap"), hold: L10n.tr("vk.ref.downHold"), holdMode: .trigger, holdMs: directionHoldJumpMs)
+        setSlot(.left, tap: L10n.tr("vk.ref.leftTap"), hold: L10n.tr("vk.ref.leftHold"), holdMode: .trigger, holdMs: directionHoldJumpMs)
+        setSlot(.right, tap: L10n.tr("vk.ref.rightTap"), hold: L10n.tr("vk.ref.rightHold"), holdMode: .trigger, holdMs: directionHoldJumpMs)
+        setSlot(confirmKey, tap: L10n.tr("vk.ref.confirmTap"), hold: L10n.tr("vk.ref.confirmHold"), holdMode: .repeat, holdMs: okRepeatDelayMs)
+        setSlot(backspaceKey, tap: L10n.tr("vk.ref.backspaceTap"), hold: L10n.tr("vk.ref.modLatchHold", backHoldModifier.compactSymbol), holdMode: .trigger, holdMs: physicalHoldMs)
+        setSlot(spaceKey, tap: L10n.tr("vk.ref.spaceTap"), hold: L10n.tr("vk.ref.modLatchHold", homeHoldModifier.compactSymbol), holdMode: .trigger, holdMs: physicalHoldMs)
+        setSlot(returnKey, tap: L10n.tr("vk.ref.returnTap"), hold: L10n.tr("vk.ref.returnHold"), holdMode: .trigger, holdMs: physicalHoldMs)
+        setSlot(prevPageKey, tap: L10n.tr("vk.ref.prevPageTap"), hold: L10n.tr("vk.ref.modLatchHold", prevPageHoldModifier.compactSymbol), holdMode: .trigger, holdMs: physicalHoldMs)
+        setSlot(nextPageKey, tap: L10n.tr("vk.ref.nextPageTap"), hold: L10n.tr("vk.ref.modLatchHold", nextPageHoldModifier.compactSymbol), holdMode: .trigger, holdMs: physicalHoldMs)
+        setSlot(closeKey, tap: L10n.tr("vk.ref.closeTap"), hold: L10n.tr("vk.ref.closeHold"), holdMode: .trigger, holdMs: closeHoldDockMs)
 
         return HUDToolReference(
             id: .virtualKeyboard,
             name: displayName,
-            symbolName: resolvedIcon,
-            accentHex: nil,
-            subtitle: L10n.tr("vk.ref.subtitle"),
+            icon: resolvedIcon,
             keySummaries: slots
         )
     }

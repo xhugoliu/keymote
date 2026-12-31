@@ -1,6 +1,6 @@
 # Keymote 语音麦克风源与多源选择架构规范
 
-> 状态：**活跃设计规范（2026-12-31 同步，`v0.15.0`）**，作为 Keymote 接入 `RC003` BLE ATVV 遥控器麦克风、MIT 虚拟麦克风驱动与 macOS 多麦源选择/会话级路由的唯一技术规范。  
+> 状态：**活跃设计规范（2026-12-31 同步，`v0.16.0`）**，作为 Keymote 接入 `RC003` BLE ATVV 遥控器麦克风、MIT 虚拟麦克风驱动与 macOS 多麦源选择/会话级路由的唯一技术规范。  
 > 硬件协议真值严格遵循 [hardware-dossier.md](hardware-dossier.md)（`AB5E0001` ATVV v1.0、16 kHz 无帧头 IMA-ADPCM 120B/帧、HTT-only、~60s 原厂会话上限、`180F` `2A19`/`2BED` 电量与充电状态）。
 
 ---
@@ -15,7 +15,7 @@
    - 同时保留 **仅驱动虚拟麦（Virtual Mic Only）** 路由模式，供已在工具内部锁定虚拟麦的高级用户使用。
 3. **保持 MIT 许可纯净与零强依赖**：
    - 自研轻量纯 C CoreAudio `AudioServerPlugIn` 驱动 `Drivers/KeymoteMic/`（MIT 许可，不引入 GPL 代码）；
-   - 未安装 `KeymoteMic.driver` 时，不阻止多物理麦源选择与 BLE 电量/采集能力；如本机已存在兼容的回环虚拟麦（例如 `BlackHole 2ch` 或 `MiRemoteV 2ch`），亦支持自动识别为兼容输出目标，安装 `KeymoteMic.driver` 后自动优先使用 `Keymote Remote Mic`。
+   - 未安装 `KeymoteMic.driver` 时，不阻止多物理麦源选择与 BLE 电量/采集能力；如本机已存在兼容的回环虚拟麦（例如 `BlackHole 2ch`），亦支持自动识别为兼容输出目标，安装 `KeymoteMic.driver` 后自动优先使用 `Keymote Remote Mic`。
 4. **蓝牙权限克制**：
    - 仅在已获蓝牙授权或用户显式选择遥控器麦 / 点击授权时初始化 `CBCentralManager`；无头 `--self-test` 与纯系统麦用户不弹无关权限框。
 
@@ -159,4 +159,4 @@ public enum VoiceMicRoutingMode: String, Codable, CaseIterable, Hashable, Sendab
   - 环形缓冲：16384 帧无锁回环缓冲，带原子写边界追踪，无输出写入时 `ReadInput` 严格输出静音 `0.0f`，避免陈旧缓冲回放。
 - **兼容性优先顺序（`VirtualMicOutput`）**：
   1. 优先绑定 `com.xhugoliu.keymote.mic`（`Keymote Remote Mic`）；
-  2. 若尚未安装上述驱动，可选兼容本机已有的回环虚拟麦（如 `BlackHole2ch_UID` / `MiRemoteV2ch_UID`），并在菜单栏标注当前绑定的虚拟麦通道及提供安装 Keymote 原生驱动指引。
+  2. 若尚未安装上述驱动，可选兼容本机已有的回环虚拟麦（如 `BlackHole2ch_UID`），并在菜单栏标注当前绑定的虚拟麦通道及提供安装 Keymote 原生驱动指引。

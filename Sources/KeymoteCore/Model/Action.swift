@@ -555,7 +555,6 @@ public enum ContinuousAction: Codable, Equatable, Hashable, Sendable {
     case voicePushToTalk(KeyChord)
     case movePointer(Direction2D, profile: PointerSpeedProfile = .default)
     case smoothScroll(ScrollDirection, profile: ScrollSpeedProfile = .default)
-    case peekOverview
 
     public var defaultHUDLabel: String {
         switch self {
@@ -563,7 +562,6 @@ public enum ContinuousAction: Codable, Equatable, Hashable, Sendable {
         case .voicePushToTalk: return L10n.tr("continuous.voicePTT")
         case .movePointer(let dir, _): return L10n.tr("continuous.movePointer", dir.symbol)
         case .smoothScroll(let dir, _): return dir.displayLabel
-        case .peekOverview: return L10n.tr("continuous.peekOverview")
         }
     }
 

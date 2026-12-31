@@ -92,7 +92,8 @@ struct AppRulesTabView: View {
                     palette: palette
                 ) { id in
                     if let l = availableLayers.first(where: { $0.id == id }) {
-                        return "\(l.displayName) (\(l.id.rawValue))"
+                        let hasDuplicateName = availableLayers.filter { $0.displayName == l.displayName }.count > 1
+                        return hasDuplicateName ? "\(l.displayName) (\(l.id.rawValue))" : l.displayName
                     }
                     return id.rawValue
                 }

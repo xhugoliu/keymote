@@ -111,7 +111,7 @@ struct OverviewOverlayView: View {
                     let isSelected = hud.overviewTarget == .tool(tool.id)
 
                     HStack(spacing: KM.Space.xxs) {
-                        Image(systemName: tool.symbolName)
+                        Image(systemName: tool.icon)
                             .font(.system(size: compactTabs ? 10 : 10.5, weight: .medium))
                             .foregroundStyle(isSelected ? KM.Overlay.emphasisInk : KM.Overlay.inkSecondary)
                         Text(tool.name)

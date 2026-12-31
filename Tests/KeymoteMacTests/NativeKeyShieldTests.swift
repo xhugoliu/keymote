@@ -41,7 +41,6 @@ private final class FakeHIDEventServiceWatcher: HIDEventServiceWatching, @unchec
 private final class FakeKeyEventSource: KeyEventSource, @unchecked Sendable {
     var onKeyEdges: (@Sendable ([PhysicalKeyEdge]) -> Void)?
     var onConnectionChanged: (@Sendable (RC003DeviceInfo?) -> Void)?
-    var onStatusMessage: (@Sendable (String) -> Void)?
 
     func start() {}
     func stop() {}

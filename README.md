@@ -17,7 +17,7 @@
   <code>macOS 14+</code> · <code>Swift 6</code> · <code>MIT</code>
 </p>
 
-> **当前状态（`v0.15.0` · 正式版前打磨期）**：macOS 全量核心能力（1KRO 3 层默认预设、应用自动切层、全屏总览、四大内置交互工具、多麦源与 MIT 遥控器无线麦驱动、原生 CrAnE 设置窗口、分类图标自定义、中英双语界面、全量外部 JSONC 配置热重载与 102 项 Swift Testing 单测）均已完成并可作为日常主力安装使用。当前聚焦 macOS 单端体验打磨，跨平台适配（Phase 3）暂不推进。
+> **当前状态（`v0.16.0` · 正式版前打磨期）**：macOS 全量核心能力（1KRO 3 层默认预设、应用自动切层、全屏总览、四大内置交互工具、多麦源与 MIT 遥控器无线麦驱动、原生 CrAnE 设置窗口、分类图标自定义、中英双语界面、全量外部 JSONC 配置热重载与 102 项 Swift Testing 单测）均已完成并可作为日常主力安装使用。当前聚焦 macOS 单端体验打磨，跨平台适配（Phase 3）暂不推进。
 
 ---
 
@@ -160,7 +160,7 @@ swift test --enable-swift-testing --disable-xctest
   <code>macOS 14+</code> · <code>Swift 6</code> · <code>MIT</code>
 </p>
 
-> **Current Status (`v0.15.0` · Pre-1.0 Release Polish)**: All core macOS capabilities (1KRO 3-layer preset, one-shot app auto-switching, full-screen Overview, 4 built-in interactive tools, multi-source & MIT BLE wireless mic driver, native CrAnE GUI Settings, categorized icon customization, full bilingual i18n, external JSONC hot-reload, and 102 Swift Testing unit tests) are complete and ready for daily use. Focus is currently on polishing the macOS release; cross-platform expansion (Phase 3) is deferred.
+> **Current Status (`v0.16.0` · Pre-1.0 Release Polish)**: All core macOS capabilities (1KRO 3-layer preset, one-shot app auto-switching, full-screen Overview, 4 built-in interactive tools, multi-source & MIT BLE wireless mic driver, native CrAnE GUI Settings, categorized icon customization, full bilingual i18n, external JSONC hot-reload, and 102 Swift Testing unit tests) are complete and ready for daily use. Focus is currently on polishing the macOS release; cross-platform expansion (Phase 3) is deferred.
 
 ---
 

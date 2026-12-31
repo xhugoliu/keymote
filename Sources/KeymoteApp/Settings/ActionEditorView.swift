@@ -608,7 +608,8 @@ struct ActionEditorView: View {
                 palette: palette
             ) { id in
                 if let layer = availableLayers.first(where: { $0.id == id }) {
-                    return "\(layer.displayName) (\(layer.id.rawValue))"
+                    let hasDuplicateName = availableLayers.filter { $0.displayName == layer.displayName }.count > 1
+                    return hasDuplicateName ? "\(layer.displayName) (\(layer.id.rawValue))" : layer.displayName
                 }
                 return id.rawValue
             }
@@ -968,7 +969,6 @@ struct HoldActionEditorView: View {
         case smoothScroll
         case voicePushToTalk
         case holdChord
-        case peekOverview
 
         var displayName: String {
             switch self {
@@ -976,7 +976,6 @@ struct HoldActionEditorView: View {
             case .smoothScroll: return L10n.tr("actionEditor.contKind.smoothScroll")
             case .voicePushToTalk: return L10n.tr("actionEditor.contKind.voicePTT")
             case .holdChord: return L10n.tr("actionEditor.contKind.holdChord")
-            case .peekOverview: return L10n.tr("actionEditor.contKind.peekOverview")
             }
         }
     }
@@ -987,7 +986,6 @@ struct HoldActionEditorView: View {
         case .smoothScroll: return .smoothScroll
         case .voicePushToTalk: return .voicePushToTalk
         case .holdChord: return .holdChord
-        case .peekOverview: return .peekOverview
         }
     }
 
@@ -1005,7 +1003,6 @@ struct HoldActionEditorView: View {
                             case .smoothScroll: hold = .continuous(.smoothScroll(.down, profile: defaultMotion.scroll))
                             case .voicePushToTalk: hold = .continuous(.voicePushToTalk(DefaultKeymap.defaultVoicePushToTalkChord))
                             case .holdChord: hold = .continuous(.holdChord(KeyChord(modifiers: [.leftCommand], key: nil)))
-                            case .peekOverview: hold = .continuous(.peekOverview)
                             }
                         }
                     ),
@@ -1091,9 +1088,6 @@ struct HoldActionEditorView: View {
                         onRecordingStateChanged: onRecordingStateChanged
                     )
                 }
-
-            case .peekOverview:
-                EmptyView()
             }
         }
     }

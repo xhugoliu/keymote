@@ -121,8 +121,8 @@ struct ATVVAndVoiceSourceTests {
             isDefaultInput: false
         )
         let legacyLoopback = AudioInputDeviceInfo(
-            uid: "MiRemoteV2ch_UID",
-            name: "SayAll",
+            uid: "BlackHole2ch_UID",
+            name: "BlackHole 2ch",
             transport: .usb,
             inputChannelCount: 2,
             outputChannelCount: 2,

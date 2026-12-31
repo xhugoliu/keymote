@@ -405,7 +405,7 @@ private struct ToolPaletteOverlayView: View {
         let borderColor: Color = (isSelected || isPressed) ? KM.Overlay.emphasisFill : KM.Overlay.lineSubtle
 
         return HStack(spacing: KM.Space.sm) {
-            Image(systemName: item.resolvedSymbolName)
+            Image(systemName: item.resolvedIcon)
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(iconColor)
                 .frame(width: 24, height: 24)

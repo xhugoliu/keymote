@@ -449,7 +449,7 @@ public final class KeymoteRuntime: @unchecked Sendable {
         }
     }
 
-    public func selectLayer(_ layerID: LayerID?) {
+    public func selectLayer(_ layerID: LayerID) {
         engineQueue.async { [weak self] in
             guard let self else { return }
             self.processLocked(.selectLayer(layerID, atNs: MonotonicClock.nowNanoseconds()))
@@ -462,18 +462,6 @@ public final class KeymoteRuntime: @unchecked Sendable {
 
     public var currentConfigSnapshot: ConfigStateSnapshot {
         engineQueue.sync { configSnapshot }
-    }
-
-    public func reloadKeymap(_ keymap: Keymap) {
-        engineQueue.async { [weak self] in
-            guard let self else { return }
-            var updated = self.activeProfile
-            updated.keymap = keymap
-            self.activeProfile = updated
-            self.cancelAllTimersLocked()
-            self.processLocked(.reloadKeymap(keymap, atNs: MonotonicClock.nowNanoseconds()))
-            self.executor.emergencyReleaseAll()
-        }
     }
 
     public func reloadProfile(_ profile: KeymoteProfile) {

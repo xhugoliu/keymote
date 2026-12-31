@@ -273,7 +273,9 @@ struct KeyChordRecorderView: View {
                     palette: palette
                 ) { key in
                     if let key {
-                        return "\(key.displayLabel)  (\(KeyChordDSL.formatKey(key)))"
+                        let label = key.displayLabel
+                        let dsl = KeyChordDSL.formatKey(key)
+                        return label.lowercased() == dsl.lowercased() ? label : "\(label)  (\(dsl))"
                     }
                     return L10n.tr("recorder.manual.none")
                 }

@@ -423,7 +423,9 @@ struct ModifierKeyPicker: View {
             selection: $selection,
             palette: palette
         ) { mod in
-            "\(mod.shortSymbol) (\(KeyChordDSL.formatModifier(mod)))"
+            let sym = mod.shortSymbol
+            let dsl = KeyChordDSL.formatModifier(mod)
+            return sym.lowercased() == dsl.lowercased() ? sym : "\(sym) (\(dsl))"
         }
     }
 }

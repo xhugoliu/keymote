@@ -68,7 +68,6 @@ public enum KeySourceStatus: Equatable, Sendable {
 public protocol KeyEventSource: AnyObject, Sendable {
     var onKeyEdges: (@Sendable ([PhysicalKeyEdge]) -> Void)? { get set }
     var onConnectionChanged: (@Sendable (RC003DeviceInfo?) -> Void)? { get set }
-    var onStatusMessage: (@Sendable (String) -> Void)? { get set }
     var onStatusChanged: (@Sendable (KeySourceStatus) -> Void)? { get set }
     func start()
     func stop()
@@ -171,12 +170,10 @@ public final class RC003HIDSource: KeyEventSource, @unchecked Sendable {
 
     public var onKeyEdges: (@Sendable ([PhysicalKeyEdge]) -> Void)?
     public var onConnectionChanged: (@Sendable (RC003DeviceInfo?) -> Void)?
-    public var onStatusMessage: (@Sendable (String) -> Void)?
     public var onStatusChanged: (@Sendable (KeySourceStatus) -> Void)?
 
     private func emitStatus(_ status: KeySourceStatus) {
         onStatusChanged?(status)
-        onStatusMessage?(status.localizedMessage)
     }
 
     public init() {}

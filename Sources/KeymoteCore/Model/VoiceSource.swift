@@ -85,11 +85,10 @@ public enum VirtualMicDriverSpec {
     public static let installPath = "/Library/Audio/Plug-Ins/HAL/KeymoteMic.driver"
 
     /// Priority-ordered CoreAudio UIDs usable as the loopback virtual microphone target.
-    /// `KeymoteMic.driver` always wins when present; pre-existing loopback devices are optional fallbacks.
+    /// `KeymoteMic.driver` always wins when present; BlackHole 2ch is supported as an optional fallback.
     public static let compatibleLoopbackUIDs: [String] = [
         deviceUID,
         "BlackHole2ch_UID",
-        "MiRemoteV2ch_UID",
     ]
 
     public static func selectLoopbackDevice(from devices: [AudioInputDeviceInfo]) -> AudioInputDeviceInfo? {

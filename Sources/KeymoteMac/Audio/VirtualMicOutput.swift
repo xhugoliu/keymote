@@ -36,7 +36,7 @@ public final class CoreAudioVirtualMicOutput: VirtualMicOutputSink, @unchecked S
 
     public init() {
         // 16 kHz 2-channel non-interleaved Float32 duplicates mono RC003 PCM to L+R so stereo loopback
-        // drivers (`KeymoteMic`, `BlackHole 2ch`, `MiRemoteV 2ch`) get full-level audio on both channels.
+        // drivers (`KeymoteMic`, `BlackHole 2ch`) get full-level audio on both channels.
         guard let format = AVAudioFormat(
             commonFormat: .pcmFormatFloat32,
             sampleRate: ATVVProtocol.expectedSampleRate,

@@ -137,8 +137,6 @@ public enum ProfileValidator {
                             if chord.modifiers.isEmpty && chord.key == nil {
                                 diagnostics.append(.init(severity: .error, path: "\(keyPath).hold.chord", message: L10n.tr("diag.val.chordEmpty")))
                             }
-                        case .peekOverview:
-                            break
                         }
                     }
                 }

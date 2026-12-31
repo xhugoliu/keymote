@@ -112,14 +112,6 @@ public struct KeymoteEngine: Sendable {
                 effects.append(.closeTool(toolID))
             }
 
-        case .reloadKeymap(let newKeymap, _):
-            cleanupActivePressAndPending(effects: &effects)
-            clearTransientStack(effects: &effects)
-            overviewTarget = nil
-            closeActiveToolIfNeeded(effects: &effects)
-            keymap = newKeymap
-            reconcileCurrentLayerAfterReload()
-
         case .reloadProfile(let profile, _):
             cleanupActivePressAndPending(effects: &effects)
             clearTransientStack(effects: &effects)
@@ -134,11 +126,7 @@ public struct KeymoteEngine: Sendable {
             cleanupActivePressAndPending(effects: &effects)
             clearTransientStack(effects: &effects)
             overviewTarget = nil
-            if let layerID {
-                selectLayerIfValid(layerID)
-            } else {
-                currentLayerID = keymap.baseLayerID
-            }
+            selectLayerIfValid(layerID)
 
         case .performEngineAction(let engineAction, let nowNs):
             executeEngineAction(engineAction, nowNs: nowNs, effects: &effects)
@@ -453,7 +441,6 @@ public struct KeymoteEngine: Sendable {
         case .timerFired(_, let atNs): return atNs
         case .frontmostAppChanged(_, let atNs): return atNs
         case .deviceDisconnected(let atNs): return atNs
-        case .reloadKeymap(_, let atNs): return atNs
         case .reloadProfile(_, let atNs): return atNs
         case .selectLayer(_, let atNs): return atNs
         case .performEngineAction(_, let atNs): return atNs
@@ -767,16 +754,12 @@ public struct KeymoteEngine: Sendable {
 
         let resolvedOverviewTarget = overviewTarget ?? .layer(layer.id)
         let overviewTitle: String
-        let overviewAccentHex: String?
-        let overviewSubtitle: String?
         var summaries: [KeyID: HUDKeySlotSummary] = [:]
 
         switch resolvedOverviewTarget {
         case .layer(let targetLayerID):
             let displayLayer = keymap.layers[targetLayerID] ?? layer
             overviewTitle = displayLayer.displayName
-            overviewAccentHex = displayLayer.accentHex
-            overviewSubtitle = nil
             for (key, behavior) in displayLayer.bindings where !behavior.isEmpty {
                 summaries[key] = makeKeySlotSummary(
                     key: key,
@@ -788,13 +771,9 @@ public struct KeymoteEngine: Sendable {
         case .tool(let toolID):
             if let ref = toolReferences.first(where: { $0.id == toolID }) {
                 overviewTitle = ref.name
-                overviewAccentHex = ref.accentHex
-                overviewSubtitle = ref.subtitle
                 for (key, slot) in ref.keySummaries {
                     summaries[key] = HUDKeySlotSummary(
                         key: slot.key,
-                        primaryLabel: slot.primaryLabel,
-                        secondaryLabel: slot.secondaryLabel,
                         tapLabel: slot.tapLabel,
                         doubleTapLabel: slot.doubleTapLabel,
                         holdLabel: slot.holdLabel,
@@ -818,8 +797,6 @@ public struct KeymoteEngine: Sendable {
                 }
             } else {
                 overviewTitle = toolID.displayName
-                overviewAccentHex = layer.accentHex
-                overviewSubtitle = nil
             }
         }
 
@@ -829,32 +806,21 @@ public struct KeymoteEngine: Sendable {
                 id: item.id,
                 name: item.displayName,
                 icon: item.resolvedIcon,
-                accentHex: item.accentHex,
                 isCycleLayer: keymap.isCycleLayer(id),
                 roleBadge: keymap.onDemandRoleBadge(for: id)
             )
-        }
-
-        let isPeekingOverview: Bool
-        if case .holdingContinuous(_, .peekOverview) = pressState {
-            isPeekingOverview = true
-        } else {
-            isPeekingOverview = false
         }
 
         return HUDSnapshot(
             activeLayerID: layer.id,
             activeLayerName: layer.displayName,
             activeLayerIcon: layer.resolvedIcon,
-            activeLayerAccentHex: layer.accentHex,
             source: source,
             activeToolID: activeToolID,
-            showOverview: (transientStack.last?.prefixHintVisible ?? false) || isPeekingOverview || (overviewTarget != nil),
+            showOverview: (transientStack.last?.prefixHintVisible ?? false) || (overviewTarget != nil),
             isOverviewInteractive: overviewTarget != nil,
             overviewTarget: resolvedOverviewTarget,
             overviewTitle: overviewTitle,
-            overviewAccentHex: overviewAccentHex,
-            overviewSubtitle: overviewSubtitle,
             pressedKey: pressedKey,
             activeContinuousLabel: activeContinuousLabel,
             keySummaries: summaries,
@@ -930,8 +896,6 @@ public struct KeymoteEngine: Sendable {
         }
         return HUDKeySlotSummary(
             key: key,
-            primaryLabel: behavior.resolvedPrimaryHUDLabel,
-            secondaryLabel: behavior.resolvedSecondaryHUDLabel,
             tapLabel: tapLabel,
             doubleTapLabel: behavior.doubleTap.map(resolvedActionLabel),
             holdLabel: behavior.hold.map(resolvedHoldLabel),

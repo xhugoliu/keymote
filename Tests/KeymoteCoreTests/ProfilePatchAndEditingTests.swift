@@ -79,7 +79,7 @@ struct ProfilePatchAndEditingTests {
             id: customID,
             name: "笔记",
             bindings: [
-                .ok: KeyBehavior(tap: .keyChord(KeyChord(key: .return)), hudLabel: "回车"),
+                .ok: KeyBehavior(tap: .keyChord(KeyChord(key: .return))),
                 .power: DefaultKeymap.powerCycleBehavior,
             ]
         )
@@ -174,10 +174,12 @@ struct ProfilePatchAndEditingTests {
         let refs = profile.referencesToLayer(.media)
         #expect(refs.count >= 2) // default app rule + window.menu tap
 
+        profile.keymap.layers[.media]?.icon = "music.note"
         let renamed = profile.renameLayerID(from: .media, to: LayerID("cinema"))
         #expect(renamed)
         #expect(profile.keymap.layers[.media] == nil)
         #expect(profile.keymap.layers[LayerID("cinema")] != nil)
+        #expect(profile.keymap.layers[LayerID("cinema")]?.icon == "music.note")
         #expect(profile.keymap.layers[.window]?.bindings[.menu]?.tap == .setLayer(LayerID("cinema")))
         #expect(profile.keymap.appRules.contains { $0.layerID == LayerID("cinema") })
 

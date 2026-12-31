@@ -40,7 +40,7 @@ struct ToolPaletteToolEditorView: View {
         } message: {
             if let pageID = viewModel.pendingDeletePalettePageID,
                let page = tp.pages.first(where: { $0.id == pageID }) {
-                Text(L10n.tr("paletteEditor.page.deleteConfirm", page.displayName, page.id))
+                Text(L10n.tr("paletteEditor.page.deleteConfirm", page.displayName))
             }
         }
     }
@@ -155,7 +155,7 @@ struct ToolPaletteToolEditorView: View {
 
         return KMSectionCard(
             title: page.displayName,
-            badge: "\(page.id) · \(cols) col · \(page.items.count)",
+            badge: "\(cols) col · \(page.items.count)",
             palette: palette,
             headerAccessory: {
                 Button(L10n.tr("paletteEditor.cards.addCard")) {
@@ -184,7 +184,7 @@ struct ToolPaletteToolEditorView: View {
             viewModel.selectedPaletteItemIndex = index
         } label: {
             HStack(spacing: KM.Space.sm) {
-                Image(systemName: item.resolvedSymbolName)
+                Image(systemName: item.resolvedIcon)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(isSelected ? palette.activeInk : palette.inkPrimary)
                     .frame(width: 22, height: 22)
@@ -349,7 +349,7 @@ struct ToolPaletteToolEditorView: View {
 
                     KMFormRow(label: L10n.tr("paletteEditor.item.symbolLabel"), palette: palette, labelWidth: 72) {
                         HStack(spacing: KM.Space.xs) {
-                            Image(systemName: item.resolvedSymbolName)
+                            Image(systemName: item.resolvedIcon)
                                 .font(.system(size: 13, weight: .medium))
                                 .foregroundStyle(palette.inkPrimary)
                                 .frame(width: KM.Layout.settingsControlHeight, height: KM.Layout.settingsControlHeight)
@@ -365,11 +365,11 @@ struct ToolPaletteToolEditorView: View {
                             KMTextField(
                                 placeholder: L10n.tr("paletteEditor.item.symbolPlaceholder"),
                                 text: Binding<String>(
-                                    get: { item.symbolName ?? "" },
+                                    get: { item.icon ?? "" },
                                     set: { input in
                                         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
                                         updateItem(pageIndex: pageIndex, itemIndex: safeIdx, coalesceKey: "tp.sym.\(pageIndex).\(safeIdx)") {
-                                            $0.symbolName = trimmed.isEmpty ? nil : trimmed
+                                            $0.icon = trimmed.isEmpty ? nil : trimmed
                                         }
                                     }
                                 ),
@@ -378,7 +378,7 @@ struct ToolPaletteToolEditorView: View {
                             )
 
                             Button {
-                                viewModel.focusIconCategory(for: item.resolvedSymbolName, fallback: .actions)
+                                viewModel.focusIconCategory(for: item.resolvedIcon, fallback: .actions)
                                 viewModel.showPaletteItemIconPicker.toggle()
                             } label: {
                                 Image(systemName: "square.grid.3x3")
@@ -397,14 +397,14 @@ struct ToolPaletteToolEditorView: View {
                             .buttonStyle(.plain)
                             .popover(isPresented: $viewModel.showPaletteItemIconPicker, arrowEdge: .bottom) {
                                 KMIconPickerGrid(
-                                    selectedIcon: item.symbolName,
-                                    resolvedIcon: item.resolvedSymbolName,
+                                    selectedIcon: item.icon,
+                                    resolvedIcon: item.resolvedIcon,
                                     resetLabel: L10n.tr("iconPicker.auto"),
                                     category: $viewModel.selectedIconCategory,
                                     palette: palette
                                 ) { nextSym in
                                     updateItem(pageIndex: pageIndex, itemIndex: safeIdx, coalesceKey: "tp.sym.\(pageIndex).\(safeIdx)") {
-                                        $0.symbolName = nextSym
+                                        $0.icon = nextSym
                                     }
                                 }
                                 .padding(KM.Space.md)
@@ -789,7 +789,7 @@ struct ToolPaletteToolEditorView: View {
             id: newID,
             title: copyTitle,
             subtitle: original.subtitle,
-            symbolName: original.symbolName,
+            icon: original.icon,
             action: original.action,
             dismissAfterTrigger: original.dismissAfterTrigger
         )

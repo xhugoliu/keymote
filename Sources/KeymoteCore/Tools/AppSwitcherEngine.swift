@@ -45,7 +45,6 @@ public struct AppSwitcherConfig: Codable, Equatable, Hashable, Sendable {
 
         func slot(
             _ key: KeyID,
-            primary: String,
             tap: String? = nil,
             doubleTap: String? = nil,
             hold: String? = nil,
@@ -54,8 +53,6 @@ public struct AppSwitcherConfig: Codable, Equatable, Hashable, Sendable {
         ) {
             summaries[key] = HUDKeySlotSummary(
                 key: key,
-                primaryLabel: primary,
-                secondaryLabel: nil,
                 tapLabel: tap,
                 doubleTapLabel: doubleTap,
                 holdLabel: hold,
@@ -65,23 +62,21 @@ public struct AppSwitcherConfig: Codable, Equatable, Hashable, Sendable {
             )
         }
 
-        slot(.left, primary: L10n.tr("switcher.ref.prevPrimary"), tap: L10n.tr("switcher.ref.prevTap"), hold: L10n.tr("switcher.ref.prevHold"), holdMode: .repeat, holdMs: repeatDelayMs)
-        slot(.right, primary: L10n.tr("switcher.ref.nextPrimary"), tap: L10n.tr("switcher.ref.nextTap"), hold: L10n.tr("switcher.ref.nextHold"), holdMode: .repeat, holdMs: repeatDelayMs)
-        slot(.up, primary: L10n.tr("switcher.ref.prevPrimary"), tap: L10n.tr("switcher.ref.prevTap"), hold: L10n.tr("switcher.ref.prevHold"), holdMode: .repeat, holdMs: repeatDelayMs)
-        slot(.down, primary: L10n.tr("switcher.ref.nextPrimary"), tap: L10n.tr("switcher.ref.nextTap"), hold: L10n.tr("switcher.ref.nextHold"), holdMode: .repeat, holdMs: repeatDelayMs)
-        slot(.volUp, primary: L10n.tr("switcher.ref.prevPrimary"), tap: L10n.tr("switcher.ref.prevTap"), hold: L10n.tr("switcher.ref.prevHold"), holdMode: .repeat, holdMs: repeatDelayMs)
-        slot(.volDown, primary: L10n.tr("switcher.ref.nextPrimary"), tap: L10n.tr("switcher.ref.nextTap"), hold: L10n.tr("switcher.ref.nextHold"), holdMode: .repeat, holdMs: repeatDelayMs)
-        slot(.menu, primary: L10n.tr("switcher.ref.nextPrimary"), tap: L10n.tr("switcher.ref.nextTap"), hold: L10n.tr("switcher.ref.nextHold"), holdMode: .repeat, holdMs: repeatDelayMs)
-        slot(.ok, primary: L10n.tr("switcher.ref.confirmPrimary"), tap: L10n.tr("switcher.ref.confirmTap"))
-        slot(.back, primary: L10n.tr("switcher.ref.cancelPrimary"), tap: L10n.tr("switcher.ref.cancelTap"))
-        slot(.home, primary: L10n.tr("switcher.ref.hidePrimary"), tap: L10n.tr("switcher.ref.hideTap"))
+        slot(.left, tap: L10n.tr("switcher.ref.prevTap"), hold: L10n.tr("switcher.ref.prevHold"), holdMode: .repeat, holdMs: repeatDelayMs)
+        slot(.right, tap: L10n.tr("switcher.ref.nextTap"), hold: L10n.tr("switcher.ref.nextHold"), holdMode: .repeat, holdMs: repeatDelayMs)
+        slot(.up, tap: L10n.tr("switcher.ref.prevTap"), hold: L10n.tr("switcher.ref.prevHold"), holdMode: .repeat, holdMs: repeatDelayMs)
+        slot(.down, tap: L10n.tr("switcher.ref.nextTap"), hold: L10n.tr("switcher.ref.nextHold"), holdMode: .repeat, holdMs: repeatDelayMs)
+        slot(.volUp, tap: L10n.tr("switcher.ref.prevTap"), hold: L10n.tr("switcher.ref.prevHold"), holdMode: .repeat, holdMs: repeatDelayMs)
+        slot(.volDown, tap: L10n.tr("switcher.ref.nextTap"), hold: L10n.tr("switcher.ref.nextHold"), holdMode: .repeat, holdMs: repeatDelayMs)
+        slot(.menu, tap: L10n.tr("switcher.ref.nextTap"), hold: L10n.tr("switcher.ref.nextHold"), holdMode: .repeat, holdMs: repeatDelayMs)
+        slot(.ok, tap: L10n.tr("switcher.ref.confirmTap"))
+        slot(.back, tap: L10n.tr("switcher.ref.cancelTap"))
+        slot(.home, tap: L10n.tr("switcher.ref.hideTap"))
 
         return HUDToolReference(
             id: .appSwitcher,
             name: displayName,
-            symbolName: resolvedIcon,
-            accentHex: nil,
-            subtitle: L10n.tr("switcher.ref.subtitle"),
+            icon: resolvedIcon,
             keySummaries: summaries
         )
     }

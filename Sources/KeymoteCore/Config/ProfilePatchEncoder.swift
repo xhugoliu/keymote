@@ -131,9 +131,6 @@ public enum ProfilePatchEncoder {
                 if layer.icon != baseLayer.icon {
                     patchObj["icon"] = layer.icon ?? NSNull()
                 }
-                if layer.accentHex != baseLayer.accentHex {
-                    patchObj["accentHex"] = layer.accentHex ?? NSNull()
-                }
                 let bindingsPatch = diffBindings(
                     layer.bindings,
                     base: baseLayer.bindings,
@@ -150,9 +147,6 @@ public enum ProfilePatchEncoder {
                 var layerObj: [String: Any] = ["name": layer.name]
                 if let icon = layer.icon, !icon.isEmpty {
                     layerObj["icon"] = icon
-                }
-                if let accent = layer.accentHex, !accent.isEmpty {
-                    layerObj["accentHex"] = accent
                 }
                 var bindingsDict: [String: Any] = [:]
                 for key in layer.bindings.keys.sorted(by: { $0.rawValue < $1.rawValue }) {

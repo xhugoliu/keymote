@@ -41,7 +41,7 @@ struct LayersAndKeysTabView: View {
         } message: {
             if let id = viewModel.pendingDeleteLayerID, let layer = viewModel.draft.keymap.layers[id] {
                 if viewModel.pendingDeleteRefs.isEmpty {
-                    Text(L10n.tr("layersTab.deleteConfirmNoRefs", layer.displayName, id.rawValue))
+                    Text(L10n.tr("layersTab.deleteConfirmNoRefs", layer.displayName))
                 } else {
                     Text(L10n.tr("layersTab.deleteConfirmWithRefs", layer.displayName, viewModel.pendingDeleteRefs.prefix(5).joined(separator: "\n• ")))
                 }
@@ -101,11 +101,6 @@ struct LayersAndKeysTabView: View {
                                     )
                             )
                     }
-
-                    Text(current.id.rawValue)
-                        .font(KM.TypeScale.caption(.regular, mono: true))
-                        .foregroundStyle(palette.inkMuted)
-                        .lineLimit(1)
                 }
             }
 
@@ -524,29 +519,13 @@ struct LayersAndKeysTabView: View {
                     }
                 }
 
-                // 4. Per-key label & timing override card
+                // 4. Per-key timing override card
                 KMSectionCard(
                     title: L10n.tr("layersTab.tuning.title"),
                     badge: L10n.tr("layersTab.tuning.optional"),
                     palette: palette
                 ) {
                     VStack(alignment: .leading, spacing: KM.Space.sm) {
-                        KMFormRow(label: L10n.tr("layersTab.tuning.shortLabel"), palette: palette) {
-                            KMTextField(
-                                placeholder: L10n.tr("layersTab.tuning.shortLabelPlaceholder"),
-                                text: Binding<String>(
-                                    get: { behavior.hudLabel ?? "" },
-                                    set: { raw in
-                                        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-                                        updateBehavior(coalesceKey: "key.label.\(layerID.rawValue).\(keyID.rawValue)") {
-                                            $0.hudLabel = trimmed.isEmpty ? nil : raw
-                                        }
-                                    }
-                                ),
-                                palette: palette
-                            )
-                        }
-
                         HStack(spacing: KM.Space.md) {
                             KMCheckboxRow(
                                 title: L10n.tr("layersTab.tuning.holdThreshold"),
@@ -790,7 +769,7 @@ struct LayersAndKeysTabView: View {
     private func duplicateLayer(_ source: Layer) {
         let copyName = L10n.tr("layer.copySuffix", source.displayName)
         let newID = viewModel.draft.nextAvailableLayerID(suggestedName: source.id.rawValue + "_copy")
-        let copy = Layer(id: newID, name: copyName, icon: source.icon, accentHex: source.accentHex, bindings: source.bindings)
+        let copy = Layer(id: newID, name: copyName, icon: source.icon, bindings: source.bindings)
         viewModel.mutate { profile in
             profile.keymap.layers[newID] = copy
             if profile.keymap.layerOrder.contains(source.id) {

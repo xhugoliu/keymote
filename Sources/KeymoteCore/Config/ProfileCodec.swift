@@ -197,9 +197,6 @@ public enum ProfileCodec {
             if let icon = layer.icon, !icon.isEmpty {
                 layerObj["icon"] = icon
             }
-            if let accent = layer.accentHex {
-                layerObj["accentHex"] = accent
-            }
             var bindingsDict: [String: Any] = [:]
             for key in layer.bindings.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
                 guard let behavior = layer.bindings[key], !behavior.isEmpty else { continue }
@@ -400,7 +397,7 @@ public enum ProfileCodec {
                         continue
                     }
 
-                    let allowedLayerKeys: Set<String> = ["name", "icon", "accentHex", "replace", "useTemplates", "bindings"]
+                    let allowedLayerKeys: Set<String> = ["name", "icon", "replace", "useTemplates", "bindings"]
                     for k in layerObj.keys.sorted() where !allowedLayerKeys.contains(k) {
                         ctx.warning("\(layerPath).\(k)", L10n.tr("diag.codec.unknownLayerField", k))
                     }
@@ -435,17 +432,6 @@ public enum ProfileCodec {
                             resolvedIcon = trimmed.isEmpty ? nil : trimmed
                         } else {
                             ctx.error("\(layerPath).icon", L10n.tr("diag.codec.mustBeStringOrNull"))
-                        }
-                    }
-
-                    var resolvedAccent = existing?.accentHex
-                    if let rawAccent = layerObj["accentHex"] {
-                        if rawAccent is NSNull {
-                            resolvedAccent = nil
-                        } else if let s = rawAccent as? String {
-                            resolvedAccent = s.isEmpty ? nil : s
-                        } else {
-                            ctx.error("\(layerPath).accentHex", L10n.tr("diag.codec.mustBeStringOrNull"))
                         }
                     }
 
@@ -489,7 +475,6 @@ public enum ProfileCodec {
                         id: layerID,
                         name: resolvedName,
                         icon: resolvedIcon,
-                        accentHex: resolvedAccent,
                         bindings: mergedBindings
                     )
                 }
@@ -1265,7 +1250,7 @@ public enum ProfileCodec {
             ctx.error(path, L10n.tr("diag.codec.mustBeObject"))
             return nil
         }
-        let allowed: Set<String> = ["id", "title", "subtitle", "symbolName", "action", "dismissAfterTrigger"]
+        let allowed: Set<String> = ["id", "title", "subtitle", "icon", "action", "dismissAfterTrigger"]
         for k in obj.keys.sorted() where !allowed.contains(k) {
             ctx.warning("\(path).\(k)", L10n.tr("diag.codec.unknownField", k))
         }
@@ -1306,9 +1291,14 @@ public enum ProfileCodec {
             if let s = rawSub as? String { subtitle = s } else { ctx.error("\(path).subtitle", L10n.tr("diag.codec.mustBeString")) }
         }
 
-        var symbolName: String?
-        if let rawSym = obj["symbolName"], !(rawSym is NSNull) {
-            if let s = rawSym as? String { symbolName = s } else { ctx.error("\(path).symbolName", L10n.tr("diag.codec.mustBeString")) }
+        var icon: String?
+        if let rawIcon = obj["icon"], !(rawIcon is NSNull) {
+            if let s = rawIcon as? String {
+                let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
+                icon = trimmed.isEmpty ? nil : trimmed
+            } else {
+                ctx.error("\(path).icon", L10n.tr("diag.codec.mustBeString"))
+            }
         }
 
         var dismissAfterTrigger = true
@@ -1324,7 +1314,7 @@ public enum ProfileCodec {
             id: id,
             title: title,
             subtitle: subtitle,
-            symbolName: symbolName,
+            icon: icon,
             action: action,
             dismissAfterTrigger: dismissAfterTrigger
         )
@@ -1379,7 +1369,7 @@ public enum ProfileCodec {
         defaultMotion: MotionConfig,
         ctx: inout ParseContext
     ) -> KeyBehavior? {
-        let allowed: Set<String> = ["tap", "doubleTap", "hold", "holdMs", "doubleTapWindowMs", "timing", "label", "hudLabel"]
+        let allowed: Set<String> = ["tap", "doubleTap", "hold", "holdMs", "doubleTapWindowMs"]
         for k in dict.keys.sorted() where !allowed.contains(k) {
             ctx.warning("\(path).\(k)", L10n.tr("diag.codec.unknownBindingField", k))
         }
@@ -1401,18 +1391,6 @@ public enum ProfileCodec {
 
         var holdMs: Int?
         var doubleTapWindowMs: Int?
-        if let rawTiming = dict["timing"], !(rawTiming is NSNull) {
-            if let tDict = rawTiming as? [String: Any] {
-                if let h = tDict["holdMs"] {
-                    if let n = asInt(h) { holdMs = n } else { ctx.error("\(path).timing.holdMs", L10n.tr("diag.codec.mustBeInt")) }
-                }
-                if let dt = tDict["doubleTapWindowMs"] {
-                    if let n = asInt(dt) { doubleTapWindowMs = n } else { ctx.error("\(path).timing.doubleTapWindowMs", L10n.tr("diag.codec.mustBeInt")) }
-                }
-            } else {
-                ctx.error("\(path).timing", L10n.tr("diag.codec.mustBeObject"))
-            }
-        }
         if let h = dict["holdMs"], !(h is NSNull) {
             if let n = asInt(h) { holdMs = n } else { ctx.error("\(path).holdMs", L10n.tr("diag.codec.mustBeInt")) }
         }
@@ -1424,16 +1402,7 @@ public enum ProfileCodec {
             ? TimingOverride(holdMs: holdMs, doubleTapWindowMs: doubleTapWindowMs)
             : nil
 
-        var label: String?
-        if let rawLabel = dict["label"] ?? dict["hudLabel"], !(rawLabel is NSNull) {
-            if let s = rawLabel as? String {
-                label = s
-            } else {
-                ctx.error("\(path).label", L10n.tr("diag.codec.mustBeString"))
-            }
-        }
-
-        return KeyBehavior(tap: tap, doubleTap: doubleTap, hold: hold, timing: timing, hudLabel: label)
+        return KeyBehavior(tap: tap, doubleTap: doubleTap, hold: hold, timing: timing)
     }
 
     private static func parseHoldAction(
@@ -1501,7 +1470,7 @@ public enum ProfileCodec {
 
         // If `mode` is omitted, check if it's a continuous type directly or a regular Action object
         if let typeStr = obj["type"] as? String,
-           ["movePointer", "smoothScroll", "voicePushToTalk", "holdChord", "peekOverview"].contains(typeStr) {
+           ["movePointer", "smoothScroll", "voicePushToTalk", "holdChord"].contains(typeStr) {
             guard let continuous = parseContinuousObject(obj, path: path, defaultMotion: defaultMotion, ctx: &ctx) else {
                 return nil
             }
@@ -1521,9 +1490,6 @@ public enum ProfileCodec {
         ctx: inout ParseContext
     ) -> ContinuousAction? {
         let trimmed = str.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed == "peekOverview" {
-            return .peekOverview
-        }
         guard let colonIdx = trimmed.firstIndex(of: ":") else {
             return nil
         }
@@ -1626,9 +1592,6 @@ public enum ProfileCodec {
                 return nil
             }
 
-        case "peekOverview":
-            return .peekOverview
-
         default:
             ctx.error("\(path).type", L10n.tr("diag.codec.unknownContinuousType", typeStr))
             return nil
@@ -1649,7 +1612,7 @@ public enum ProfileCodec {
         }
 
         switch typeStr {
-        case "key", "keyChord":
+        case "key":
             guard let chordStr = obj["chord"] as? String else {
                 ctx.error("\(path).chord", L10n.tr("diag.codec.keyNeedsChord"))
                 return nil
@@ -1661,14 +1624,14 @@ public enum ProfileCodec {
                 return nil
             }
 
-        case "mouse", "mouseClick":
+        case "mouse":
             guard let btnStr = obj["button"] as? String, let btn = MouseButton(rawValue: btnStr) else {
                 ctx.error("\(path).button", L10n.tr("diag.codec.invalidMouseButton"))
                 return nil
             }
             return .input(.mouseClick(btn))
 
-        case "scroll", "scrollStep":
+        case "scroll":
             guard let dirStr = obj["direction"] as? String, let dir = ScrollDirection(rawValue: dirStr) else {
                 ctx.error("\(path).direction", L10n.tr("diag.codec.invalidDirectionField"))
                 return nil
@@ -1679,7 +1642,7 @@ public enum ProfileCodec {
             }
             return .input(.scrollStep(dir, pixels: pixels))
 
-        case "media", "mediaKey":
+        case "media":
             guard let keyStr = obj["key"] as? String, let media = MediaKey(rawValue: keyStr) else {
                 ctx.error("\(path).key", L10n.tr("diag.codec.unknownMediaKey"))
                 return nil
@@ -1718,7 +1681,7 @@ public enum ProfileCodec {
                 return nil
             }
 
-        case "setVoiceMic", "setVoiceMicSource":
+        case "setVoiceMic":
             if let srcStr = obj["source"] as? String {
                 switch srcStr {
                 case "systemDefault": return .os(.setVoiceMicSource(.systemDefault))
@@ -1806,7 +1769,7 @@ public enum ProfileCodec {
         case "popTransient":
             return .engine(.popTransient)
 
-        case "toggleOverview", "overview":
+        case "toggleOverview":
             return .engine(.toggleOverview)
 
         case "openTool":
@@ -2011,9 +1974,6 @@ public enum ProfileCodec {
         if let dtMs = b.timing?.doubleTapWindowMs {
             obj["doubleTapWindowMs"] = dtMs
         }
-        if let label = b.hudLabel, !label.isEmpty {
-            obj["label"] = label
-        }
         return obj
     }
 
@@ -2056,8 +2016,6 @@ public enum ProfileCodec {
                 return "voicePTT:\(KeyChordDSL.formatChord(chord))"
             case .holdChord(let chord):
                 return "holdChord:\(KeyChordDSL.formatChord(chord))"
-            case .peekOverview:
-                return "peekOverview"
             }
         }
     }
@@ -2261,8 +2219,8 @@ public enum ProfileCodec {
         if let sub = item.subtitle, !sub.isEmpty {
             obj["subtitle"] = sub
         }
-        if let sym = item.symbolName, !sym.isEmpty {
-            obj["symbolName"] = sym
+        if let icon = item.icon, !icon.isEmpty {
+            obj["icon"] = icon
         }
         if !item.dismissAfterTrigger {
             obj["dismissAfterTrigger"] = false

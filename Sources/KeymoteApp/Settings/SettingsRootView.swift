@@ -346,7 +346,7 @@ struct SettingsRootView: View {
     private func duplicateLayerFromSidebar(_ source: Layer) {
         let copyName = L10n.tr("layer.copySuffix", source.displayName)
         let newID = viewModel.draft.nextAvailableLayerID(suggestedName: source.id.rawValue + "_copy")
-        let copy = Layer(id: newID, name: copyName, icon: source.icon, accentHex: source.accentHex, bindings: source.bindings)
+        let copy = Layer(id: newID, name: copyName, icon: source.icon, bindings: source.bindings)
         viewModel.mutate { profile in
             profile.keymap.layers[newID] = copy
             if profile.keymap.layerOrder.contains(source.id) {

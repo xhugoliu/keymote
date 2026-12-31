@@ -215,7 +215,7 @@ public extension KeymoteProfile {
         keymap.layers[cleanNewID] = Layer(
             id: cleanNewID,
             name: oldLayer.name,
-            accentHex: oldLayer.accentHex,
+            icon: oldLayer.icon,
             bindings: oldLayer.bindings
         )
 

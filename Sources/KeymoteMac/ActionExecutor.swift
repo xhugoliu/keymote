@@ -34,12 +34,6 @@ public protocol VoiceActionHandling: AnyObject, Sendable {
     func setVoiceMicSource(_ source: VoiceMicSource)
 }
 
-public extension VoiceActionHandling {
-    func handleVoiceToggle(chord: KeyChord) {
-        handleVoiceToggle(chord: chord, tapCount: 1)
-    }
-}
-
 /// Executes non-timer `EngineEffect` outputs against macOS HID, Workspace, Carbon TIS, and Process APIs.
 /// Cleanly separates synthesized input (`InputAction`), direct macOS APIs (`OSAction`), and ordered macros (`MacroAction`).
 public final class ActionExecutor: VoiceChordSynthesizing, @unchecked Sendable {
@@ -95,8 +89,6 @@ public final class ActionExecutor: VoiceChordSynthesizing, @unchecked Sendable {
                 motionDriver.startPointer(direction: dir, profile: profile)
             case .smoothScroll(let dir, let profile):
                 motionDriver.startScroll(direction: dir, profile: profile)
-            case .peekOverview:
-                break
             }
 
         case .endContinuous(let continuous):
@@ -111,8 +103,6 @@ public final class ActionExecutor: VoiceChordSynthesizing, @unchecked Sendable {
                 }
             case .movePointer, .smoothScroll:
                 motionDriver.stop()
-            case .peekOverview:
-                break
             }
 
         case .openTool(let id):

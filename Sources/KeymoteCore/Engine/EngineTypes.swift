@@ -31,9 +31,8 @@ public enum EngineInput: Equatable, Sendable {
     case timerFired(TimerKind, atNs: UInt64)
     case frontmostAppChanged(bundleID: String?, atNs: UInt64)
     case deviceDisconnected(atNs: UInt64)
-    case reloadKeymap(Keymap, atNs: UInt64)
     case reloadProfile(KeymoteProfile, atNs: UInt64)
-    case selectLayer(LayerID?, atNs: UInt64)
+    case selectLayer(LayerID, atNs: UInt64)
     case performEngineAction(EngineAction, atNs: UInt64)
     case closeTool(atNs: UInt64)
     case resetAll(atNs: UInt64)
@@ -81,8 +80,6 @@ public enum HUDHoldMode: String, Equatable, Sendable {
 
 public struct HUDKeySlotSummary: Equatable, Sendable {
     public let key: KeyID
-    public let primaryLabel: String
-    public let secondaryLabel: String?
     public let tapLabel: String?
     public let doubleTapLabel: String?
     public let holdLabel: String?
@@ -93,8 +90,6 @@ public struct HUDKeySlotSummary: Equatable, Sendable {
 
     public init(
         key: KeyID,
-        primaryLabel: String,
-        secondaryLabel: String?,
         tapLabel: String? = nil,
         doubleTapLabel: String? = nil,
         holdLabel: String? = nil,
@@ -104,8 +99,6 @@ public struct HUDKeySlotSummary: Equatable, Sendable {
         isPressed: Bool
     ) {
         self.key = key
-        self.primaryLabel = primaryLabel
-        self.secondaryLabel = secondaryLabel
         self.tapLabel = tapLabel
         self.doubleTapLabel = doubleTapLabel
         self.holdLabel = holdLabel
@@ -120,7 +113,6 @@ public struct HUDLayerItem: Equatable, Identifiable, Sendable {
     public let id: LayerID
     public let name: String
     public let icon: String
-    public let accentHex: String?
     public let isCycleLayer: Bool
     public let roleBadge: String?
 
@@ -128,14 +120,12 @@ public struct HUDLayerItem: Equatable, Identifiable, Sendable {
         id: LayerID,
         name: String,
         icon: String? = nil,
-        accentHex: String? = nil,
         isCycleLayer: Bool = true,
         roleBadge: String? = nil
     ) {
         self.id = id
         self.name = name
         self.icon = icon ?? KeymoteIconCatalog.defaultLayerIcon(for: id)
-        self.accentHex = accentHex
         self.isCycleLayer = isCycleLayer
         self.roleBadge = roleBadge
     }
@@ -152,24 +142,18 @@ public enum OverviewTarget: Equatable, Hashable, Sendable {
 public struct HUDToolReference: Equatable, Identifiable, Sendable {
     public let id: ToolID
     public let name: String
-    public let symbolName: String
-    public let accentHex: String?
-    public let subtitle: String
+    public let icon: String
     public let keySummaries: [KeyID: HUDKeySlotSummary]
 
     public init(
         id: ToolID,
         name: String,
-        symbolName: String,
-        accentHex: String?,
-        subtitle: String,
+        icon: String,
         keySummaries: [KeyID: HUDKeySlotSummary]
     ) {
         self.id = id
         self.name = name
-        self.symbolName = symbolName
-        self.accentHex = accentHex
-        self.subtitle = subtitle
+        self.icon = icon
         self.keySummaries = keySummaries
     }
 }
@@ -179,15 +163,12 @@ public struct HUDSnapshot: Equatable, Sendable {
     public let activeLayerID: LayerID
     public let activeLayerName: String
     public let activeLayerIcon: String
-    public let activeLayerAccentHex: String?
     public let source: ActiveLayerSource
     public let activeToolID: ToolID?
     public let showOverview: Bool
     public let isOverviewInteractive: Bool
     public let overviewTarget: OverviewTarget
     public let overviewTitle: String
-    public let overviewAccentHex: String?
-    public let overviewSubtitle: String?
     public let pressedKey: KeyID?
     public let activeContinuousLabel: String?
     public let keySummaries: [KeyID: HUDKeySlotSummary]
@@ -198,15 +179,12 @@ public struct HUDSnapshot: Equatable, Sendable {
         activeLayerID: LayerID,
         activeLayerName: String,
         activeLayerIcon: String? = nil,
-        activeLayerAccentHex: String?,
         source: ActiveLayerSource,
         activeToolID: ToolID?,
         showOverview: Bool,
         isOverviewInteractive: Bool = false,
         overviewTarget: OverviewTarget? = nil,
         overviewTitle: String? = nil,
-        overviewAccentHex: String? = nil,
-        overviewSubtitle: String? = nil,
         pressedKey: KeyID?,
         activeContinuousLabel: String?,
         keySummaries: [KeyID: HUDKeySlotSummary],
@@ -216,15 +194,12 @@ public struct HUDSnapshot: Equatable, Sendable {
         self.activeLayerID = activeLayerID
         self.activeLayerName = activeLayerName
         self.activeLayerIcon = activeLayerIcon ?? KeymoteIconCatalog.defaultLayerIcon(for: activeLayerID)
-        self.activeLayerAccentHex = activeLayerAccentHex
         self.source = source
         self.activeToolID = activeToolID
         self.showOverview = showOverview
         self.isOverviewInteractive = isOverviewInteractive
         self.overviewTarget = overviewTarget ?? .layer(activeLayerID)
         self.overviewTitle = overviewTitle ?? activeLayerName
-        self.overviewAccentHex = overviewAccentHex ?? activeLayerAccentHex
-        self.overviewSubtitle = overviewSubtitle
         self.pressedKey = pressedKey
         self.activeContinuousLabel = activeContinuousLabel
         self.keySummaries = keySummaries
