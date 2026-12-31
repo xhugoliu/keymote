@@ -1,6 +1,6 @@
 # Keymote 外部声明式配置与热重载规范
 
-> 状态：**活跃设计规范（2026-12-31 同步，`v0.11.0` 3 层默认预设 + 内置浏览器/影音一次性自动切层 + 5 方位 HUD 胶囊 + 全量可配置 + 原生 GUI 设置窗口增量 Diff 写回 + 中英双语国际化）**，作为 Keymote 外部声明式 JSONC 配置文件、增量预设合并与差分写回、JSON Schema 校验、父目录级热重载、CLI 校验与外部命令安全边界的唯一技术规范。  
+> 状态：**活跃设计规范（2026-12-31 同步，`v0.12.0` 3 层默认预设 + 内置浏览器/影音一次性自动切层 + 5 方位 HUD 胶囊 + 全量可配置 + 原生 GUI 6 页设置窗口含工具拓扑与矩阵编辑及增量 Diff 写回 + 中英双语国际化）**，作为 Keymote 外部声明式 JSONC 配置文件、增量预设合并与差分写回、JSON Schema 校验、父目录级热重载、CLI 校验与外部命令安全边界的唯一技术规范。  
 > **1.0.0 前快速迭代策略**：当前处于 `0.x.y` 快速演进期，**允许对配置 Schema / DSL 做破坏性变更，不保留历史配置兼容别名或迁移提示**，始终以最新 `keymote.schema.json` 与本文档为准。  
 > 配套架构基线见 [v1-architecture-spec.md](v1-architecture-spec.md) 与 [voice-mic-spec.md](voice-mic-spec.md)；硬件边界严格遵循 [hardware-dossier.md](hardware-dossier.md)（严格 `1KRO`、`RC003` 13 键、ATVV HTT-only）。
 

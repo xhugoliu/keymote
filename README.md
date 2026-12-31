@@ -10,13 +10,13 @@
 
 把 **小米蓝牙遥控器 2 Pro (`RC003`)** 改造成面向 macOS 的单手无线输入设备（支持冬天揣口袋盲操）：围绕 **13 键 1KRO 独立层状态机**、**Clickey 风格全屏总览与内置网格指针工具**、**内置无焦点正交虚拟键盘**、**120 Hz 平滑光标与触控板级滚轮**、以及 **多麦源选择与 RC003 BLE ATVV 无线麦（MIT 虚拟声卡驱动）**。
 
-> 当前阶段：**v0.11 桌面控制（默认 3 层 `窗口 / 标签 / 影音` + 主流浏览器/影音应用一次性自动切层 + 可配置 5 方位 HUD 胶囊）、内置网格指针、内置虚拟键盘（记忆停靠位置）、内置原生 `⌘Tab` 交互应用切换、多麦源 / 遥控器无线麦（ATVV + MIT `KeymoteMic.driver`）、全量外部声明式 JSONC 配置热重载、原生 CrAnE 极简 GUI 设置窗口与全量中英双语国际化（系统默认 / 简体中文 / 英文，兜底英文并支持实时热切换）均已落地（SwiftPM 三模块 + 93 项 Swift Testing 单测，可安装至 `/Applications/Keymote.app` 直接日常使用；当前处于 1.0.0 前快速迭代期，允许破坏性变更，不保留历史配置兼容）**。
+> 当前阶段：**v0.12 桌面控制（默认 3 层 `窗口 / 标签 / 影音` + 主流浏览器/影音应用一次性自动切层 + 可配置 5 方位 HUD 胶囊）、内置网格指针、内置虚拟键盘（记忆停靠位置）、内置原生 `⌘Tab` 交互应用切换、多麦源 / 遥控器无线麦（ATVV + MIT `KeymoteMic.driver`）、全量外部声明式 JSONC 配置热重载、原生 CrAnE 极简 GUI 6 页设置窗口（含网格指针层级拓扑与虚拟键盘矩阵可视化编辑）与全量中英双语国际化（系统默认 / 简体中文 / 英文，兜底英文并支持实时热切换）均已落地（SwiftPM 三模块 + 95 项 Swift Testing 单测，可安装至 `/Applications/Keymote.app` 直接日常使用；当前处于 1.0.0 前快速迭代期，允许破坏性变更，不保留历史配置兼容）**。
 
 ## 已实现能力
 
 - **原生 CrAnE 极简 GUI 设置窗口（即时防抖自动保存 + 最小增量 Diff 写回）**：
   - 点击菜单栏 **「设置」**（或 `⌘,`）打开，开窗期间自动进入 Dock 与 `⌘Tab` 应用切换栏，`⌘W` 关闭窗口静默回落菜单栏后台运行，仅 `⌘Q` 退出；内置基于设计令牌的自定义极简悬浮滚动条与全套黑白纸墨控件；
-  - **5 大核心页**：「按键与层」（顶部水平层栏 + 自适应纸面可点击 `RC003` 展台 + 按遥控器直选防误触 + 3 手势检查器与实时 1KRO 延迟诊断 + 支持左右区分与纯修饰键峰值录制的双轨快捷键录制器 + 序列宏/外部命令编辑器）、「应用规则」（从运行中应用或 `.app` 直接选入并解析图标与 Bundle ID）、「手势与外观」（**实时界面语言切换 `系统默认 / 简体中文 / English`（非简体中文一律兜底英文、无需重启、独立存 `UserDefaults` 不污染 `config.jsonc`）** + 5 方位胶囊屏幕示意点选实时预览 + 时序滑块 + 光标/滚轮加速曲线实时图示）、「语音」（统一入口管理运行态麦源/路由/增益/蓝牙驱动 + 一键全层语音热键向导 + 静态会话时序）、「配置与安全」（外部命令审计总开关 + 实时语义诊断 + 增量 JSON 预览）；
+  - **6 大核心页**：「按键与层」（顶部水平层栏 + 自适应纸面可点击 `RC003` 展台 + 按遥控器直选防误触 + 3 手势检查器与实时 1KRO 延迟诊断 + 支持左右区分与纯修饰键峰值录制的双轨快捷键录制器 + 序列宏/外部命令编辑器）、「应用规则」（从运行中应用或 `.app` 直接选入并解析图标与 Bundle ID）、**「工具」**（全量可视化编辑三大内置工具：**网格指针**实时点击缩放预览画布 + 4 套一键拓扑预设 + 单/双阶段分级网格与 `previewGroups` 组合分组 + 点击动作循环排序 + 显示/控制键/回退键；**虚拟键盘**横向多页增删排序与动态行列缩放 + 交互式键帽矩阵支持中英/Shift 实时预览、单格复制粘贴与完整 4 分类动作/控制检查器 + 4 方位停靠示意/初始光标/时序/物理键与长按修饰键；**应用切换**回退穿透键）、「手势与外观」（**实时界面语言切换 `系统默认 / 简体中文 / English`（非简体中文一律兜底英文、无需重启、独立存 `UserDefaults` 不污染 `config.jsonc`）** + 5 方位胶囊屏幕示意点选实时预览 + 时序滑块 + 光标/滚轮加速曲线实时图示）、「语音」（统一入口管理运行态麦源/路由/增益/蓝牙驱动 + 一键全层语音热键向导 + 静态会话时序）、「配置与安全」（外部命令审计总开关 + 实时语义诊断 + 增量 JSON 预览）；
   - **无损增量写回与并发护栏**：编辑后 280ms 防抖自动保存并支持 50 步撤销/重做（`⌘Z` / `⇧⌘Z`），通过 `ProfilePatchEncoder` 仅将相对 `builtin:default` 的差异写回 `config.jsonc`（无损透传手写虚拟键盘单格补丁与网格拓扑），写盘后同步更新监听签名杜绝自重载回环；首次覆盖含手写注释/模板或语法错误文件前先提示并自动生成 `config.jsonc.bak` 备份。
 
 - **全量外部声明式配置与热重载（`~/.config/keymote/config.jsonc`）**：
@@ -49,7 +49,7 @@
 # 1. 首次运行：在登录钥匙串生成本地自签证书（"Keymote Local Dev"），避免重编掉权限
 ./scripts/setup-codesign.sh
 
-# 2. 运行 93 项单测、release 编译、签名并安装拉起 /Applications/Keymote.app
+# 2. 运行 95 项单测、release 编译、签名并安装拉起 /Applications/Keymote.app
 ./scripts/build-app.sh --install --launch
 
 # 3. （可选）编译并安装 MIT 虚拟麦驱动 KeymoteMic.driver，以启用 RC003 遥控器内置麦克风
@@ -90,7 +90,7 @@ open "dist/Keymote HID Probe.app"
 
 ## 下一步
 
-1. **Phase 2（推进中）**：GUI 设置窗口工具基础参数页与方向键快捷工具盘（无焦点 D-Pad 虚拟键盘、多麦源选择、`RC003` BLE ATVV 无线麦 / 电量显示、全量外部声明式 JSONC 配置热重载与 CLI 校验、以及原生 GUI 核心 5 页设置窗口均已落地）。
+1. **Phase 2（收尾中）**：方向键快捷工具盘（无焦点 D-Pad 虚拟键盘、多麦源选择、`RC003` BLE ATVV 无线麦 / 电量显示、全量外部声明式 JSONC 配置热重载与 CLI 校验、以及原生 GUI 6 页全量设置窗口含工具拓扑与矩阵编辑均已落地）。
 2. **Phase 3（长期）**：跨平台多端演进（Windows / Linux 宿主适配、`primary` 逻辑主修饰键、`AppMatcher` 与 `DeviceProfile` 多设备扩展）。
 
 ## 许可证
@@ -107,13 +107,13 @@ open "dist/Keymote HID Probe.app"
 
 Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-handed wireless controller for macOS (designed for eyes-free pocket operation): built around a **13-key 1KRO independent-layer state machine**, **Clickey-style full-screen Overview & built-in Grid Pointer tool**, a **non-activating orthographic Virtual Keyboard**, **120 Hz smooth pointer & trackpad-phase scrolling**, and **multi-source voice input with optional RC003 BLE ATVV wireless mic (MIT HAL driver)**.
 
-> Current phase: **v0.11 desktop engine (default 3 layers `Window / Tab / Media` + zero-mode one-shot auto-switching for mainstream browsers & media apps + 5-position configurable HUD pill), built-in Grid Pointer, built-in Virtual Keyboard (remembers dock position), built-in native `⌘Tab` interactive App Switcher, multi-source voice / RC003 BLE ATVV wireless mic (clean-room MIT `KeymoteMic.driver`), 100%-complete external declarative JSONC config hot-reload, native CrAnE minimalist GUI Settings window, and full i18n (`System Default / 简体中文 / English` with strict English fallback & live switching) are live (3-target SwiftPM architecture + 93 Swift Testing unit tests, installable to `/Applications/Keymote.app` for daily use; pre-1.0.0 rapid iteration — breaking changes are allowed without legacy config compatibility)**.
+> Current phase: **v0.12 desktop engine (default 3 layers `Window / Tab / Media` + zero-mode one-shot auto-switching for mainstream browsers & media apps + 5-position configurable HUD pill), built-in Grid Pointer, built-in Virtual Keyboard (remembers dock position), built-in native `⌘Tab` interactive App Switcher, multi-source voice / RC003 BLE ATVV wireless mic (clean-room MIT `KeymoteMic.driver`), 100%-complete external declarative JSONC config hot-reload, native CrAnE minimalist 6-tab GUI Settings window (including visual Grid Pointer topology & Virtual Keyboard matrix editors), and full i18n (`System Default / 简体中文 / English` with strict English fallback & live switching) are live (3-target SwiftPM architecture + 95 Swift Testing unit tests, installable to `/Applications/Keymote.app` for daily use; pre-1.0.0 rapid iteration — breaking changes are allowed without legacy config compatibility)**.
 
 ## What's Live
 
 - **Native CrAnE minimalist GUI Settings window (instant debounced auto-save + minimal incremental diff writeback)**:
   - Open from the menu bar **Settings** button (or `⌘,`); promotes to Dock & `⌘Tab` App Switcher while open, returns silently to menu-bar background on `⌘W`, and quits only on `⌘Q`; crafted with unified CrAnE monochrome controls and a custom token-driven floating overlay scrollbar;
-  - **5 core tabs**: **Layers & Keys** (horizontal layer bar + adaptive paper-surface interactive `RC003` stage + live hardware key-pick protection + 3-gesture inspector with live 1KRO latency hints + left/right & pure-modifier peak-latch shortcut recorder + macro/command editors), **App Rules** (pick running apps or `.app` bundles with auto icons & bundle IDs), **Gestures & Appearance** (**live UI language switcher `System Default / 简体中文 / English` with strict English fallback, instant hot-refresh, and `UserDefaults` persistence outside `config.jsonc`** + 5-position visual HUD pill map with live preview, global timings, pointer/scroll curves with live acceleration graph), **Voice** (runtime mic/routing/gain/BLE/driver status + one-click all-layer voice hotkey wizard + static session timing), and **Config & Security** (`runCommand` audit switch, live `ProfileValidator` diagnostics, incremental JSON diff preview);
+  - **6 core tabs**: **Layers & Keys** (horizontal layer bar + adaptive paper-surface interactive `RC003` stage + live hardware key-pick protection + 3-gesture inspector with live 1KRO latency hints + left/right & pure-modifier peak-latch shortcut recorder + macro/command editors), **App Rules** (pick running apps or `.app` bundles with auto icons & bundle IDs), **Tools** (visual editors for all 3 built-in tools: **Grid Pointer** interactive crop preview canvas, 4 topology presets, single/combo level & stage cell mapping, `previewGroups` chips, click action cycle, display/control/fallback keys; **Virtual Keyboard** multi-page CRUD & dynamic grid sizing, interactive keycap matrix with live CN/EN & Shift preview, copy/paste cells & full 4-category action/control inspector, 4-edge dock map, initial cursor, timings, physical keys & hold modifiers; **App Switcher** pass-through fallback keys), **Appearance & Input** (**live UI language switcher `System Default / 简体中文 / English` with strict English fallback, instant hot-refresh, and `UserDefaults` persistence outside `config.jsonc`** + 5-position visual HUD pill map with live preview, global timings, pointer/scroll curves with live acceleration graph), **Voice** (runtime mic/routing/gain/BLE/driver status + one-click all-layer voice hotkey wizard + static session timing), and **Config & Security** (`runCommand` audit switch, live `ProfileValidator` diagnostics, incremental JSON diff preview);
   - **Lossless incremental writeback & safety guards**: 280ms debounced auto-save with 50-step Undo/Redo (`⌘Z` / `⇧⌘Z`), writing minimal `builtin:default` diffs via `ProfilePatchEncoder` (losslessly preserving custom OSK cell patches and Grid Pointer levels), updating watcher SHA256 signatures to prevent reload echoes, and prompting + creating `config.jsonc.bak` before first overwrite of hand-commented, templated, or syntax-broken files.
 
 - **Full external declarative JSONC config, hot-reload & CLI validation (`~/.config/keymote/config.jsonc`)**:
@@ -146,7 +146,7 @@ Turn a **Xiaomi Bluetooth Remote 2 Pro (`RC003`)** into a ZMK-inspired one-hande
 # 1. One-time: create a local self-signed Code Signing cert ("Keymote Local Dev") to keep TCC permissions across rebuilds
 ./scripts/setup-codesign.sh
 
-# 2. Run 93 unit tests, build release, sign, install to /Applications/Keymote.app, and launch
+# 2. Run 95 unit tests, build release, sign, install to /Applications/Keymote.app, and launch
 ./scripts/build-app.sh --install --launch
 
 # 3. Optional: build & install the clean-room MIT virtual mic driver to use RC003's built-in mic
@@ -187,7 +187,7 @@ open "dist/Keymote HID Probe.app"
 
 ## Next Steps
 
-1. **Phase 2 (In Progress)**: GUI Settings Tools tab and quick D-Pad tool palette (non-activating D-Pad virtual keyboard, multi-source mic routing, `RC003` BLE ATVV wireless mic / battery status, 100%-complete external declarative JSONC config hot-reload + CLI validator, and the native 5-tab GUI Settings window are live).
+1. **Phase 2 (Wrapping Up)**: Quick D-Pad tool palette (non-activating D-Pad virtual keyboard, multi-source mic routing, `RC003` BLE ATVV wireless mic / battery status, 100%-complete external declarative JSONC config hot-reload + CLI validator, and the native 6-tab GUI Settings window including visual Grid Pointer & Virtual Keyboard editors are live).
 2. **Phase 3 (Long-Term)**: Multi-platform expansion (Windows / Linux host backends, logical `primary` modifier, `AppMatcher`, and `DeviceProfile` multi-device support).
 
 ## License

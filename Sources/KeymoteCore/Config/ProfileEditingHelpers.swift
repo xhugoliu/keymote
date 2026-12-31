@@ -370,3 +370,261 @@ public extension KeyBehavior {
         return L10n.tr("latency.holdOnly", effHoldMs)
     }
 }
+
+// MARK: - Grid Pointer Visual Editing Helpers
+
+public extension GridStageSpec {
+    /// Preferred RC003 physical key order when expanding a Grid Pointer stage without key collisions.
+    static let preferredStageKeyOrder: [KeyID] = [
+        .up, .right, .left, .down,
+        .ok, .back, .home, .menu,
+        .volUp, .volDown, .tv, .voice, .power,
+    ]
+
+    /// Default directional arrow glyphs for common small grid topologies.
+    static func defaultLabel(for key: KeyID, index: Int) -> String {
+        switch key {
+        case .up: return "↑"
+        case .right: return "→"
+        case .left: return "←"
+        case .down: return "↓"
+        default: return "\(index + 1)"
+        }
+    }
+
+    /// Resizes a stage to `newRows × newCols` (preserving existing cells by `(row, col)` where possible),
+    /// automatically assigning unused RC003 physical keys and labels so `ProfileValidator` stays clean.
+    func resized(rows newRows: Int, cols newCols: Int) -> GridStageSpec {
+        let clampedRows = max(1, min(newRows, 13))
+        let clampedCols = max(1, min(newCols, 13))
+        let targetCount = clampedRows * clampedCols
+
+        var newKeys: [KeyID?] = Array(repeating: nil, count: targetCount)
+        var newLabels: [String?] = Array(repeating: nil, count: targetCount)
+        var usedKeys = Set<KeyID>()
+
+        for r in 0..<min(rows, clampedRows) {
+            for c in 0..<min(cols, clampedCols) {
+                let oldIdx = r * cols + c
+                let newIdx = r * clampedCols + c
+                if oldIdx < keys.count {
+                    let k = keys[oldIdx]
+                    if usedKeys.insert(k).inserted {
+                        newKeys[newIdx] = k
+                    }
+                }
+                if oldIdx < labels.count {
+                    newLabels[newIdx] = labels[oldIdx]
+                }
+            }
+        }
+
+        let candidatePool = Self.preferredStageKeyOrder
+        var finalKeys: [KeyID] = []
+        var finalLabels: [String] = []
+        finalKeys.reserveCapacity(targetCount)
+        finalLabels.reserveCapacity(targetCount)
+
+        for idx in 0..<targetCount {
+            let assignedKey: KeyID
+            if let existing = newKeys[idx] {
+                assignedKey = existing
+            } else if let unused = candidatePool.first(where: { !usedKeys.contains($0) }) {
+                usedKeys.insert(unused)
+                assignedKey = unused
+            } else {
+                let synthetic = KeyID("key\(idx + 1)")
+                usedKeys.insert(synthetic)
+                assignedKey = synthetic
+            }
+
+            let assignedLabel: String
+            if let existingLabel = newLabels[idx], !existingLabel.isEmpty {
+                assignedLabel = existingLabel
+            } else {
+                assignedLabel = Self.defaultLabel(for: assignedKey, index: idx)
+            }
+
+            finalKeys.append(assignedKey)
+            finalLabels.append(assignedLabel)
+        }
+
+        return GridStageSpec(rows: clampedRows, cols: clampedCols, keys: finalKeys, labels: finalLabels)
+    }
+}
+
+public extension GridPointerConfig {
+    /// Standard 2×2 quadtree stage (`↑ / → / ← / ↓`).
+    static var defaultQuadStage: GridStageSpec {
+        GridStageSpec(rows: 2, cols: 2, keys: [.up, .right, .left, .down], labels: ["↑", "→", "←", "↓"])
+    }
+
+    /// Standard 2-stage `4×4` combo level: Stage 0 picks column (`← ↑ → ↓`), Stage 1 picks row (`↑ → ← ↓`).
+    static var defaultComboLevel: GridLevelSpec {
+        .combo(
+            stage0: GridStageSpec(rows: 1, cols: 4, keys: [.left, .up, .right, .down], labels: ["←", "↑", "→", "↓"]),
+            stage1: GridStageSpec(rows: 4, cols: 1, keys: [.up, .right, .left, .down], labels: ["↑", "→", "←", "↓"])
+        )
+    }
+
+    /// Fast 4-level `2×2` quadtree preset (`2 + 2` preview groups -> `16×16` = 1/256 precision).
+    static func fast4LevelPreset() -> GridPointerConfig {
+        var cfg = rc003Default()
+        cfg.levels = Array(repeating: .single(defaultQuadStage), count: 4)
+        cfg.previewGroups = [2, 2]
+        return cfg
+    }
+
+    /// High-precision 8-level `2×2` quadtree preset (`3 + 3 + 2` preview groups -> `256×256` = 1/65,536 precision).
+    static func precision8LevelPreset() -> GridPointerConfig {
+        var cfg = rc003Default()
+        cfg.levels = Array(repeating: .single(defaultQuadStage), count: 8)
+        cfg.previewGroups = [3, 3, 2]
+        return cfg
+    }
+
+    /// 3-level `4×4` combo preset (`stage0` column + `stage1` row -> `64×64` = 1/4,096 precision in 3 combo steps).
+    static func combo4x4Preset() -> GridPointerConfig {
+        var cfg = rc003Default()
+        cfg.levels = Array(repeating: defaultComboLevel, count: 3)
+        cfg.previewGroups = []
+        return cfg
+    }
+
+    /// Total horizontal and vertical subdivision count across all configured levels (capped against Int overflow).
+    var totalSubdivisionResolution: (cols: Int, rows: Int) {
+        var cols = 1
+        var rows = 1
+        let cap = 1_000_000
+        for level in levels {
+            switch level {
+            case .single(let spec):
+                cols = min(cap, cols * max(1, spec.cols))
+                rows = min(cap, rows * max(1, spec.rows))
+            case .combo(let s0, let s1):
+                cols = min(cap, cols * max(1, s0.cols) * max(1, s1.cols))
+                rows = min(cap, rows * max(1, s0.rows) * max(1, s1.rows))
+            }
+        }
+        return (cols, rows)
+    }
+
+    /// Computes balanced preview group sizes summing to `levels.count` (at most 3 consecutive single levels per group).
+    static func balancedPreviewGroups(for levelCount: Int) -> [Int] {
+        guard levelCount > 0 else { return [] }
+        switch levelCount {
+        case 1: return [1]
+        case 2: return [2]
+        case 3: return [3]
+        case 4: return [2, 2]
+        case 5: return [3, 2]
+        case 6: return [3, 2, 1]
+        default:
+            var remaining = levelCount
+            var groups: [Int] = []
+            while remaining > 0 {
+                if remaining >= 3 {
+                    groups.append(3)
+                    remaining -= 3
+                } else {
+                    groups.append(remaining)
+                    remaining = 0
+                }
+            }
+            return groups
+        }
+    }
+}
+
+// MARK: - Virtual Keyboard Visual Editing Helpers
+
+public extension VirtualKeyboardPageSpec {
+    /// Localized display name matching built-in pages dynamically while passing user-customized names verbatim.
+    var displayName: String {
+        VirtualKeyboardLocalization.displayPageName(id: id, rawName: name)
+    }
+
+    /// Returns a copy with `(row, col)` replaced by `cell`.
+    func updatingCell(row: Int, col: Int, to cell: VirtualKeyboardCell) -> VirtualKeyboardPageSpec {
+        guard row >= 0, row < rows, col >= 0, col < cols else { return self }
+        var nextCells = cells
+        let expected = rows * cols
+        if nextCells.count < expected {
+            nextCells.append(contentsOf: Array(repeating: .empty, count: expected - nextCells.count))
+        }
+        nextCells[row * cols + col] = cell
+        return VirtualKeyboardPageSpec(id: id, name: name, rows: rows, cols: cols, cells: nextCells)
+    }
+
+    /// Resizes the page grid to `newRows × newCols`, preserving existing cells by `(row, col)` coordinates
+    /// and padding newly created slots with `.empty`.
+    func resized(rows newRows: Int, cols newCols: Int) -> VirtualKeyboardPageSpec {
+        let clampedRows = max(1, min(newRows, 8))
+        let clampedCols = max(1, min(newCols, 16))
+        var nextCells = Array(repeating: VirtualKeyboardCell.empty, count: clampedRows * clampedCols)
+        for r in 0..<min(rows, clampedRows) {
+            for c in 0..<min(cols, clampedCols) {
+                let oldIdx = r * cols + c
+                if oldIdx < cells.count {
+                    nextCells[r * clampedCols + c] = cells[oldIdx]
+                }
+            }
+        }
+        return VirtualKeyboardPageSpec(id: id, name: name, rows: clampedRows, cols: clampedCols, cells: nextCells)
+    }
+
+    /// Returns a copy whose bottom row is set to `VirtualKeyboardConfig.sharedModifierRow` (requires `cols == 10`).
+    func applyingSharedModifierRow() -> VirtualKeyboardPageSpec {
+        guard cols == VirtualKeyboardConfig.sharedModifierRow.count, rows >= 1 else { return self }
+        var nextCells = cells
+        let expected = rows * cols
+        if nextCells.count < expected {
+            nextCells.append(contentsOf: Array(repeating: .empty, count: expected - nextCells.count))
+        }
+        let startIdx = (rows - 1) * cols
+        for c in 0..<cols {
+            nextCells[startIdx + c] = VirtualKeyboardConfig.sharedModifierRow[c]
+        }
+        return VirtualKeyboardPageSpec(id: id, name: name, rows: rows, cols: cols, cells: nextCells)
+    }
+}
+
+public extension VirtualKeyboardConfig {
+    /// Generates a unique URL/JSON-safe page ID slug from a user-friendly page name.
+    func nextAvailablePageID(suggestedName: String) -> String {
+        let asciiSlug = suggestedName
+            .lowercased()
+            .unicodeScalars
+            .map { CharacterSet.alphanumerics.contains($0) ? String($0) : "_" }
+            .joined()
+            .replacingOccurrences(of: "_+", with: "_", options: .regularExpression)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "_"))
+
+        let existing = Set(pages.map(\.id))
+        let prefix = asciiSlug.isEmpty ? "page" : asciiSlug
+        if !existing.contains(prefix) {
+            return prefix
+        }
+        var idx = 2
+        while existing.contains("\(prefix)_\(idx)") {
+            idx += 1
+        }
+        return "\(prefix)_\(idx)"
+    }
+
+    /// Clamps `initialRow` and `initialCol` to the first page's valid bounds so edits never trigger out-of-range errors.
+    mutating func clampInitialCursor() {
+        guard let first = pages.first else {
+            initialRow = 0
+            initialCol = 0
+            return
+        }
+        initialRow = max(0, min(initialRow, max(0, first.rows - 1)))
+        initialCol = max(0, min(initialCol, max(0, first.cols - 1)))
+    }
+
+    /// Looks up the built-in default specification for `pageID` (if it is one of the 5 stock pages).
+    static func builtinPage(id: String) -> VirtualKeyboardPageSpec? {
+        rc003Default().pages.first { $0.id == id }
+    }
+}

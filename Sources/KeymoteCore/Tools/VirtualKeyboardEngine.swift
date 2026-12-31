@@ -2,7 +2,7 @@ import Foundation
 
 /// Screen-edge dock alignment for the floating non-activating Virtual Keyboard panel
 /// (cycles clockwise-style: bottom -> top -> left -> right -> bottom).
-public enum VirtualKeyboardDockPosition: String, Codable, Equatable, Hashable, Sendable {
+public enum VirtualKeyboardDockPosition: String, Codable, CaseIterable, Equatable, Hashable, Sendable {
     case bottom
     case top
     case left
@@ -87,6 +87,32 @@ public enum VirtualKeyboardLocalization {
             return L10n.tr(info.l10nKey)
         }
         return rawName
+    }
+
+    /// Maps a localized built-in page display name back to its canonical English storage value
+    /// so editing built-in page names in non-English UIs does not produce spurious JSON diffs.
+    public static func canonicalPageNameIfMatchingDefault(id: String, displayInput: String) -> String {
+        if let info = canonicalPageInfo[id], displayInput == L10n.tr(info.l10nKey) {
+            return info.canonical
+        }
+        return displayInput
+    }
+
+    /// Maps a localized built-in cell label back to its canonical English storage key when unchanged.
+    public static func canonicalCellLabelIfMatchingDefault(_ displayInput: String, kind: VirtualKeyboardKeyKind) -> String {
+        if case .control(.modifier(let mod)) = kind, displayInput == mod.shortSymbol {
+            return mod.canonicalSymbol
+        }
+        if case .action(.input(.keyChord(let chord)), _) = kind,
+           chord.modifiers.isEmpty {
+            return displayInput
+        }
+        for (canonical, l10nKey) in canonicalCellLabelKeys {
+            if L10n.tr(l10nKey) == displayInput {
+                return canonical
+            }
+        }
+        return displayInput
     }
 
     public static func displayBuiltinCellLabel(_ rawLabel: String, kind: VirtualKeyboardKeyKind) -> String {

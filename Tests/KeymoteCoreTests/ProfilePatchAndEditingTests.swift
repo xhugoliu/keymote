@@ -186,4 +186,121 @@ struct ProfilePatchAndEditingTests {
         #expect(KeyBehavior(tap: .mouseClick(.left), doubleTap: .keyChord(KeyChord(key: .return))).latencySummary(globalTiming: timing).contains("230ms"))
         #expect(KeyBehavior(hold: .repeat(.mediaKey(.volumeUp), fireOnDown: true)).latencySummary(globalTiming: timing).contains("0ms"))
     }
+
+    @Test("Grid Pointer visual editing helpers resize collision-free, compute resolution, and round-trip via ProfilePatchEncoder")
+    func gridPointerEditingAndRoundTrip() throws {
+        // Resize 2×2 stage to 3×3: existing 4 cells preserved by coordinate, new 5 cells get unique RC003 keys
+        let quad = GridPointerConfig.defaultQuadStage
+        let expanded = quad.resized(rows: 3, cols: 3)
+        #expect(expanded.rows == 3 && expanded.cols == 3)
+        #expect(expanded.keys.count == 9 && expanded.labels.count == 9)
+        #expect(Set(expanded.keys).count == 9) // Zero duplicate keys
+        #expect(expanded.keys[0] == .up && expanded.labels[0] == "↑")
+        #expect(expanded.keys[1] == .right && expanded.labels[1] == "→")
+        #expect(expanded.keys[3] == .left && expanded.labels[3] == "←")
+        #expect(expanded.keys[4] == .down && expanded.labels[4] == "↓")
+
+        // Verify presets and resolution math
+        let defaultRes = GridPointerConfig.rc003Default().totalSubdivisionResolution
+        #expect(defaultRes.cols == 64 && defaultRes.rows == 64)
+        let fastRes = GridPointerConfig.fast4LevelPreset().totalSubdivisionResolution
+        #expect(fastRes.cols == 16 && fastRes.rows == 16)
+        let fineRes = GridPointerConfig.precision8LevelPreset().totalSubdivisionResolution
+        #expect(fineRes.cols == 256 && fineRes.rows == 256)
+        let comboRes = GridPointerConfig.combo4x4Preset().totalSubdivisionResolution
+        #expect(comboRes.cols == 64 && comboRes.rows == 64)
+        #expect(GridPointerConfig.balancedPreviewGroups(for: 6) == [3, 2, 1])
+        #expect(GridPointerConfig.balancedPreviewGroups(for: 4) == [2, 2])
+        #expect(GridPointerConfig.balancedPreviewGroups(for: 8) == [3, 3, 2])
+
+        // Full Grid Pointer customization + fallback keys round-trip
+        var profile = KeymoteProfile.builtinDefault()
+        profile.gridPointer = GridPointerConfig.combo4x4Preset()
+        profile.gridPointer.levels[0] = .single(expanded)
+        profile.gridPointer.actionCycle = [.right, .left, .drag]
+        profile.gridPointer.showGrid = false
+        profile.gridPointer.cancelKey = .tv
+        profile.gridPointer.nextActionAltKey = nil
+        profile.gridPointer.directClickHoldCancelMs = 320
+        profile.toolFallbackKeys[.gridPointer] = [.power]
+
+        let diags = ProfileValidator.validate(profile: profile)
+        #expect(diags.filter { $0.severity == .error }.isEmpty, "Unexpected validation errors: \(diags)")
+
+        let patchJSON = try ProfilePatchEncoder.exportPatchJSON(profile: profile)
+        let reloaded = ProfileCodec.load(jsonc: patchJSON)
+        #expect(reloaded.isValid, "Reload errors: \(reloaded.errors)")
+        #expect(reloaded.profile == profile)
+    }
+
+    @Test("Virtual Keyboard visual editing helpers resize, update cells, clamp cursor, preserve canonical names, and round-trip")
+    func virtualKeyboardEditingAndRoundTrip() throws {
+        var profile = KeymoteProfile.builtinDefault()
+
+        // 1. Canonical localization round-trip produces zero spurious diffs in zh-Hans
+        L10n.withLanguage(.zhHans) {
+            let inputDisplay = profile.virtualKeyboard.pages[0].displayName
+            #expect(inputDisplay == "输入")
+            #expect(VirtualKeyboardLocalization.canonicalPageNameIfMatchingDefault(id: "input", displayInput: "输入") == "Type")
+            #expect(VirtualKeyboardLocalization.canonicalPageNameIfMatchingDefault(id: "input", displayInput: "打字") == "打字")
+            let copyKind: VirtualKeyboardKeyKind = .action(.keyChord(KeyChord(modifiers: [.leftCommand], key: .c)), absorbsModifiers: true)
+            #expect(VirtualKeyboardLocalization.canonicalCellLabelIfMatchingDefault("复制", kind: copyKind) == "Copy")
+            #expect(VirtualKeyboardLocalization.canonicalCellLabelIfMatchingDefault("拷贝", kind: copyKind) == "拷贝")
+        }
+
+        // 2. Resize built-in page 0 ("input") to 4×10 and apply shared modifier row
+        let resizedInput = profile.virtualKeyboard.pages[0]
+            .resized(rows: 4, cols: 10)
+            .applyingSharedModifierRow()
+            .updatingCell(
+                row: 0,
+                col: 0,
+                to: VirtualKeyboardCell(
+                    label: "MC",
+                    chineseLabel: "调度",
+                    kind: .action(.os(.missionControl), absorbsModifiers: false)
+                )
+            )
+        profile.virtualKeyboard.pages[0] = resizedInput
+        profile.virtualKeyboard.initialRow = 9 // Intentionally out of range before clamp
+        profile.virtualKeyboard.initialCol = 12
+        profile.virtualKeyboard.clampInitialCursor()
+        #expect(profile.virtualKeyboard.initialRow == 3)
+        #expect(profile.virtualKeyboard.initialCol == 9)
+
+        // 3. Add a custom page, reorder pages, delete a built-in page, and edit dock/timing/keys
+        let customPageID = profile.virtualKeyboard.nextAvailablePageID(suggestedName: "Dev Tools")
+        #expect(customPageID == "dev_tools")
+        var customPage = VirtualKeyboardPageSpec(
+            id: customPageID,
+            name: "Dev Tools",
+            rows: 2,
+            cols: 4,
+            cells: Array(repeating: .empty, count: 8)
+        )
+        customPage = customPage.updatingCell(row: 0, col: 0, to: .shortcut("Build", modifiers: [.leftCommand], key: .b))
+        customPage = customPage.updatingCell(row: 1, col: 3, to: .control("Exit", .dismiss))
+        profile.virtualKeyboard.pages.append(customPage)
+        profile.virtualKeyboard.pages.removeAll { $0.id == "keypad" }
+        profile.virtualKeyboard.pages.swapAt(0, 1)
+        profile.virtualKeyboard.clampInitialCursor()
+        profile.virtualKeyboard.initialDockPosition = .right
+        profile.virtualKeyboard.directionHoldJumpMs = 180
+        profile.virtualKeyboard.backHoldModifier = .rightOption
+        profile.toolFallbackKeys[.virtualKeyboard] = [.power, .voice, .menu]
+        profile.toolFallbackKeys[.appSwitcher] = [.power, .menu]
+
+        let diags = ProfileValidator.validate(profile: profile)
+        #expect(diags.filter { $0.severity == .error }.isEmpty, "Unexpected validation errors: \(diags)")
+
+        let patchJSON = try ProfilePatchEncoder.exportPatchJSON(profile: profile)
+        #expect(patchJSON.contains("\"keypad\" : null"))
+        #expect(patchJSON.contains("\"dev_tools\""))
+        #expect(patchJSON.contains("\"pageOrder\""))
+        #expect(patchJSON.contains("\"initialDockPosition\" : \"right\""))
+
+        let reloaded = ProfileCodec.load(jsonc: patchJSON)
+        #expect(reloaded.isValid, "Reload errors: \(reloaded.errors)")
+        #expect(reloaded.profile == profile)
+    }
 }

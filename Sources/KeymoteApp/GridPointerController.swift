@@ -434,10 +434,10 @@ private struct GridPointerOverlayView: View {
                     let cx = rx + (CGFloat(col) + 0.5) * cellW
                     let cy = ry + (CGFloat(row) + 0.5) * cellH
 
-                    if let directions = Self.parseDirectionSequence(label) {
-                        Self.drawTriangleSequence(
+                    if let directionKeys = RC003DirectionGlyphs.directionKeys(from: label) {
+                        RC003DirectionGlyphs.drawTriangleSequence(
                             in: &context,
-                            directions: directions,
+                            keys: directionKeys,
                             center: CGPoint(x: cx, y: cy),
                             glyphSize: glyphSize
                         )
@@ -541,83 +541,5 @@ private struct GridPointerOverlayView: View {
                         .strokeBorder(KM.Overlay.lineDefault, lineWidth: KM.Stroke.regular)
                 )
         )
-    }
-
-    // MARK: - Crisp Solid-Triangle Renderer (Unified with RC003 D-Pad SVG Geometry)
-
-    private enum DirectionToken { case up, right, left, down }
-
-    private static func parseDirectionSequence(_ label: String) -> [DirectionToken]? {
-        guard !label.isEmpty else { return nil }
-        var result: [DirectionToken] = []
-        result.reserveCapacity(label.count)
-        for ch in label {
-            switch ch {
-            case "↑", "▲": result.append(.up)
-            case "→", "▶": result.append(.right)
-            case "←", "◀": result.append(.left)
-            case "↓", "▼": result.append(.down)
-            default: return nil
-            }
-        }
-        return result
-    }
-
-    private static func drawTriangleSequence(
-        in context: inout GraphicsContext,
-        directions: [DirectionToken],
-        center: CGPoint,
-        glyphSize: CGFloat
-    ) {
-        let count = directions.count
-        let triBase = glyphSize * 0.72
-        let spacing = triBase * 0.42
-        let totalWidth = CGFloat(count) * triBase + CGFloat(max(0, count - 1)) * spacing
-        let startX = center.x - totalWidth / 2 + triBase / 2
-
-        // Subtle progressive emphasis: 1st triangle brightest (immediate next tap), 2nd/3rd progressively softer
-        let opacities: [Double] = [0.96, 0.74, 0.56]
-
-        var shadowedCtx = context
-        shadowedCtx.addFilter(.shadow(color: KM.Overlay.glyphHalo, radius: max(1.5, glyphSize * 0.08), x: 0, y: 1))
-
-        for (idx, direction) in directions.enumerated() {
-            let cx = startX + CGFloat(idx) * (triBase + spacing)
-            let path = trianglePath(direction, center: CGPoint(x: cx, y: center.y), base: triBase)
-            let alpha = idx < opacities.count ? opacities[idx] : 0.56
-            shadowedCtx.fill(path, with: .color(KM.Overlay.inkPrimary.opacity(alpha)))
-        }
-    }
-
-    /// Equilateral solid triangle matching `rc003-{up,down,left,right}.svg` (`altitude = base * √3 / 2`).
-    private static func trianglePath(_ direction: DirectionToken, center: CGPoint, base: CGFloat) -> Path {
-        let hb = base / 2.0
-        let hh = base * 0.4330127019 // (sqrt(3) / 2) / 2
-        var p = Path()
-
-        switch direction {
-        case .up:
-            p.move(to: CGPoint(x: center.x, y: center.y - hh))
-            p.addLine(to: CGPoint(x: center.x + hb, y: center.y + hh))
-            p.addLine(to: CGPoint(x: center.x - hb, y: center.y + hh))
-
-        case .down:
-            p.move(to: CGPoint(x: center.x, y: center.y + hh))
-            p.addLine(to: CGPoint(x: center.x - hb, y: center.y - hh))
-            p.addLine(to: CGPoint(x: center.x + hb, y: center.y - hh))
-
-        case .left:
-            p.move(to: CGPoint(x: center.x - hh, y: center.y))
-            p.addLine(to: CGPoint(x: center.x + hh, y: center.y - hb))
-            p.addLine(to: CGPoint(x: center.x + hh, y: center.y + hb))
-
-        case .right:
-            p.move(to: CGPoint(x: center.x + hh, y: center.y))
-            p.addLine(to: CGPoint(x: center.x - hh, y: center.y + hb))
-            p.addLine(to: CGPoint(x: center.x - hh, y: center.y - hb))
-        }
-
-        p.closeSubpath()
-        return p
     }
 }

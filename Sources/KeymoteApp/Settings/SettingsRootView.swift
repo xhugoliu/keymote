@@ -175,6 +175,8 @@ struct SettingsRootView: View {
                     LayersAndKeysTabView(viewModel: viewModel, palette: palette)
                 case .appRules:
                     AppRulesTabView(viewModel: viewModel, palette: palette)
+                case .tools:
+                    ToolsTabView(viewModel: viewModel, palette: palette)
                 case .gesturesAndHUD:
                     GesturesAndHUDTabView(viewModel: viewModel, palette: palette)
                 case .voice:

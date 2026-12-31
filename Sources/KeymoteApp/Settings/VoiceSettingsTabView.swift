@@ -45,11 +45,9 @@ struct VoiceSettingsTabView: View {
         ) {
             VStack(alignment: .leading, spacing: KM.Space.sm) {
                 KMFormRow(label: L10n.tr("voiceTab.runtime.source"), palette: palette, labelWidth: 96) {
-                    KMMenuPicker(
-                        options: options,
-                        selection: Binding<String>(
-                            get: { selected.stableID },
-                            set: { id in
+                    Menu {
+                        ForEach(options, id: \.self) { id in
+                            Button {
                                 if id == "system" {
                                     viewModel.appViewModel.selectVoiceMicSource(.systemDefault)
                                 } else if id == "remote" {
@@ -59,19 +57,52 @@ struct VoiceSettingsTabView: View {
                                     let name = voice.physicalInputs.first(where: { $0.uid == uid })?.name ?? uid
                                     viewModel.appViewModel.selectVoiceMicSource(.audioDevice(uid: uid, name: name))
                                 }
+                            } label: {
+                                if id == "remote", let img = RC003IconLibrary.templateImage(for: .voice, size: 13) {
+                                    Image(nsImage: img)
+                                }
+                                Text(voiceSourceTitle(id: id, voice: voice))
                             }
-                        ),
-                        palette: palette,
-                        leadingIcon: selected.isRemoteMic ? "mic.fill" : "mic"
-                    ) { id in
-                        if id == "system" { return voice.formattedSourceLabel(.systemDefault) }
-                        if id == "remote" { return remoteMicTitle(voice) }
-                        let uid = String(id.dropFirst("device:".count))
-                        if let dev = voice.physicalInputs.first(where: { $0.uid == uid }) {
-                            return "\(dev.name) · \(dev.transport.shortLabel)"
                         }
-                        return uid
+                    } label: {
+                        HStack(spacing: KM.Space.xs) {
+                            if selected.isRemoteMic {
+                                RC003KeyIcon(key: .voice, size: 13)
+                                    .foregroundStyle(palette.inkPrimary)
+                            } else {
+                                Image(systemName: "mic")
+                                    .font(KM.TypeScale.caption(.medium))
+                                    .foregroundStyle(palette.inkSecondary)
+                            }
+
+                            Text(voiceSourceTitle(id: selected.stableID, voice: voice))
+                                .font(KM.TypeScale.label(.medium))
+                                .foregroundStyle(palette.inkPrimary)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+
+                            Spacer(minLength: KM.Space.xs)
+
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(KM.TypeScale.micro(.semibold))
+                                .foregroundStyle(palette.inkMuted)
+                        }
+                        .padding(.horizontal, KM.Space.sm)
+                        .frame(height: KM.Layout.settingsControlHeight)
+                        .frame(maxWidth: .infinity)
+                        .background(
+                            RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                                .fill(palette.surfaceRaised)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                                        .strokeBorder(palette.line, lineWidth: KM.Stroke.hairline)
+                                )
+                        )
+                        .contentShape(Rectangle())
                     }
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
                     .frame(maxWidth: 340)
                 }
 
@@ -160,7 +191,20 @@ struct VoiceSettingsTabView: View {
             title: L10n.tr("voiceTab.wizard.title"),
             badge: L10n.tr("voiceTab.wizard.badge", layerCount),
             subtitle: L10n.tr("voiceTab.wizard.subtitle"),
-            palette: palette
+            palette: palette,
+            headerAccessory: {
+                RC003KeyIcon(key: .voice, size: 14)
+                    .foregroundStyle(palette.inkPrimary)
+                    .frame(width: KM.Layout.settingsIconButtonSize, height: KM.Layout.settingsIconButtonSize)
+                    .background(
+                        RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                            .fill(palette.canvas)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: KM.Radius.sm, style: .continuous)
+                                    .strokeBorder(palette.line, lineWidth: KM.Stroke.hairline)
+                            )
+                    )
+            }
         ) {
             VStack(alignment: .leading, spacing: KM.Space.md) {
                 HStack(spacing: KM.Space.xs) {
@@ -361,6 +405,16 @@ struct VoiceSettingsTabView: View {
             viewModel.wizardPTTChord = chord
         }
         viewModel.wizardDoubleTapCyclesMic = (voiceBinding.doubleTap == .os(.cycleVoiceMicSource))
+    }
+
+    private func voiceSourceTitle(id: String, voice: VoiceSessionSnapshot) -> String {
+        if id == "system" { return voice.formattedSourceLabel(.systemDefault) }
+        if id == "remote" { return remoteMicTitle(voice) }
+        let uid = String(id.dropFirst("device:".count))
+        if let dev = voice.physicalInputs.first(where: { $0.uid == uid }) {
+            return "\(dev.name) · \(dev.transport.shortLabel)"
+        }
+        return uid
     }
 
     private func remoteMicTitle(_ voice: VoiceSessionSnapshot) -> String {

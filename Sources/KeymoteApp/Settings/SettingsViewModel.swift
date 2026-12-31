@@ -7,6 +7,7 @@ import KeymoteMac
 enum SettingsTab: String, CaseIterable, Identifiable {
     case layersAndKeys
     case appRules
+    case tools
     case gesturesAndHUD
     case voice
     case configAndSecurity
@@ -17,6 +18,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .layersAndKeys: return L10n.tr("settings.tab.layersAndKeys")
         case .appRules: return L10n.tr("settings.tab.appRules")
+        case .tools: return L10n.tr("settings.tab.tools")
         case .gesturesAndHUD: return L10n.tr("settings.tab.gesturesAndHUD")
         case .voice: return L10n.tr("settings.tab.voice")
         case .configAndSecurity: return L10n.tr("settings.tab.configAndSecurity")
@@ -27,9 +29,56 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .layersAndKeys: return "av.remote"
         case .appRules: return "app.badge"
+        case .tools: return "square.grid.2x2"
         case .gesturesAndHUD: return "slider.horizontal.3"
         case .voice: return "mic"
         case .configAndSecurity: return "doc.badge.gearshape"
+        }
+    }
+}
+
+enum ToolsSubtab: String, CaseIterable, Identifiable {
+    case gridPointer
+    case virtualKeyboard
+    case appSwitcher
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .gridPointer: return L10n.tr("toolsTab.subtab.gridPointer")
+        case .virtualKeyboard: return L10n.tr("toolsTab.subtab.virtualKeyboard")
+        case .appSwitcher: return L10n.tr("toolsTab.subtab.appSwitcher")
+        }
+    }
+}
+
+enum VKEditorMode: String, CaseIterable, Identifiable {
+    case matrix
+    case params
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .matrix: return L10n.tr("vkEditor.mode.matrix")
+        case .params: return L10n.tr("vkEditor.mode.params")
+        }
+    }
+}
+
+enum VKNewPageTemplate: String, CaseIterable, Identifiable {
+    case withModifiers
+    case blank
+    case cloneCurrent
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .withModifiers: return L10n.tr("vkEditor.page.templateWithMods")
+        case .blank: return L10n.tr("vkEditor.page.templateBlank")
+        case .cloneCurrent: return L10n.tr("vkEditor.page.templateCloneCurrent")
         }
     }
 }
@@ -110,6 +159,29 @@ final class SettingsViewModel: ObservableObject {
     @Published var showResetConfirm: Bool = false
     @Published var copiedPatchToast: Bool = false
 
+    // Tools tab transient UI state
+    @Published var selectedToolsSubtab: ToolsSubtab = .gridPointer
+    @Published var selectedGridLevelIndex: Int = 0
+    @Published var gridPreviewEngine: GridPointerEngine = GridPointerEngine(
+        config: .rc003Default(),
+        initialRegion: GridRegion(x: 0, y: 0, width: 1000, height: 625)
+    )
+    @Published var gridPreviewLeafReached: Bool = false
+    @Published var vkEditorMode: VKEditorMode = .matrix
+    @Published var selectedVKPageID: String = "input"
+    @Published var selectedVKRow: Int = 2
+    @Published var selectedVKCol: Int = 4
+    @Published var vkPreviewShift: Bool = false
+    @Published var vkPreviewChinese: Bool = false
+    @Published var vkCopiedCell: VirtualKeyboardCell?
+    @Published var showVKPageSettingsPopover: Bool = false
+    @Published var showVKNewPageSheet: Bool = false
+    @Published var newVKPageName: String = ""
+    @Published var newVKPageRows: Int = 5
+    @Published var newVKPageCols: Int = 10
+    @Published var newVKPageTemplate: VKNewPageTemplate = .withModifiers
+    @Published var pendingDeleteVKPageID: String?
+
     let appViewModel: AppViewModel
 
     private var lastSyncedProfile: KeymoteProfile
@@ -134,6 +206,13 @@ final class SettingsViewModel: ObservableObject {
         self.draft = initial
         self.lastSyncedProfile = initial
         self.selectedLayerID = initial.keymap.allOrderedLayerIDs.first ?? initial.keymap.baseLayerID
+        self.selectedVKPageID = initial.virtualKeyboard.pages.first?.id ?? "input"
+        self.selectedVKRow = initial.virtualKeyboard.initialRow
+        self.selectedVKCol = initial.virtualKeyboard.initialCol
+        self.gridPreviewEngine = GridPointerEngine(
+            config: initial.gridPointer,
+            initialRegion: Self.gridPreviewBaseRegion
+        )
         refreshDiagnostics()
 
         cancellable = appViewModel.$snapshot
@@ -176,6 +255,15 @@ final class SettingsViewModel: ObservableObject {
 
     var currentLayer: Layer? {
         draft.keymap.layers[selectedLayerID]
+    }
+
+    var currentVKPageIndex: Int? {
+        draft.virtualKeyboard.pages.firstIndex { $0.id == selectedVKPageID }
+    }
+
+    var currentVKPage: VirtualKeyboardPageSpec? {
+        guard let idx = currentVKPageIndex else { return draft.virtualKeyboard.pages.first }
+        return draft.virtualKeyboard.pages[idx]
     }
 
     var patchJSONPreview: String {
@@ -450,9 +538,34 @@ final class SettingsViewModel: ObservableObject {
         )
     }
 
+    static let gridPreviewBaseRegion = GridRegion(x: 0, y: 0, width: 1000, height: 625)
+
+    func resetGridPreview() {
+        gridPreviewEngine = GridPointerEngine(
+            config: draft.gridPointer,
+            initialRegion: Self.gridPreviewBaseRegion
+        )
+        gridPreviewLeafReached = false
+    }
+
     private func ensureValidSelectedLayer() {
         if draft.keymap.layers[selectedLayerID] == nil {
             selectedLayerID = draft.keymap.allOrderedLayerIDs.first ?? draft.keymap.baseLayerID
+        }
+        if draft.gridPointer.levels.isEmpty {
+            selectedGridLevelIndex = 0
+        } else {
+            selectedGridLevelIndex = max(0, min(selectedGridLevelIndex, draft.gridPointer.levels.count - 1))
+        }
+        if !draft.virtualKeyboard.pages.contains(where: { $0.id == selectedVKPageID }) {
+            selectedVKPageID = draft.virtualKeyboard.pages.first?.id ?? ""
+        }
+        if let page = currentVKPage {
+            selectedVKRow = max(0, min(selectedVKRow, max(0, page.rows - 1)))
+            selectedVKCol = max(0, min(selectedVKCol, max(0, page.cols - 1)))
+        } else {
+            selectedVKRow = 0
+            selectedVKCol = 0
         }
     }
 }

@@ -295,47 +295,67 @@ struct RC003KeyIcon: View {
 }
 
 /// Compact inline legend item pairing physical RC003 SVG icon(s) with a short action verb.
+/// Uses dark overlay colors by default, or adaptive Settings paper colors when `palette` is supplied.
 struct RC003LegendSegment: View {
     let keyGroups: [[KeyID]]
     let label: String
     var iconSize: CGFloat = 12
     var font: Font = KM.TypeScale.caption(.regular)
+    var palette: KM.PopoverPalette? = nil
 
-    init(_ keys: [KeyID], label: String, iconSize: CGFloat = 12, font: Font = KM.TypeScale.caption(.regular)) {
+    init(
+        _ keys: [KeyID],
+        label: String,
+        iconSize: CGFloat = 12,
+        font: Font = KM.TypeScale.caption(.regular),
+        palette: KM.PopoverPalette? = nil
+    ) {
         self.keyGroups = [keys]
         self.label = label
         self.iconSize = iconSize
         self.font = font
+        self.palette = palette
     }
 
-    init(alternatives keyGroups: [[KeyID]], label: String, iconSize: CGFloat = 12, font: Font = KM.TypeScale.caption(.regular)) {
+    init(
+        alternatives keyGroups: [[KeyID]],
+        label: String,
+        iconSize: CGFloat = 12,
+        font: Font = KM.TypeScale.caption(.regular),
+        palette: KM.PopoverPalette? = nil
+    ) {
         self.keyGroups = keyGroups
         self.label = label
         self.iconSize = iconSize
         self.font = font
+        self.palette = palette
     }
 
     var body: some View {
+        let iconColor = palette?.inkPrimary ?? KM.Overlay.inkPrimary
+        let labelColor = palette?.inkSecondary ?? KM.Overlay.inkSecondary
+        let mutedColor = palette?.inkMuted ?? KM.Overlay.inkMuted
+
         HStack(spacing: KM.Space.xxs) {
             HStack(spacing: KM.Space.xxxs) {
                 ForEach(Array(keyGroups.enumerated()), id: \.offset) { groupIdx, group in
                     if groupIdx > 0 {
                         Text("/")
                             .font(KM.TypeScale.micro(.regular, mono: true))
-                            .foregroundStyle(KM.Overlay.inkMuted)
+                            .foregroundStyle(mutedColor)
                             .padding(.horizontal, 1)
                     }
                     HStack(spacing: 1) {
                         ForEach(group, id: \.self) { key in
                             RC003KeyIcon(key: key, size: iconSize)
-                                .foregroundStyle(KM.Overlay.inkPrimary)
+                                .foregroundStyle(iconColor)
                         }
                     }
                 }
             }
             Text(label)
                 .font(font)
-                .foregroundStyle(KM.Overlay.inkSecondary)
+                .foregroundStyle(labelColor)
         }
         .fixedSize()
     }
@@ -343,9 +363,100 @@ struct RC003LegendSegment: View {
 
 /// Quiet bullet separator between `RC003LegendSegment` items.
 struct RC003LegendDot: View {
+    var palette: KM.PopoverPalette? = nil
+
     var body: some View {
         Text("·")
             .font(KM.TypeScale.caption(.regular))
-            .foregroundStyle(KM.Overlay.inkMuted)
+            .foregroundStyle(palette?.inkMuted ?? KM.Overlay.inkMuted)
+    }
+}
+
+// MARK: - Unified Solid-Triangle Directional Glyph Renderer (Matches `rc003-{up,down,left,right}.svg`)
+
+/// Single-source renderer for RC003 D-pad solid equilateral triangles shared between
+/// `GridPointerOverlayView` and Settings' interactive `GridPointerToolEditorView`.
+enum RC003DirectionGlyphs {
+    /// Parses a Grid Pointer cell label (e.g. `"↑"`, `"←↑↓"`, `"▲▶"`) into directional `KeyID`s.
+    /// Returns `nil` if the label is empty or contains non-directional characters.
+    static func directionKeys(from label: String) -> [KeyID]? {
+        guard !label.isEmpty else { return nil }
+        var result: [KeyID] = []
+        result.reserveCapacity(label.count)
+        for ch in label {
+            switch ch {
+            case "↑", "▲": result.append(.up)
+            case "→", "▶": result.append(.right)
+            case "←", "◀": result.append(.left)
+            case "↓", "▼": result.append(.down)
+            default: return nil
+            }
+        }
+        return result
+    }
+
+    /// Renders a sequence of crisp solid equilateral triangles matching `rc003-{up,down,left,right}.svg`
+    /// with progressive luminance emphasis (immediate next tap brightest, subsequent lookahead steps softer).
+    static func drawTriangleSequence(
+        in context: inout GraphicsContext,
+        keys: [KeyID],
+        center: CGPoint,
+        glyphSize: CGFloat,
+        color: Color = KM.Overlay.inkPrimary,
+        halo: Color = KM.Overlay.glyphHalo
+    ) {
+        let count = keys.count
+        guard count > 0 else { return }
+        let triBase = glyphSize * 0.72
+        let spacing = triBase * 0.42
+        let totalWidth = CGFloat(count) * triBase + CGFloat(max(0, count - 1)) * spacing
+        let startX = center.x - totalWidth / 2 + triBase / 2
+        let opacities: [Double] = [0.96, 0.74, 0.56]
+
+        var shadowedCtx = context
+        shadowedCtx.addFilter(.shadow(color: halo, radius: max(1.5, glyphSize * 0.08), x: 0, y: 1))
+
+        for (idx, key) in keys.enumerated() {
+            let cx = startX + CGFloat(idx) * (triBase + spacing)
+            let path = trianglePath(for: key, center: CGPoint(x: cx, y: center.y), base: triBase)
+            let alpha = idx < opacities.count ? opacities[idx] : 0.56
+            shadowedCtx.fill(path, with: .color(color.opacity(alpha)))
+        }
+    }
+
+    /// Equilateral solid triangle matching `rc003-{up,down,left,right}.svg` (`altitude = base * √3 / 2`).
+    static func trianglePath(for key: KeyID, center: CGPoint, base: CGFloat) -> Path {
+        let hb = base / 2.0
+        let hh = base * 0.4330127019 // (sqrt(3) / 2) / 2
+        var p = Path()
+
+        switch key {
+        case .up:
+            p.move(to: CGPoint(x: center.x, y: center.y - hh))
+            p.addLine(to: CGPoint(x: center.x + hb, y: center.y + hh))
+            p.addLine(to: CGPoint(x: center.x - hb, y: center.y + hh))
+
+        case .down:
+            p.move(to: CGPoint(x: center.x, y: center.y + hh))
+            p.addLine(to: CGPoint(x: center.x - hb, y: center.y - hh))
+            p.addLine(to: CGPoint(x: center.x + hb, y: center.y - hh))
+
+        case .left:
+            p.move(to: CGPoint(x: center.x - hh, y: center.y))
+            p.addLine(to: CGPoint(x: center.x + hh, y: center.y - hb))
+            p.addLine(to: CGPoint(x: center.x + hh, y: center.y + hb))
+
+        case .right:
+            p.move(to: CGPoint(x: center.x + hh, y: center.y))
+            p.addLine(to: CGPoint(x: center.x - hh, y: center.y + hb))
+            p.addLine(to: CGPoint(x: center.x - hh, y: center.y - hb))
+
+        default:
+            p.addEllipse(in: CGRect(x: center.x - hb * 0.5, y: center.y - hb * 0.5, width: hb, height: hb))
+            return p
+        }
+
+        p.closeSubpath()
+        return p
     }
 }

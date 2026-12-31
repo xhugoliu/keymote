@@ -363,14 +363,15 @@ struct RC003RemoteView: View {
     }
 
     /// Seamless anodized charcoal 5-way D-pad ring with distinct pressed (solid inversion) vs
-    /// selected (preserves authentic matte-black finish with crisp focus ring & subtle lift).
+    /// selected (preserves authentic matte-black finish with crisp focus ring & subtle lift),
+    /// using the canonical RC003 SVG icons for all 4 directional sectors and center OK.
     private var dpadAssembly: some View {
         let outerD = w * RC003Geometry.dpadOuterDiameter
         let okD = w * RC003Geometry.okDiameter
         let outerR = outerD / 2
         let okR = okD / 2
-        let dotOrbit = w * RC003Geometry.dpadDotOrbitRadius
-        let dotD = max(2.2, w * RC003Geometry.dpadDotDiameter)
+        let iconOrbit = w * RC003Geometry.dpadSectorAnchorRadius
+        let dirIconSize = max(9, w * 0.115)
         let okPressed = isPressed(.ok)
         let okSelected = isSelected(.ok)
         let okBound = isBound(.ok)
@@ -422,18 +423,18 @@ struct RC003RemoteView: View {
                     .onTapGesture { selectIfInteractive(dirKey) }
             }
 
-            // 4 subtle cardinal tactile micro-dots (authentic RC003 detail)
-            dpadMicroDot(.up, size: dotD).offset(y: -dotOrbit).allowsHitTesting(false)
-            dpadMicroDot(.down, size: dotD).offset(y: dotOrbit).allowsHitTesting(false)
-            dpadMicroDot(.left, size: dotD).offset(x: -dotOrbit).allowsHitTesting(false)
-            dpadMicroDot(.right, size: dotD).offset(x: dotOrbit).allowsHitTesting(false)
+            // 4 cardinal solid-triangle SVG icons (`rc003-{up,down,left,right}.svg`) centered in each annular sector
+            dpadDirectionIcon(.up, size: dirIconSize).offset(y: -iconOrbit).allowsHitTesting(false)
+            dpadDirectionIcon(.down, size: dirIconSize).offset(y: iconOrbit).allowsHitTesting(false)
+            dpadDirectionIcon(.left, size: dirIconSize).offset(x: -iconOrbit).allowsHitTesting(false)
+            dpadDirectionIcon(.right, size: dirIconSize).offset(x: iconOrbit).allowsHitTesting(false)
 
             // Recessed center OK button seam
             Circle()
                 .fill(Color(white: 0.05))
                 .frame(width: okD + 2.0, height: okD + 2.0)
 
-            // Flush matte-black center OK button (preserves charcoal finish on select; inverts only when pressed)
+            // Flush matte-black center OK button (canonical `rc003-ok.svg`)
             Circle()
                 .fill(
                     okPressed
@@ -458,10 +459,13 @@ struct RC003RemoteView: View {
                 )
                 .frame(width: okD, height: okD)
                 .overlay(
-                    // Subtle center focus dot only when selected (never turns OK into a stark white disc)
-                    Circle()
-                        .fill(okSelected && !okPressed ? KM.Overlay.emphasisFill.opacity(0.85) : Color.clear)
-                        .frame(width: max(3.5, okD * 0.10), height: max(3.5, okD * 0.10))
+                    RC003KeyIcon(key: .ok, size: max(10, okD * 0.28))
+                        .foregroundStyle(
+                            okPressed
+                                ? KM.Overlay.emphasisInk
+                                : (okSelected ? KM.Overlay.emphasisFill : Color.white.opacity(okBound ? 0.34 : 0.12))
+                        )
+                        .allowsHitTesting(false)
                 )
                 .contentShape(Circle())
                 .onTapGesture { selectIfInteractive(.ok) }
@@ -469,18 +473,16 @@ struct RC003RemoteView: View {
         .frame(width: outerD + 3, height: outerD + 3)
     }
 
-    private func dpadMicroDot(_ key: KeyID, size: CGFloat) -> some View {
+    private func dpadDirectionIcon(_ key: KeyID, size: CGFloat) -> some View {
         let pressed = isPressed(key)
         let selected = isSelected(key)
         let bound = isBound(key)
-        let dotSize = selected && !pressed ? size * 1.45 : size
-        return Circle()
-            .fill(
+        return RC003KeyIcon(key: key, size: size)
+            .foregroundStyle(
                 pressed
                     ? KM.Overlay.emphasisInk
-                    : (selected ? KM.Overlay.emphasisFill : Color.white.opacity(bound ? 0.55 : 0.20))
+                    : (selected ? KM.Overlay.emphasisFill : Color.white.opacity(bound ? 0.72 : 0.24))
             )
-            .frame(width: dotSize, height: dotSize)
     }
 
     /// Matte-black circular button for Back, Home, Menu, and TV.
